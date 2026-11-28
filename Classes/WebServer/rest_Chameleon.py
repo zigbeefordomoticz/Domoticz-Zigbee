@@ -26,6 +26,20 @@ def _retreive_chameleon_nwkids(self):
     return [nwid for nwid in self.ListOfDevices if CHAMELEON_ERL in self.ListOfDevices[nwid]]
 
 
+def _first_tic_value(tic_attributes, *keys):
+    """Return the value of the first key the device stored, 'Unknown' if none.
+
+    The Chameleon device configs do not store a TIC field under the same name:
+    ERL Z3 uses 'ADCO', 'NGTF/OPTARIF', 'PTEC/LTARF', 'PREF/ISOUSC', the MWA1-TIC
+    configs use 'ADSC', 'OPTARIF', 'LTARF', 'PREF' or 'ISOUSC'.
+    """
+    for key in keys:
+        value = tic_attributes.get(key)
+        if value not in (None, ""):
+            return value
+    return 'Unknown'
+
+
 def _retreive_ticmode_human_readable(mode_tic,):
     return 'Unknown' if mode_tic is None else TIC_MODE.get(mode_tic, 'Unknown')
 
@@ -61,13 +75,13 @@ def rest_chameleon_tic(self, verb, data, parameters):
         device = {
             'Nwkid': chameleon_tic,
             'ZDeviceName': get_device_nickname( self, NwkId=chameleon_tic),
-            'Identifiant': chameleon_tic_attributes.get('ADCO','Unknown'),
+            'Identifiant': _first_tic_value(chameleon_tic_attributes, 'ADCO', 'ADSC'),
             'Point de livraison (PDL, PRM)': chameleon_tic_attributes.get('PRM','Unknown'),
             'TICMode': _retreive_ticmode_human_readable(chameleon_tic_attributes.get('LINKY_MODE', 'Unknown')),
-            'Type de contrat': chameleon_tic_attributes.get('NGTF/OPTARIF', 'Unknown'),
-            'Période tarifaire en cours': chameleon_tic_attributes.get('PTEC/LTARF', 'Unknown'),
+            'Type de contrat': _first_tic_value(chameleon_tic_attributes, 'NGTF/OPTARIF', 'NGTF', 'OPTARIF'),
+            'Période tarifaire en cours': _first_tic_value(chameleon_tic_attributes, 'PTEC/LTARF', 'LTARF', 'PTEC'),
             'Période tarifaire demain': chameleon_tic_attributes.get('STGE/DEMAIN', 'Unknown'),
-            'Puissance Max contrat': chameleon_tic_attributes.get('PREF/ISOUSC', 'Unknown'),
+            'Puissance Max contrat': _first_tic_value(chameleon_tic_attributes, 'PREF/ISOUSC', 'PREF', 'ISOUSC'),
             'Parameters': []
         }
 
