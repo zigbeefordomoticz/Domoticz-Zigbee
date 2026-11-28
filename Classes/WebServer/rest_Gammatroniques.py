@@ -89,7 +89,7 @@ def rest_TICMeter(self, verb, data, parameters):
             if ticmeter_param == 'MOTDETAT' and ticmeter_gamma[ ticmeter_param ]:
                 attr_value = decode_registre_status( ticmeter_gamma[ ticmeter_param ])
             elif ticmeter_param == 'UpTime':
-                attr_value = format_uptime(ticmeter_gamma.get('UpTime', 0)),
+                attr_value = format_uptime(ticmeter_gamma.get('UpTime', 0))
             else:
                 attr_value = ticmeter_gamma[ ticmeter_param ]
             device["Parameters"].append( { ticmeter_param: attr_value } )
