@@ -182,10 +182,10 @@ def handle_model_name( self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, MsgA
     self.log.logging( [ "ZclClusters", "Pairing"], "Debug", "handle_model_name - %s / %s - %s %s %s %s %s - %s" % (
         MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, MsgAttType, MsgAttSize, value, device_model), MsgSrcAddr, )
     
-    incoming_model_name = _cleanup_model_name( MsgAttType, rawvalue)
-    self.log.logging( [ "ZclClusters", "Pairing"], "Debug", "handle_model_name - incoming_model_name after cleanup %s" % incoming_model_name)
-    
-    incoming_model_name = _build_model_name( self, MsgSrcAddr, incoming_model_name)
+    reported_model_name = _cleanup_model_name( MsgAttType, rawvalue)
+    self.log.logging( [ "ZclClusters", "Pairing"], "Debug", "handle_model_name - incoming_model_name after cleanup %s" % reported_model_name)
+
+    incoming_model_name = _build_model_name( self, MsgSrcAddr, reported_model_name)
     self.log.logging( [ "ZclClusters", "Pairing"], "Debug", "handle_model_name - incoming_model_name after build model name %s" % incoming_model_name)
     
     # Here the Device is not yet provisioned
@@ -210,10 +210,13 @@ def handle_model_name( self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, MsgA
             MsgClusterId, MsgAttrID), MsgSrcAddr)
         return
 
-    if self.ListOfDevices[MsgSrcAddr]["Model"] != incoming_model_name and self.ListOfDevices[MsgSrcAddr]["Model"] in self.DeviceConf:
+    if _is_generic_model_refined(self, MsgSrcAddr, reported_model_name, incoming_model_name):
+        _drop_generic_model_configuration(self, MsgSrcAddr, incoming_model_name)
+
+    elif self.ListOfDevices[MsgSrcAddr]["Model"] != incoming_model_name and self.ListOfDevices[MsgSrcAddr]["Model"] in self.DeviceConf:
         # We are getting a different Model Name, let's log an drop
-        self.log.logging( [ "ZclClusters", "Pairing"], "Warning", "handle_model_name - %s / %s - no action as it is a different Model Name than registered %s" % (
-            MsgClusterId, MsgAttrID, incoming_model_name), MsgSrcAddr, )
+        self.log.logging( [ "ZclClusters", "Pairing"], "Warning", "handle_model_name - %s / %s - no action: received Model Name %s while %s is registered" % (
+            MsgClusterId, MsgAttrID, incoming_model_name, self.ListOfDevices[MsgSrcAddr]["Model"]), MsgSrcAddr, )
         return
 
     if self.ListOfDevices[MsgSrcAddr]["Model"] in ( "", {}):
@@ -228,6 +231,57 @@ def handle_model_name( self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, MsgA
 
     if _update_data_structutre_based_on_model_name( self, MsgSrcAddr, incoming_model_name) and self.iaszonemgt:
         self.iaszonemgt.force_IAS_registration_if_needed(MsgSrcAddr)
+
+
+def _is_generic_model_refined(self, nwk_id, reported_model_name, incoming_model_name):
+    """
+    True when the Model registered for a device not yet provisioned is the bare
+    reported model name (e.g. 'TS011F'), picked because the Manufacturer Name was
+    not known yet, and the Manufacturer Name now points to another configuration
+    (e.g. 'TS011F-din' through its 'Identifier' entry).
+
+    The Basic cluster attributes 0x0004 and 0x0005 may arrive in either order. Without
+    this, the configuration a device gets depends on that order (issue #2357).
+    """
+    device_info = self.ListOfDevices[nwk_id]
+    registered_model_name = device_info.get("Model")
+    manufacturer_name = device_info.get("Manufacturer Name")
+
+    return (
+        isinstance(registered_model_name, str)
+        and registered_model_name == reported_model_name
+        and registered_model_name != incoming_model_name
+        and registered_model_name in self.DeviceConf
+        and incoming_model_name in self.DeviceConf
+        and isinstance(manufacturer_name, str)
+        and manufacturer_name != ""
+        and not _has_provisioned_endpoint(device_info)
+    )
+
+
+def _drop_generic_model_configuration(self, nwk_id, incoming_model_name):
+    """
+    Forget what the generic configuration set on a device not yet provisioned, so
+    that _update_data_structutre_based_on_model_name() enrolls it again from the
+    configuration of incoming_model_name. Ep is rebuilt there, from scratch.
+    """
+    device_info = self.ListOfDevices[nwk_id]
+    generic_model_name = device_info["Model"]
+    generic_conf = self.DeviceConf[generic_model_name]
+
+    self.log.logging(
+        ["ZclClusters", "Pairing"], "Status",
+        f"{nwk_id} - Model {generic_model_name} replaced by {incoming_model_name} "
+        f"now that Manufacturer Name {device_info['Manufacturer Name']} is known", nwk_id,
+    )
+
+    if "Param" in generic_conf and device_info.get("Param") == generic_conf["Param"]:
+        del device_info["Param"]
+    if "Type" in generic_conf and device_info.get("Type") == generic_conf["Type"]:
+        del device_info["Type"]
+
+    device_info.pop("ConfigSource", None)
+    device_info["Model"] = incoming_model_name
 
 
 def _update_data_structutre_based_on_model_name( self, MsgSrcAddr, model_name):
