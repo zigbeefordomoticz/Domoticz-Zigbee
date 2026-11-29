@@ -292,7 +292,7 @@ async def zigpy_request(
     )
     if self.app is None:
         self.log.logging("TransportZigpy", "Log", "zigpy_request: app is None, cannot send packet")
-        return (zigpy.zcl.foundation.Status.DELIVERY_ERROR, "ZCL FAILURE: app is None")
+        return (zigpy.zcl.foundation.Status.FAILURE, "ZCL FAILURE: app is None")
 
     # The supervisor replaces self.app on a stack restart, which can happen during the send
     app = self.app
