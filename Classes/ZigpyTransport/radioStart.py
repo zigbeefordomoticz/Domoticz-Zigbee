@@ -43,6 +43,7 @@ from Classes.ZigpyTransport.plugin_encoders import (
     build_plugin_0302_frame_content, build_plugin_8009_frame_content,
     build_plugin_8043_frame_list_node_descriptor,
     build_plugin_8045_frame_list_controller_ep)
+from Classes.ZigpyTransport.radioErrors import is_missing_port
 from Classes.ZigpyTransport.workerLoop import worker_loop
 from Modules.maskKeys import MASKED_KEY
 
@@ -480,10 +481,22 @@ async def _radio_startup(
             break  # success, exit the retry loop
     
         except Exception as e:
-            self.log.logging(
-                "TransportZigpy", "Error",
-                "Error at startup %s - %s\n%s" % (type(e).__name__, e, traceback.format_exc())
-            )
+            if is_missing_port(e):
+                # One Error per attempt, no traceback: the radio class and the
+                # shutdown stayed silent
+                self.log.logging(
+                    "TransportZigpy", "Error",
+                    "Coordinator port %s not found (%s), attempt %d/%d" % (
+                        self._serialPort, e.strerror or e, attempt, MAX_STARTUP_RETRIES),
+                    None,
+                    {"Error code": "ZIGPY-START-01", "Port": self._serialPort, "Radio": radiomodule,
+                     "Errno": e.errno, "Attempt": attempt},
+                )
+            else:
+                self.log.logging(
+                    "TransportZigpy", "Error",
+                    "Error at startup %s - %s\n%s" % (type(e).__name__, e, traceback.format_exc())
+                )
             if attempt < MAX_STARTUP_RETRIES:
                 self.log.logging("TransportZigpy", "Status",
                     "Retrying startup in %ds..." % STARTUP_RETRY_DELAY)

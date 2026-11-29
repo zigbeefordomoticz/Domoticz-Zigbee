@@ -503,6 +503,8 @@ async def shutdown(self, *, db: bool = True) -> None:
     Overrides ControllerApplication.shutdown() to add plugin-specific teardown:
 
     - Guards against duplicate shutdown calls via self.shutting_down.
+    - Skips coordinator backup when the radio never connected (port missing,
+      set by App*.startup), there is no coordinator state to save.
     - Skips coordinator backup if the current error is 'connection lost',
       since the radio state may be unreliable.
     - Creates and persists a full coordinator backup (including device list)
@@ -520,7 +522,10 @@ async def shutdown(self, *, db: bool = True) -> None:
 
     LOGGER.info("AppGeneric shutdown")
 
-    if self.current_error == "connection lost":
+    if not getattr(self, "radio_connected", True):
+        LOGGER.info("AppGeneric shutdown: the radio never connected, no coordinator backup")
+
+    elif self.current_error == "connection lost":
         LOGGER.warning("AppGeneric shutdown called while connection lost, not backup-ing the coordinator state")
 
     elif self.config[zigpy_conf.CONF_NWK_BACKUP_ENABLED] and self.backups is not None:
