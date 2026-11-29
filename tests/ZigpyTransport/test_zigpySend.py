@@ -13,6 +13,7 @@ Covers:
   - _get_destination               (address-mode routing)
   - send_broadcast_command         (app.broadcast wrapper)
   - send_multicast_command         (app.mrequest wrapper)
+  - zigpy_request                  (no application: issue #2325)
 """
 
 import asyncio
@@ -368,6 +369,47 @@ class TestSendMulticastCommand(unittest.TestCase):
             result, msg = run(send_multicast_command(t, "0005", 0x0104, "0006", 1, 0, b"\x01"))
         t.app.mrequest.assert_called_once()
         self.assertEqual(result, 0x00)
+
+
+# ===========================================================================
+# zigpy_request with no application (issue #2325)
+# ===========================================================================
+
+class TestZigpyRequestNoApp(unittest.TestCase):
+    """zigpy_request used to return Status.DELIVERY_ERROR, which zigpy has no
+    member for: the path raised AttributeError instead of reporting."""
+
+    def _request(self, t):
+        from Classes.ZigpyTransport.zigpySend import zigpy_request
+        return run(zigpy_request(t, MagicMock(), 0x0104, 0x0006, 1, 1, 0x10, b"\x01"))
+
+    def test_returns_failure_status(self):
+        import zigpy.zcl.foundation as foundation
+        t = make_transport()
+        t.app = None
+        status, msg = self._request(t)
+        self.assertIs(status, foundation.Status.FAILURE)
+        self.assertEqual(msg, "ZCL FAILURE: app is None")
+
+    def test_failure_is_a_nack_in_send_and_retry(self):
+        """The caller reports the status as a NACK, not as an exception."""
+        import zigpy.zcl.foundation as foundation
+        from Classes.ZigpyTransport.zigpySend import _send_and_retry
+        t = make_transport()
+        t.app = None
+        destination = MagicMock()
+        destination.lqi = 200
+        with patch("Classes.ZigpyTransport.zigpySend.handle_transport_result") as htr:
+            result = run(_send_and_retry(
+                t, "test", destination, 0x0104, 0x0006, "1234", 1, 1, 0x10, b"\x01",
+                False, "00:11:22:33:44:55:66:77", False, False, 0,
+            ))
+        self.assertIs(result, foundation.Status.FAILURE)
+        htr.assert_called_once()
+        self.assertIs(htr.call_args.args[4], foundation.Status.FAILURE)
+        warnings = [c for c in t.log.logging.call_args_list
+                    if "Warning while submitting" in str(c)]
+        self.assertEqual(warnings, [])
 
 
 if __name__ == "__main__":

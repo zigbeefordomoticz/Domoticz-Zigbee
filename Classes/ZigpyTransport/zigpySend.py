@@ -251,7 +251,7 @@ async def zigpy_request(
     )
     if self.app is None:
         self.log.logging("TransportZigpy", "Log", "zigpy_request: app is None, cannot send packet")
-        return (zigpy.zcl.foundation.Status.DELIVERY_ERROR, "ZCL FAILURE: app is None")
+        return (zigpy.zcl.foundation.Status.FAILURE, "ZCL FAILURE: app is None")
 
     if use_ieee:
         src = t.AddrModeAddress(addr_mode=t.AddrMode.IEEE, address=self.app.state.node_info.ieee)
