@@ -25,6 +25,7 @@ import zigpy_znp.zigbee.application
 import Classes.ZigpyTransport.AppGeneric
 from Classes.ZigpyTransport.firmwareversionHelper import \
     znp_extract_versioning_for_plugin
+from Classes.ZigpyTransport.radioErrors import is_missing_port
 from Classes.ZigpyTransport.plugin_encoders import (
     build_plugin_8010_frame_content, build_plugin_8015_frame_content)
 from Modules.zigbeeVersionTable import ZNP_MODEL
@@ -70,6 +71,8 @@ class App_znp(zigpy_znp.zigbee.application.ControllerApplication):
         self.shutting_down = False
         self.restarting = False
         self.current_error = None
+        # Read by AppGeneric.shutdown: no coordinator backup when the port never opened
+        self.radio_connected = False
 
         await asyncio.sleep( 3 )
         
@@ -78,9 +81,12 @@ class App_znp(zigpy_znp.zigbee.application.ControllerApplication):
 
         try:
             await self.connect()
+            self.radio_connected = True
             await self.initialize(auto_form=True, force_form=force_form)
         except Exception as e:
-            LOGGER.error("Couldn't start application", exc_info=e)
+            # A missing port is logged once, by radioStart, without traceback
+            if not is_missing_port(e):
+                LOGGER.error("Couldn't start application", exc_info=e)
             await self.shutdown()
             raise
 
