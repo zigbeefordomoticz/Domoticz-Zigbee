@@ -20,6 +20,8 @@ import sys
 import textwrap
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 PREAMBLE = textwrap.dedent(
@@ -329,20 +331,42 @@ def test_plugin_identity_full():
     ) == "stable9-9.1.007 (commit 9546837, Certified DB 8.586)"
 
 
-def test_plugin_identity_names_a_git_branch_of_its_own():
-    """An installation left on a feature branch is worth seeing in the logs."""
+@pytest.mark.parametrize("git_branch", [
+    "fix/legrand-remote-group-endpoint",
+    "integration/release-9.1.011",
+    "release/9.1.011",
+    "beta9",
+])
+def test_plugin_identity_is_the_git_branch_off_the_stable_branches(git_branch):
+    """An installation left on a feature or integration branch is worth seeing in the logs, and
+    the version of the VERSION file, the release it started from, is not what runs there."""
+    assert _run(
+        """
+        self = types.SimpleNamespace(pluginParameters={
+            "PluginBranch": "stable9",
+            "PluginVersion": "9.1.010",
+            "PluginCommit": "414dac24b0000000000000000000000000000000",
+            "PluginCommitBranch": %r,
+            "CertifiedDbVersion": "11.631",
+        })
+        print(ph.plugin_identity(self))
+        """ % git_branch
+    ) == "%s (commit 414dac2, Certified DB 11.631)" % git_branch
+
+
+def test_plugin_identity_names_another_stable_branch_beside_the_version():
     assert _run(
         """
         self = types.SimpleNamespace(pluginParameters={
             "PluginBranch": "stable9",
             "PluginVersion": "9.1.007",
             "PluginCommit": "9546837da6a0205d139413df1ba7f9d26ca8abfa",
-            "PluginCommitBranch": "fix/legrand-remote-group-endpoint",
+            "PluginCommitBranch": "stable8",
             "CertifiedDbVersion": "8.586",
         })
         print(ph.plugin_identity(self))
         """
-    ) == "stable9-9.1.007 (commit 9546837 on fix/legrand-remote-group-endpoint, Certified DB 8.586)"
+    ) == "stable9-9.1.007 (commit 9546837 on stable8, Certified DB 8.586)"
 
 
 def test_plugin_identity_without_a_revision():
