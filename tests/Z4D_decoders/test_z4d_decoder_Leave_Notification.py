@@ -7,7 +7,8 @@ Covers Decode8048:
   - Status 'Removed'  → delete device + IEEE2NWK entries
   - Status 'inDB'     → set to Leave, Heartbeat = 0
   - Status in pairing → delete from both dicts
-  - Status 'Leave'    → stays Leave, Heartbeat = 0
+  - Status 'Leave'    → repeated indication: stays Leave, Heartbeat = 0,
+                        no Status log, no device_reset, LQI still updated
   - Calls device_reset and updLQI for known devices
 """
 
@@ -161,3 +162,53 @@ class TestDecode8048DeviceReset:
         monkeypatch.setattr(mod, "loggingMessages", MagicMock())
         mod.Decode8048(plugin, {}, _make_msg(), LQI)
         ulqi.assert_called_once_with(plugin, SADDR, LQI)
+
+
+class TestDecode8048RepeatedLeave:
+    """A second indication for a device already in Leave is already handled."""
+
+    def _setup(self, plugin, monkeypatch, mod):
+        plugin.IEEE2NWK = {IEEE: SADDR}
+        plugin.ListOfDevices = {SADDR: {"Status": "Leave", "Ep": {}, "Heartbeat": 5, "ZDeviceName": "test"}}
+        plugin.log = MagicMock()
+        monkeypatch.setattr(mod, "getSaddrfromIEEE", MagicMock(return_value=SADDR))
+        monkeypatch.setattr(mod, "timeStamped", MagicMock())
+        monkeypatch.setattr(mod, "device_leave_announcement", MagicMock())
+        reset = MagicMock()
+        monkeypatch.setattr(mod, "device_reset", reset)
+        ulqi = MagicMock()
+        monkeypatch.setattr(mod, "updLQI", ulqi)
+        monkeypatch.setattr(mod, "loggingMessages", MagicMock())
+        return reset, ulqi
+
+    def test_stays_leave_and_resets_heartbeat(self, mod, plugin, monkeypatch):
+        self._setup(plugin, monkeypatch, mod)
+        mod.Decode8048(plugin, {}, _make_msg(), LQI)
+        assert plugin.ListOfDevices[SADDR]["Status"] == "Leave"
+        assert plugin.ListOfDevices[SADDR]["Heartbeat"] == 0
+
+    def test_no_device_reset(self, mod, plugin, monkeypatch):
+        reset, _ = self._setup(plugin, monkeypatch, mod)
+        mod.Decode8048(plugin, {}, _make_msg(), LQI)
+        reset.assert_not_called()
+
+    def test_no_status_log(self, mod, plugin, monkeypatch):
+        self._setup(plugin, monkeypatch, mod)
+        mod.Decode8048(plugin, {}, _make_msg(), LQI)
+        levels = [c.args[1] for c in plugin.log.logging.call_args_list]
+        assert "Status" not in levels
+
+    def test_still_updates_lqi(self, mod, plugin, monkeypatch):
+        _, ulqi = self._setup(plugin, monkeypatch, mod)
+        mod.Decode8048(plugin, {}, _make_msg(), LQI)
+        ulqi.assert_called_once_with(plugin, SADDR, LQI)
+
+    def test_burst_logs_and_resets_once(self, mod, plugin, monkeypatch):
+        """inDB device, then 20 more copies of the same Leave: one cleanup only."""
+        reset, _ = self._setup(plugin, monkeypatch, mod)
+        plugin.ListOfDevices[SADDR]["Status"] = "inDB"
+        for _ in range(21):
+            mod.Decode8048(plugin, {}, _make_msg(), LQI)
+        assert reset.call_count == 1
+        status_logs = [c for c in plugin.log.logging.call_args_list if c.args[1] == "Status"]
+        assert len(status_logs) == 2  # "sent a Leave indication" + "cleanup key plugin data"
