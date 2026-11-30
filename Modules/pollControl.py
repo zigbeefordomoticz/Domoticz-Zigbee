@@ -48,14 +48,17 @@ from Modules.basicOutputs import raw_APS_request
 # - 2 short polls every 0,5 seconds,
 # - moreover we check-in every 5 minutes.
 
-from Modules.tools import get_and_inc_ZCL_SQN
+from Modules.tools import get_and_inc_ZCL_SQN, get_device_config_param
 from Modules.zigateConsts import LEGRAND_REMOTES
 
 # While the device is being paired (interview, then one fast-poll period after its provisioning:
 # binds, Configure Reporting, reads), a Check-in is answered with a long fast poll and no stop.
-# Times in quarter-seconds: 0x0FC0 = 1008 s (about 17 minutes).
-PAIRING_FAST_POLL_TIMEOUT = 0x0FC0
-PAIRING_FAST_POLL_WINDOW = PAIRING_FAST_POLL_TIMEOUT // 4  # seconds
+# The period, in seconds, is the device Param "PairingFastPollTimeout", else the plugin setting
+# of the same name, else this default (0x0FC0 quarter-seconds = 1008 s, about 17 minutes).
+# 0 disables it: Check-ins during pairing are then answered as after pairing.
+PAIRING_FAST_POLL_PARAMETER = "PairingFastPollTimeout"
+PAIRING_FAST_POLL_DEFAULT = 0x0FC0 // 4  # seconds
+PAIRING_FAST_POLL_MAX = 0xFFFF // 4  # seconds: the Fast Poll Timeout is a uint16 in quarter-seconds
 
 # After pairing, a Check-in is answered as ZHA does (PollControlClusterHandler): fast poll for 2 s,
 # set the long poll interval to 6 s, then Fast Poll Stop. Times in quarter-seconds.
@@ -66,12 +69,39 @@ CHECKIN_LONG_POLL_INTERVAL = 6 * 4
 LONG_POLL_SKIP_MANUFACTURERS = ("117c",)
 
 
-def is_pairing_window(self, nwkid):
+def _fast_poll_seconds(value):
+    """A usable fast-poll period in seconds, or None."""
+    if isinstance(value, bool):
+        return None
+    try:
+        seconds = int(float(value))
+    except (TypeError, ValueError):
+        return None
+    return seconds if 0 <= seconds <= PAIRING_FAST_POLL_MAX else None
+
+
+def pairing_fast_poll_seconds(self, nwkid):
+    """Fast-poll period while pairing: device Param, else plugin setting, else the default."""
+    for source, value in (
+        ("device", get_device_config_param(self, nwkid, PAIRING_FAST_POLL_PARAMETER)),
+        ("plugin", self.pluginconf.pluginConf.get(PAIRING_FAST_POLL_PARAMETER)),
+    ):
+        if value is None:
+            continue
+        seconds = _fast_poll_seconds(value)
+        if seconds is not None:
+            return seconds
+        self.log.logging("PollControl", "Log", "%s %s %s: %r is not a number of seconds between 0 and %s, ignored" % (
+            nwkid, source, PAIRING_FAST_POLL_PARAMETER, value, PAIRING_FAST_POLL_MAX), nwkid)
+    return PAIRING_FAST_POLL_DEFAULT
+
+
+def is_pairing_window(self, nwkid, window):
     device = self.ListOfDevices.get(nwkid, {})
     if device.get("PairingInProgress"):
         return True
     pairing_time = device.get("PairingTime")
-    return isinstance(pairing_time, (int, float)) and (time.time() - pairing_time) <= PAIRING_FAST_POLL_WINDOW
+    return isinstance(pairing_time, (int, float)) and (time.time() - pairing_time) <= window
 
 
 def receive_poll_cluster(self, srcnwkid, srcep, cluster, dstnwkid, dstep, Sqn, ManufacturerCode, Command, Data):
@@ -88,9 +118,10 @@ def receive_poll_cluster(self, srcnwkid, srcep, cluster, dstnwkid, dstep, Sqn, M
     if Command != "00":  # Only the Check-in command is handled
         return
 
-    if is_pairing_window(self, srcnwkid):
+    pairing_fast_poll = pairing_fast_poll_seconds(self, srcnwkid)
+    if pairing_fast_poll and is_pairing_window(self, srcnwkid, pairing_fast_poll):
         # Keep the device reachable while the plugin provisions it
-        poll_checkin_response_command(self, Sqn, srcnwkid, srcep, ContinueFastPoll=True, DurationFastPoll=PAIRING_FAST_POLL_TIMEOUT)
+        poll_checkin_response_command(self, Sqn, srcnwkid, srcep, ContinueFastPoll=True, DurationFastPoll=pairing_fast_poll * 4)
         if model in LEGRAND_REMOTES:
             poll_fast_poll_stop(self, get_and_inc_ZCL_SQN(self, srcnwkid), srcnwkid, srcep)
         return
@@ -128,7 +159,7 @@ def poll_checkin_command(self, Sqn, snwkid, ep):
     return
 
 
-def poll_checkin_response_command(self, Sqn, nwkid, ep, ContinueFastPoll=True, DurationFastPoll=PAIRING_FAST_POLL_TIMEOUT):
+def poll_checkin_response_command(self, Sqn, nwkid, ep, ContinueFastPoll=True, DurationFastPoll=PAIRING_FAST_POLL_DEFAULT * 4):
 
     # Poll Control: Check-in Response
     # DurationFastPoll is in quarter-seconds (0xFC0 => 1008 s of Fast Polling); 0 => the device's own FastPollTimeout

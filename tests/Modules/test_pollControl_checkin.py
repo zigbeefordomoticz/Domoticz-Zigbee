@@ -5,7 +5,9 @@ Unit tests for the answer to a Poll Control (0x0020) Check-in, in
 Modules/pollControl.py receive_poll_cluster().
 
 - While the device is being paired (interview, then one fast-poll period after
-  provisioning): a Check-in Response asking for 1008 s of fast polling, no stop.
+  provisioning): a Check-in Response asking for that period of fast polling, no stop.
+  The period is the device Param "PairingFastPollTimeout", else the plugin setting of
+  the same name, else 1008 s. 0 disables it.
 - After pairing, as ZHA does: a Check-in Response asking for 2 s of fast polling,
   Set Long Poll Interval 6 s (not for IKEA, nor Legrand remotes), then Fast Poll Stop.
 
@@ -28,7 +30,7 @@ LEGRAND_REMOTE = "Remote switch"
 # Only what Modules/pollControl.py imports at module level.
 _POLL_DEPS = {
     "Modules.basicOutputs": dict(raw_APS_request=MagicMock()),
-    "Modules.tools": dict(get_and_inc_ZCL_SQN=MagicMock(return_value="a0")),
+    "Modules.tools": dict(get_and_inc_ZCL_SQN=MagicMock(return_value="a0"), get_device_config_param=MagicMock(return_value=None)),
     "Modules.zigateConsts": dict(LEGRAND_REMOTES=(LEGRAND_REMOTE,)),
 }
 
@@ -65,8 +67,9 @@ def poll():
 
 
 class _FakeSelf:
-    def __init__(self, device):
+    def __init__(self, device, plugin_conf=None):
         self.ListOfDevices = {"abcd": device}
+        self.pluginconf = types.SimpleNamespace(pluginConf=dict(plugin_conf or {}))
         self.log = types.SimpleNamespace(logging=MagicMock())
 
 
@@ -76,19 +79,25 @@ def _sent(poll, monkeypatch):
     monkeypatch.setattr(poll, "raw_APS_request", sent)
     sqns = iter("%02x" % n for n in range(0xA0, 0xB0))
     monkeypatch.setattr(poll, "get_and_inc_ZCL_SQN", lambda self, nwkid: next(sqns))
+    monkeypatch.setattr(poll, "get_device_config_param", lambda self, nwkid, key: self.ListOfDevices.get(nwkid, {}).get("Param", {}).get(key))
     # raw_APS_request(self, nwkid, ep, cluster, profile, payload)
     return lambda: [call.args[5] for call in sent.call_args_list]
 
 
-def _checkin(poll, monkeypatch, device):
+def _checkin(poll, monkeypatch, device, plugin_conf=None, plugin=None):
     """Deliver a Check-in (sqn f0) from abcd/01 and return the payloads sent back."""
     payloads = _sent(poll, monkeypatch)
-    poll.receive_poll_cluster(_FakeSelf(device), "abcd", "01", "0020", "0000", "01", "f0", None, "00", "")
+    plugin = plugin or _FakeSelf(device, plugin_conf)
+    poll.receive_poll_cluster(plugin, "abcd", "01", "0020", "0000", "01", "f0", None, "00", "")
     return payloads()
 
 
 def _paired_long_ago(poll, **device):
-    return dict(device, PairingInProgress=False, PairingTime=time.time() - poll.PAIRING_FAST_POLL_WINDOW - 1)
+    return dict(device, PairingInProgress=False, PairingTime=time.time() - poll.PAIRING_FAST_POLL_DEFAULT - 1)
+
+
+def _provisioned(seconds_ago, **device):
+    return dict(device, PairingInProgress=False, PairingTime=time.time() - seconds_ago)
 
 
 # Check-in Response: frame control 11, sqn f0 (the device's), command 00, StartFastPolling, FastPollTimeout (LE)
@@ -113,8 +122,49 @@ class TestDuringPairing:
         device = {"Model": LEGRAND_REMOTE, "PairingInProgress": True}
         assert _checkin(poll, monkeypatch, device) == [PAIRING_FAST_POLL, STOP]
 
-    def test_window_is_one_fast_poll_period(self, poll):
-        assert poll.PAIRING_FAST_POLL_WINDOW == poll.PAIRING_FAST_POLL_TIMEOUT // 4 == 1008
+    def test_default_period_is_0x0fc0_quarter_seconds(self, poll):
+        assert poll.PAIRING_FAST_POLL_DEFAULT * 4 == 0x0FC0
+
+
+class TestPairingFastPollSetting:
+    """Device Param "PairingFastPollTimeout", else the plugin setting, else 1008 s."""
+
+    PARAM = "PairingFastPollTimeout"
+
+    def test_plugin_setting_sets_timeout_and_window(self, poll, monkeypatch):
+        # 120 s = 480 quarter-seconds = 0x01E0
+        assert _checkin(poll, monkeypatch, _provisioned(60), {self.PARAM: 120}) == ["11f00001e001"]
+        assert _checkin(poll, monkeypatch, _provisioned(130), {self.PARAM: 120}) == [SHORT_FAST_POLL, SET_LONG_POLL_6S, STOP_AFTER_LONG_POLL]
+
+    def test_device_param_wins_over_plugin_setting(self, poll, monkeypatch):
+        # 300 s = 1200 quarter-seconds = 0x04B0
+        device = _provisioned(200, Param={self.PARAM: 300})
+        assert _checkin(poll, monkeypatch, device, {self.PARAM: 120}) == ["11f00001b004"]
+
+    def test_device_param_as_text(self, poll, monkeypatch):
+        device = _provisioned(60, Param={self.PARAM: "300"})
+        assert _checkin(poll, monkeypatch, device) == ["11f00001b004"]
+
+    def test_zero_disables_fast_poll_while_pairing(self, poll, monkeypatch):
+        device = {"PairingInProgress": True, "Param": {self.PARAM: 0}}
+        assert _checkin(poll, monkeypatch, device, {self.PARAM: 1008}) == [SHORT_FAST_POLL, SET_LONG_POLL_6S, STOP_AFTER_LONG_POLL]
+
+    def test_maximum_fits_the_uint16(self, poll, monkeypatch):
+        # 16383 s = 65532 quarter-seconds = 0xFFFC
+        assert _checkin(poll, monkeypatch, {"PairingInProgress": True}, {self.PARAM: 16383}) == ["11f00001fcff"]
+
+    def test_bad_device_param_falls_back_to_plugin_setting_and_is_logged(self, poll, monkeypatch):
+        plugin = _FakeSelf(_provisioned(60, Param={self.PARAM: "abc"}), {self.PARAM: 120})
+        assert _checkin(poll, monkeypatch, None, plugin=plugin) == ["11f00001e001"]
+        logged = [call.args for call in plugin.log.logging.call_args_list if call.args[1] == "Log"]
+        assert len(logged) == 1 and "'abc'" in logged[0][2]
+
+    def test_out_of_range_plugin_setting_falls_back_to_default(self, poll, monkeypatch):
+        assert _checkin(poll, monkeypatch, {"PairingInProgress": True}, {self.PARAM: 20000}) == [PAIRING_FAST_POLL]
+
+    def test_boolean_is_not_a_period(self, poll, monkeypatch):
+        device = {"PairingInProgress": True, "Param": {self.PARAM: True}}
+        assert _checkin(poll, monkeypatch, device) == [PAIRING_FAST_POLL]
 
 
 class TestAfterPairing:
