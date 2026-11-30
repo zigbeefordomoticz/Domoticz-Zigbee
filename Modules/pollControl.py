@@ -38,6 +38,7 @@
 
 
 import struct
+import time
 
 from Modules.basicOutputs import raw_APS_request
 
@@ -48,6 +49,21 @@ from Modules.basicOutputs import raw_APS_request
 # - moreover we check-in every 5 minutes.
 
 from Modules.zigateConsts import LEGRAND_REMOTES
+
+# Fast Poll Timeout sent in a Check-in Response, in quarter-seconds: 0x0FC0 = 1008 s (about 17 minutes)
+FAST_POLL_TIMEOUT = 0x0FC0
+
+# A device is asked to fast poll only while it is being paired: during the interview,
+# and for one fast-poll period after its provisioning (binds, Configure Reporting, reads).
+PAIRING_FAST_POLL_WINDOW = FAST_POLL_TIMEOUT // 4  # seconds
+
+
+def is_pairing_window(self, nwkid):
+    device = self.ListOfDevices.get(nwkid, {})
+    if device.get("PairingInProgress"):
+        return True
+    pairing_time = device.get("PairingTime")
+    return isinstance(pairing_time, (int, float)) and (time.time() - pairing_time) <= PAIRING_FAST_POLL_WINDOW
 
 
 def receive_poll_cluster(self, srcnwkid, srcep, cluster, dstnwkid, dstep, Sqn, ManufacturerCode, Command, Data):
@@ -63,9 +79,12 @@ def receive_poll_cluster(self, srcnwkid, srcep, cluster, dstnwkid, dstep, Sqn, M
     self.log.logging( "PollControl", "Debug", "receive_poll_cluster %s/%s %s %s %s" % (srcnwkid, srcep, cluster, Command, Data))
     if Command == "00":  # We receive a Poll Checking Command
 
-        poll_checkin_response_command(self, Sqn, srcnwkid, srcep, ContinueFastPoll=True, DurationFastPoll=0xFC0)
+        # Fast polling keeps a sleepy device's radio on: only ask for it while pairing.
+        # Afterwards the device stays on its long poll interval, which saves its battery.
+        fast_poll = is_pairing_window(self, srcnwkid)
+        poll_checkin_response_command(self, Sqn, srcnwkid, srcep, ContinueFastPoll=fast_poll, DurationFastPoll=FAST_POLL_TIMEOUT if fast_poll else 0)
 
-        if model in LEGRAND_REMOTES:
+        if fast_poll and model in LEGRAND_REMOTES:
             Sqn = "%02x" % (int(Sqn, 16) + 1)
             poll_fast_poll_stop(self, Sqn, srcnwkid, srcep)  # Stop Fast poll
 
@@ -100,10 +119,10 @@ def poll_checkin_command(self, Sqn, snwkid, ep):
     return
 
 
-def poll_checkin_response_command(self, Sqn, nwkid, ep, ContinueFastPoll=True, DurationFastPoll=0xFC0):
+def poll_checkin_response_command(self, Sqn, nwkid, ep, ContinueFastPoll=True, DurationFastPoll=FAST_POLL_TIMEOUT):
 
     # Poll Control: Check-in Response
-    # 0 quarterseconds ( 0xFC0 => 1 minute of Fast Polling)
+    # DurationFastPoll is in quarter-seconds (0xFC0 => 1008 s of Fast Polling); 0 => the device's own FastPollTimeout
 
     self.log.logging( "PollControl", "Debug", "poll_checkin_response_command %s/%s %s %s" % (nwkid, ep, ContinueFastPoll, DurationFastPoll))
 
