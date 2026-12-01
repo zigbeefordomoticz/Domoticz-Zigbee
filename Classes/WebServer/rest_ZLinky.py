@@ -77,6 +77,15 @@ ZLINK_TARIF_MODE_EXCLUDE = {
     "BBR": ( "HHPHC", "HCHP","HCHC", "PEJP", "EJPHN", "EJPHPM",)
 }
 
+def _clean_tic_label(value):
+    """TIC string as the meter sent it, without the NUL padding (bytes are decoded)."""
+    if isinstance(value, bytes):
+        value = value.decode("utf-8", errors="ignore")
+    if isinstance(value, str):
+        value = value.replace("\x00", "").strip()
+    return value
+
+
 def zlinky_version_infos(self, nwkid ):
     cluster_0000 = self.ListOfDevices.get(nwkid, {}).get("Ep",{}).get("01", {}).get("0000",{})
     
@@ -175,6 +184,12 @@ def rest_zlinky(self, verb, data, parameters):
         self.logging("Debug", "rest_zlinky - Linky Version %s " %version_info[1])
 
         for zlinky_param in ZLINKY_PARAMETERS[ linky_mode ]:
+            if zlinky_param == "NGTF" and "NGTF" not in zlinky_datas and "OPTARIF" in zlinky_datas:
+                # ff66/0000 is stored as OPTARIF in every mode (Conf/ZclDefinitions/ff66.json);
+                # in standard mode it holds the NGTF label.
+                device["Parameters"].append( { "NGTF": _clean_tic_label(zlinky_datas["OPTARIF"]) } )
+                continue
+
             if zlinky_param not in zlinky_datas:
                 self.logging("Debug", "rest_zlinky - Exclude  %s " % (zlinky_param)) 
                 continue
@@ -189,6 +204,8 @@ def rest_zlinky(self, verb, data, parameters):
                 continue
 
             attr_value = zlinky_datas[ zlinky_param ]
+            if zlinky_param == "OPTARIF":
+                attr_value = _clean_tic_label(attr_value)
             if zlinky_param in ZLINKY_INDEXES:
                 attr_value = int(attr_value) / 1000
 
