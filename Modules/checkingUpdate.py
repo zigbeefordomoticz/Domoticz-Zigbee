@@ -34,7 +34,9 @@ is_zigate_firmware_available(self, ...) -> bool
     self.pluginParameters.
 
 is_internet_available() -> bool
-    Lightweight connectivity probe (no self required).
+    Lightweight connectivity probe (no self required).  Called at startup,
+    and again by the worker whenever a DNS query fails, to tell an Internet
+    outage (logged at Log level) from a DNS problem (logged as an Error).
 
 Design notes
 ------------
@@ -55,9 +57,7 @@ Design notes
   so "1.10.0" > "1.9.0" is handled correctly.
 """
 
-import socket
 import threading
-import urllib.error
 import urllib.request
 
 import dns.resolver
@@ -218,10 +218,9 @@ def check_plugin_version_against_dns(self, zigbee_communication, branch, zigate_
 
     plugin_txt = _query_txt(self, PLUGIN_TXT_RECORD)
     if plugin_txt is None:
-        self.log.logging(
-            "DNS", "Error",
-            "Unable to retrieve plugin version TXT record — is Internet access available?",
-        )
+        # _query_txt has already said why: an Error when the Internet is
+        # reachable, a Log line during an Internet outage.
+        self.log.logging("DNS", "Debug", "No plugin version TXT record from %s" % PLUGIN_TXT_RECORD)
         return (0, 0, 0)
 
     plugin_info = _parse_txt_record(plugin_txt)
@@ -290,9 +289,10 @@ def _get_resolver(self):
 def _query_txt(self, record, timeout=DNS_TIMEOUT, lifetime=DNS_LIFETIME):
     """Query a DNS TXT record and return its content as a single string.
 
-    Tries UDP first, falls back to TCP on any DNS exception.  Sets
-    self.internet_available to False on timeout so subsequent checks skip
-    the DNS query until connectivity is re-confirmed.
+    Tries UDP first, falls back to TCP on any DNS exception.  When the query
+    fails, _report_dns_failure() checks whether the Internet is reachable, so
+    an outage is not reported as a DNS error.  The failure never changes
+    self.internet_available: the next periodic check simply tries again.
 
     Args:
         self: Plugin instance.
@@ -318,19 +318,58 @@ def _query_txt(self, record, timeout=DNS_TIMEOUT, lifetime=DNS_LIFETIME):
             answers = resolve_fn(record, "TXT", tcp=use_tcp)
             self.log.logging("DNS", "Debug", "%s resolved via %s" % (record, "TCP" if use_tcp else "UDP"))
             return _decode_txt_answers(answers)
-        except dns.resolver.Timeout:
-            self.internet_available = False
-            self.log.logging("DNS", "Error", "DNS timeout resolving %s" % record)
+        except dns.resolver.Timeout as e:
+            _report_dns_failure(self, record, "timeout", e)
             return None
-        except dns.exception.DNSException:
+        except dns.exception.DNSException as e:
             if not use_tcp:
                 continue  # retry with TCP
-            self.log.logging("DNS", "Error", "DNS error resolving %s" % record)
+            _report_dns_failure(self, record, "error", e)
         except Exception as e:
             self.log.logging("DNS", "Error", "Unexpected error resolving %s: %s" % (record, e))
             return None
 
     return None
+
+
+# Error codes for the DNS failures seen while the Internet is reachable.
+DNS_FAILURE_ERROR_CODES = {
+    "timeout": "DNS0001",
+    "error": "DNS0002",
+}
+
+
+def _report_dns_failure(self, record, kind, exc):
+    """Log a failed DNS query, after checking whether the Internet is reachable.
+
+    A DNS failure during an Internet outage (box rebooting, line down) is
+    expected: it is logged at Log level, not as an Error.  Only a failure
+    while the Internet is reachable is reported as an Error.
+
+    Args:
+        self: Plugin instance.
+        record: The DNS name that could not be resolved.
+        kind: "timeout" or "error".
+        exc: The dnspython exception.
+    """
+    if not is_internet_available():
+        self.log.logging(
+            "DNS", "Log",
+            "Internet is not reachable (DNS %s resolving %s): version check skipped, next try in %s h"
+            % (kind, record, VERSION_CHECK_INTERVAL // 3600),
+        )
+        return
+
+    self.log.logging(
+        "DNS", "Error",
+        "DNS %s resolving %s while the Internet is reachable: version check skipped, next try in %s h"
+        % (kind, record, VERSION_CHECK_INTERVAL // 3600),
+        context={
+            "Error code": DNS_FAILURE_ERROR_CODES[kind],
+            "Record": record,
+            "Exception": type(exc).__name__,
+        },
+    )
 
 
 def _pick_resolve_fn(resolver):
@@ -457,11 +496,13 @@ def is_zigate_firmware_available(self, currentMajorVersion, currentFirmwareVersi
 def is_internet_available():
     """Return True if an outbound HTTPS connection to google.com succeeds.
 
-    Uses a 3-second timeout.  Called once at plugin startup; the result is
-    cached in self.internet_available and re-evaluated on DNS timeout.
+    Uses a 3-second timeout.  Called at plugin startup, where the result is
+    cached in self.internet_available, and by _report_dns_failure() after a
+    failed DNS query.  Any network error (URLError, timeout, connection
+    reset, …) means "not reachable".
     """
     try:
         with urllib.request.urlopen("https://www.google.com", timeout=3) as response:
             return response.status == 200
-    except (urllib.error.URLError, socket.timeout):
+    except OSError:  # URLError, socket.timeout and ConnectionError are all OSError
         return False
