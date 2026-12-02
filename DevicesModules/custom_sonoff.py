@@ -66,8 +66,10 @@ SONOFF_CLUSTER_ID = "fc11"
 SONOFF_ILLUMINATION_ATTRIBUTE = "2001"
 SONOFF_MAX_TEMP = "0003"
 SONOFF_MIN_TEMP = "0004"
-SONOFF_MAX_HUMI = "0005"
-SONOFF_MIN_HUMI = "0006"
+# comfortHumidityMin is 0x0005 and comfortHumidityMax 0x0006 (zigbee-herdsman-converters
+# SNZB-02D/-02DR2/-02UL, zha-device-handlers snzb02d) - the reverse of the temperature pair.
+SONOFF_MIN_HUMI = "0005"
+SONOFF_MAX_HUMI = "0006"
 
 # Sonoff Smart Valve - SWV model
 SONOFF_REALTIME_IRRIGATION_DURATION = "5006"
