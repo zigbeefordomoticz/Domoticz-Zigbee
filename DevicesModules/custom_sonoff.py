@@ -30,7 +30,7 @@ The module enables:
 - SWV-ZFE/ZFU irrigation plans (fc11 commands 0x06 set / 0x07 remove / 0x09 report)
 - Adjusting radio power modes (e.g., Turbo Mode)
 - Setting temperature unit (Celsius/Fahrenheit)
-- Performing temperature calibration
+- Performing temperature and humidity calibration
 
 Functions log debug and error messages using the plugin’s logging mechanism,
 and write Zigbee attributes using the `write_attribute` utility.
@@ -165,6 +165,7 @@ SONOFF_RADIO_POWER_TURBO_MODE = "0012"
 
 # Sonoff SNZB-02LD - Temperature Sensor
 SONOFF_CALIBRATION_ATTRIBUTE = "2003"
+SONOFF_HUMIDITY_CALIBRATION_ATTRIBUTE = "2004"
 SONOFF_CALIBRATION_MAX = 50   # offset limit, either sign (zigbee-herdsman-converters SNZB-02x valueMin/valueMax)
 SONOFF_TEMPERATURE_UNIT_ATTRIBUTE = "0007"
 
@@ -890,6 +891,15 @@ def sonoff_temperature_calibration(self, nwkid, calibration):
     write_attribute(self, nwkid, ZIGATE_EP, "01", SONOFF_CLUSTER_ID, "0000", "00", SONOFF_CALIBRATION_ATTRIBUTE, "29", data, ackIsDisabled=False)
 
 
+def sonoff_humidity_calibration(self, nwkid, calibration):
+    """ Set humidity calibration (fc11/2004, in %RH, 0.1 steps) for Sonoff temperature/humidity sensors """
+    data = sonoff_calibration_to_int16_hex(self, nwkid, "SONOFF_HUMI_CALIBRATION", calibration)
+    if data is None:
+        return
+    self.log.logging("Sonoff", "Debug", "sonoff_humidity_calibration - Nwkid: %s Calibration: %s -> %s" % (nwkid, calibration, data), nwkid)
+    write_attribute(self, nwkid, ZIGATE_EP, "01", SONOFF_CLUSTER_ID, "0000", "00", SONOFF_HUMIDITY_CALIBRATION_ATTRIBUTE, "29", data, ackIsDisabled=False)
+
+
 # Dictionary to map Sonoff device parameters to their respective functions
 SONOFF_DEVICE_PARAMETERS = {
     "SonOffTRVChildLock": sonoff_child_lock,
@@ -920,5 +930,6 @@ SONOFF_DEVICE_PARAMETERS = {
     "SONOFF_SWV_IRRIGATION_PLAN_REMOVE": sonoff_swv_irrigation_plan_remove,
     "SONOFF_ZBMICRO_RADIO_POWER_TURBO_MODE": zbmicro_radio_power_turbo_mode,
     "SONOFF_TEMP_CALIBRATION": sonoff_temperature_calibration,
+    "SONOFF_HUMI_CALIBRATION": sonoff_humidity_calibration,
     "SONOFF_TEMP_UNIT": sonoff_temperature_unit
 }

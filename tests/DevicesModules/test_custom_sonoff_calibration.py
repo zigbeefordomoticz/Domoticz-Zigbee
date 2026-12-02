@@ -2,10 +2,10 @@
 # -*- coding: utf-8 -*-
 
 """
-Unit tests for the Sonoff fc11 temperature calibration Param
-(SONOFF_TEMP_CALIBRATION, attribute 0x2003) in DevicesModules.custom_sonoff.
+Unit tests for the Sonoff fc11 calibration Params
+(SONOFF_TEMP_CALIBRATION 0x2003, SONOFF_HUMI_CALIBRATION 0x2004) in DevicesModules.custom_sonoff.
 
-The device stores the offset as an int16 in hundredths of a degree
+The device stores the offset as an int16 in hundredths (°C or %RH)
 (zigbee-herdsman-converters: scale 100, -50..+50, step 0.1). A negative offset
 used to be formatted as "-064", which the raw write encoder rejects with a
 struct.error, so it never reached the device.
@@ -124,3 +124,33 @@ def test_non_numeric_offset_is_not_written(sonoff_module, plugin, offset):
 
 def test_param_is_registered(sonoff_module):
     assert sonoff_module.SONOFF_DEVICE_PARAMETERS["SONOFF_TEMP_CALIBRATION"] is sonoff_module.sonoff_temperature_calibration
+
+
+# Humidity calibration (SONOFF_HUMI_CALIBRATION, attribute 0x2004): same
+# encoding, %RH in hundredths.
+
+@pytest.mark.parametrize("offset, expected", [
+    (0, "0000"),
+    (3, "012c"),
+    (-2.5, "ff06"),
+    (50, "1388"),
+    (-50, "ec78"),
+])
+def test_humidity_calibration_writes_int16_hundredths(sonoff_module, plugin, offset, expected):
+    sonoff_module.sonoff_humidity_calibration(plugin, "1234", offset)
+
+    sonoff_module.write_attribute.assert_called_once()
+    args = sonoff_module.write_attribute.call_args.args
+    assert args[4:10] == ("fc11", "0000", "00", "2004", "29", expected)
+
+
+@pytest.mark.parametrize("offset, code", [(51, "SONOFF-CALIB-02"), ("3", "SONOFF-CALIB-01")])
+def test_invalid_humidity_offset_is_not_written(sonoff_module, plugin, offset, code):
+    sonoff_module.sonoff_humidity_calibration(plugin, "1234", offset)
+
+    sonoff_module.write_attribute.assert_not_called()
+    assert _error_codes(plugin) == [code]
+
+
+def test_humidity_param_is_registered(sonoff_module):
+    assert sonoff_module.SONOFF_DEVICE_PARAMETERS["SONOFF_HUMI_CALIBRATION"] is sonoff_module.sonoff_humidity_calibration
