@@ -1541,7 +1541,8 @@ def ota_upgrade_end_response(self, sqn, dest_addr, dest_ep, file_version, image_
 
     now = int(time.time())
 
-    ota_upgrade[now] = {
+    # String key, like every key loaded back from the Domoticz store: a mixed int/str dict breaks json.dump(sort_keys=True) (#2371)
+    ota_upgrade[str(now)] = {
         "Time": datetime.fromtimestamp(now).strftime("%Y-%m-%d %H:%M:%S"),
         "Version": f"{file_version:08X}",
         "Type": f"{image_type:04X}",
