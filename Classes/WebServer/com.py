@@ -382,7 +382,10 @@ def run_server(self, host='0.0.0.0', port=9440):   # nosec
 
         self.logging( "Log", f"++ WebUI - bin socket on {host}:{port}")
         self.server.bind((host, port))
-        self.server.listen(5)
+        # A browser opens about 6 connections at once on a page load; a backlog of 5
+        # made the kernel drop the 6th SYN (TcpExtListenOverflows). The kernel caps it
+        # at net.core.somaxconn.
+        self.server.listen(socket.SOMAXCONN)
         self.server.settimeout(10)
 
         if context:
