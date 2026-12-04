@@ -28,6 +28,7 @@ The module enables:
 - Decoding the SWV-ZFE/ZFU manual default settings (0x501d), valve alarm settings (0x5020) and irrigation
   schedule status (0x501f) reports
 - SWV-ZFE/ZFU irrigation plans (fc11 commands 0x06 set / 0x07 remove / 0x09 report)
+- BASIC-ZB1GSP overload protection (current, voltage and power limits, 0x700c-0x7011)
 - Adjusting radio power modes (e.g., Turbo Mode)
 - Setting temperature unit (Celsius/Fahrenheit)
 - Performing temperature and humidity calibration
@@ -902,8 +903,63 @@ def sonoff_humidity_calibration(self, nwkid, calibration):
     write_attribute(self, nwkid, ZIGATE_EP, "01", SONOFF_CLUSTER_ID, "0000", "00", SONOFF_HUMIDITY_CALIBRATION_ATTRIBUTE, "29", data, ackIsDisabled=False)
 
 
+# Sonoff BASIC-ZB1GSP - overload protection (fc11, written without manufacturer code,
+# as zigbee-herdsman-converters does). Thresholds are stored in milli-units (mA, mV, mW).
+# Param name: (attribute, kind, minimum, maximum) - limits in A, V and W
+SONOFF_OVERLOAD_PROTECTION = {
+    "SONOFF_OVERLOAD_CURRENT_ENABLE": ("700c", "enable", 0, 1),
+    "SONOFF_OVERLOAD_CURRENT_MAX": ("700d", "threshold", 0.1, 32),
+    "SONOFF_OVERLOAD_VOLTAGE_ENABLE": ("700e", "enable", 0, 1),
+    "SONOFF_OVERLOAD_VOLTAGE_MAX": ("700f", "threshold", 85, 277),
+    "SONOFF_OVERLOAD_POWER_ENABLE": ("7010", "enable", 0, 1),
+    "SONOFF_OVERLOAD_POWER_MAX": ("7011", "threshold", 10, 7680),
+}
+
+
+def sonoff_overload_protection_payload(param, value):
+    """ Return (attribute, data_type, data) for an overload protection Param, or None if the value is invalid """
+    attribute, kind, minimum, maximum = SONOFF_OVERLOAD_PROTECTION[param]
+    if isinstance(value, bool):
+        value = int(value)
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not minimum <= value <= maximum:
+        return None
+    if kind == "enable":
+        if value not in (0, 1):
+            return None
+        return attribute, "20", "%02x" % int(value)
+    return attribute, "23", "%08x" % round(value * 1000)
+
+
+def sonoff_overload_protection(self, nwkid, param, value):
+    """ Write one BASIC-ZB1GSP overload protection setting (enable flag or threshold) """
+    self.log.logging("Sonoff", "Debug", "sonoff_overload_protection - Nwkid: %s %s: %s" % (nwkid, param, value), nwkid)
+    payload = sonoff_overload_protection_payload(param, value)
+    if payload is None:
+        _attribute, kind, minimum, maximum = SONOFF_OVERLOAD_PROTECTION[param]
+        expected = "0 or 1" if kind == "enable" else "a number between %s and %s" % (minimum, maximum)
+        self.log.logging(
+            "Sonoff",
+            "Error",
+            "Overload protection: %s has an invalid value %s, expected %s. Setting not sent" % (param, value, expected),
+            nwkid,
+            {"Error code": "SONOFF-OVERLOAD-01", "Param": param, "Value": value},
+        )
+        return
+    attribute, data_type, data = payload
+    write_attribute(self, nwkid, ZIGATE_EP, "01", SONOFF_CLUSTER_ID, SONOFF_MANUFACTURER_ID, "00", attribute, data_type, data, ackIsDisabled=False)
+
+
+def _overload_setter(param):
+    return lambda self, nwkid, value: sonoff_overload_protection(self, nwkid, param, value)
+
+
 # Dictionary to map Sonoff device parameters to their respective functions
 SONOFF_DEVICE_PARAMETERS = {
+    **{param: _overload_setter(param) for param in SONOFF_OVERLOAD_PROTECTION},
     "SonOffTRVChildLock": sonoff_child_lock,
     "SonOffTRVWindowDectection": sonoff_open_window_detection,
     "SONOFF_TEMP_MAX": sonoff_temp_humi_ranges,
