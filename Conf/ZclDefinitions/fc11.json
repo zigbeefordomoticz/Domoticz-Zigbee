@@ -6,7 +6,7 @@
     "Attributes": {
         "0001": { "Enabled": true, "Name": "network_led", "DataType": "10", "ActionList": [ "check_store_value" ] },
         "0002": { "Enabled": true, "Name": "backlight", "DataType": "10", "ActionList": [ "check_store_value" ] },
-        "0010": { "Enabled": true, "Name": "fault_code", "DataType": "2b", "ActionList": [ "check_store_value" ] },
+        "0010": { "Enabled": true, "Name": "fault_code", "DataType": "23", "ActionList": [ "check_store_value" ] },
         "0012": { "Enabled": true, "Name": "radio_power", "DataType": "29", "ActionList": [ "check_store_value" ] },
         "0014": { "Enabled": true, "Name": "delayed_power_on_state", "DataType": "10", "ActionList": [ "check_store_value" ] },
         "0015": { "Enabled": true, "Name": "delayed_power_on_time", "DataType": "21", "ActionList": [ "check_store_value" ] },
