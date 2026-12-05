@@ -28,9 +28,10 @@ The module enables:
 - Decoding the SWV-ZFE/ZFU manual default settings (0x501d), valve alarm settings (0x5020) and irrigation
   schedule status (0x501f) reports
 - SWV-ZFE/ZFU irrigation plans (fc11 commands 0x06 set / 0x07 remove / 0x09 report)
+- BASIC-ZB1GSP overload protection (current, voltage and power limits, 0x700c-0x7011)
 - Adjusting radio power modes (e.g., Turbo Mode)
 - Setting temperature unit (Celsius/Fahrenheit)
-- Performing temperature calibration
+- Performing temperature and humidity calibration
 
 Functions log debug and error messages using the plugin’s logging mechanism,
 and write Zigbee attributes using the `write_attribute` utility.
@@ -66,8 +67,10 @@ SONOFF_CLUSTER_ID = "fc11"
 SONOFF_ILLUMINATION_ATTRIBUTE = "2001"
 SONOFF_MAX_TEMP = "0003"
 SONOFF_MIN_TEMP = "0004"
-SONOFF_MAX_HUMI = "0005"
-SONOFF_MIN_HUMI = "0006"
+# comfortHumidityMin is 0x0005 and comfortHumidityMax 0x0006 (zigbee-herdsman-converters
+# SNZB-02D/-02DR2/-02UL, zha-device-handlers snzb02d) - the reverse of the temperature pair.
+SONOFF_MIN_HUMI = "0005"
+SONOFF_MAX_HUMI = "0006"
 
 # Sonoff Smart Valve - SWV model
 SONOFF_REALTIME_IRRIGATION_DURATION = "5006"
@@ -165,6 +168,8 @@ SONOFF_RADIO_POWER_TURBO_MODE = "0012"
 
 # Sonoff SNZB-02LD - Temperature Sensor
 SONOFF_CALIBRATION_ATTRIBUTE = "2003"
+SONOFF_HUMIDITY_CALIBRATION_ATTRIBUTE = "2004"
+SONOFF_CALIBRATION_MAX = 50   # offset limit, either sign (zigbee-herdsman-converters SNZB-02x valueMin/valueMax)
 SONOFF_TEMPERATURE_UNIT_ATTRIBUTE = "0007"
 
 def is_sonoff_device(self, nwkid):
@@ -857,22 +862,104 @@ def sonoff_temperature_unit(self, nwkid, unit):
     write_attribute(self, nwkid, ZIGATE_EP, "01", SONOFF_CLUSTER_ID, "0000", "00", SONOFF_TEMPERATURE_UNIT_ATTRIBUTE, "21", "%04x" %unit, ackIsDisabled=False)
 
 
+def sonoff_calibration_to_int16_hex(self, nwkid, param, calibration):
+    """Encode a Sonoff fc11 calibration offset as the int16 hex string write_attribute expects.
+
+    The device stores the offset in hundredths (zigbee-herdsman-converters: scale 100,
+    -50..+50, step 0.1). A negative offset goes out as its two's complement, so -1.5
+    becomes "ff6a". Returns None, after logging an Error, for a value that is not a number
+    or is out of range.
+    """
+    if isinstance(calibration, bool) or not isinstance(calibration, (int, float)):
+        self.log.logging(
+            "Sonoff", "Error", "%s invalid value %s, expected a number between %s and %s" % (
+                param, calibration, -SONOFF_CALIBRATION_MAX, SONOFF_CALIBRATION_MAX),
+            nwkid, {"Error code": "SONOFF-CALIB-01", "Param": param, "Value": calibration})
+        return None
+    if not -SONOFF_CALIBRATION_MAX <= calibration <= SONOFF_CALIBRATION_MAX:
+        self.log.logging(
+            "Sonoff", "Error", "%s value %s out of range, expected between %s and %s" % (
+                param, calibration, -SONOFF_CALIBRATION_MAX, SONOFF_CALIBRATION_MAX),
+            nwkid, {"Error code": "SONOFF-CALIB-02", "Param": param, "Value": calibration})
+        return None
+    return "%04x" % (round(calibration * 100) & 0xFFFF)
+
+
 def sonoff_temperature_calibration(self, nwkid, calibration):
-    """ Set temperature calibration for Sonoff SNZB-02LD """
-    if not isinstance(calibration, int):
-        self.log.logging("Sonoff", "Error", "Invalid calibration value: %s. It should be an integer." % calibration, nwkid)
-        return  # Invalid calibration, do not proceed
-    if calibration < -50 or calibration > 50:
-        self.log.logging("Sonoff", "Error", "Calibration value out of range: %s. It should be between -100 and 100." % calibration, nwkid)
-        return  # Calibration out of range, do not proceed
-    # Convert calibration to a 16-bit signed integer
-    calibration = int(calibration * 100)
-    self.log.logging("Sonoff", "Debug", "sonoff_temperature_calibration - Nwkid: %s Calibration: %s" % (nwkid, calibration), nwkid)
-    write_attribute(self, nwkid, ZIGATE_EP, "01", SONOFF_CLUSTER_ID, "0000", "00", SONOFF_CALIBRATION_ATTRIBUTE, "29", "%04x" %calibration, ackIsDisabled=False)
+    """ Set temperature calibration (fc11/2003, in °C, 0.1 steps) for Sonoff temperature sensors """
+    data = sonoff_calibration_to_int16_hex(self, nwkid, "SONOFF_TEMP_CALIBRATION", calibration)
+    if data is None:
+        return
+    self.log.logging("Sonoff", "Debug", "sonoff_temperature_calibration - Nwkid: %s Calibration: %s -> %s" % (nwkid, calibration, data), nwkid)
+    write_attribute(self, nwkid, ZIGATE_EP, "01", SONOFF_CLUSTER_ID, "0000", "00", SONOFF_CALIBRATION_ATTRIBUTE, "29", data, ackIsDisabled=False)
+
+
+def sonoff_humidity_calibration(self, nwkid, calibration):
+    """ Set humidity calibration (fc11/2004, in %RH, 0.1 steps) for Sonoff temperature/humidity sensors """
+    data = sonoff_calibration_to_int16_hex(self, nwkid, "SONOFF_HUMI_CALIBRATION", calibration)
+    if data is None:
+        return
+    self.log.logging("Sonoff", "Debug", "sonoff_humidity_calibration - Nwkid: %s Calibration: %s -> %s" % (nwkid, calibration, data), nwkid)
+    write_attribute(self, nwkid, ZIGATE_EP, "01", SONOFF_CLUSTER_ID, "0000", "00", SONOFF_HUMIDITY_CALIBRATION_ATTRIBUTE, "29", data, ackIsDisabled=False)
+
+
+# Sonoff BASIC-ZB1GSP - overload protection (fc11, written without manufacturer code,
+# as zigbee-herdsman-converters does). Thresholds are stored in milli-units (mA, mV, mW).
+# Param name: (attribute, kind, minimum, maximum) - limits in A, V and W
+SONOFF_OVERLOAD_PROTECTION = {
+    "SONOFF_OVERLOAD_CURRENT_ENABLE": ("700c", "enable", 0, 1),
+    "SONOFF_OVERLOAD_CURRENT_MAX": ("700d", "threshold", 0.1, 32),
+    "SONOFF_OVERLOAD_VOLTAGE_ENABLE": ("700e", "enable", 0, 1),
+    "SONOFF_OVERLOAD_VOLTAGE_MAX": ("700f", "threshold", 85, 277),
+    "SONOFF_OVERLOAD_POWER_ENABLE": ("7010", "enable", 0, 1),
+    "SONOFF_OVERLOAD_POWER_MAX": ("7011", "threshold", 10, 7680),
+}
+
+
+def sonoff_overload_protection_payload(param, value):
+    """ Return (attribute, data_type, data) for an overload protection Param, or None if the value is invalid """
+    attribute, kind, minimum, maximum = SONOFF_OVERLOAD_PROTECTION[param]
+    if isinstance(value, bool):
+        value = int(value)
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not minimum <= value <= maximum:
+        return None
+    if kind == "enable":
+        if value not in (0, 1):
+            return None
+        return attribute, "20", "%02x" % int(value)
+    return attribute, "23", "%08x" % round(value * 1000)
+
+
+def sonoff_overload_protection(self, nwkid, param, value):
+    """ Write one BASIC-ZB1GSP overload protection setting (enable flag or threshold) """
+    self.log.logging("Sonoff", "Debug", "sonoff_overload_protection - Nwkid: %s %s: %s" % (nwkid, param, value), nwkid)
+    payload = sonoff_overload_protection_payload(param, value)
+    if payload is None:
+        _attribute, kind, minimum, maximum = SONOFF_OVERLOAD_PROTECTION[param]
+        expected = "0 or 1" if kind == "enable" else "a number between %s and %s" % (minimum, maximum)
+        self.log.logging(
+            "Sonoff",
+            "Error",
+            "Overload protection: %s has an invalid value %s, expected %s. Setting not sent" % (param, value, expected),
+            nwkid,
+            {"Error code": "SONOFF-OVERLOAD-01", "Param": param, "Value": value},
+        )
+        return
+    attribute, data_type, data = payload
+    write_attribute(self, nwkid, ZIGATE_EP, "01", SONOFF_CLUSTER_ID, SONOFF_MANUFACTURER_ID, "00", attribute, data_type, data, ackIsDisabled=False)
+
+
+def _overload_setter(param):
+    return lambda self, nwkid, value: sonoff_overload_protection(self, nwkid, param, value)
 
 
 # Dictionary to map Sonoff device parameters to their respective functions
 SONOFF_DEVICE_PARAMETERS = {
+    **{param: _overload_setter(param) for param in SONOFF_OVERLOAD_PROTECTION},
     "SonOffTRVChildLock": sonoff_child_lock,
     "SonOffTRVWindowDectection": sonoff_open_window_detection,
     "SONOFF_TEMP_MAX": sonoff_temp_humi_ranges,
@@ -901,5 +988,6 @@ SONOFF_DEVICE_PARAMETERS = {
     "SONOFF_SWV_IRRIGATION_PLAN_REMOVE": sonoff_swv_irrigation_plan_remove,
     "SONOFF_ZBMICRO_RADIO_POWER_TURBO_MODE": zbmicro_radio_power_turbo_mode,
     "SONOFF_TEMP_CALIBRATION": sonoff_temperature_calibration,
+    "SONOFF_HUMI_CALIBRATION": sonoff_humidity_calibration,
     "SONOFF_TEMP_UNIT": sonoff_temperature_unit
 }

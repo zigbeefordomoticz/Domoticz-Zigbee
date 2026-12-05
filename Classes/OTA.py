@@ -712,6 +712,25 @@ class OTAManagement(object):
             if image["intManufCode"] == manuf_code and not firmware_file_suits_device(self, nwkid, file_name, image)
         )
 
+    def restapi_firmware_downloaded(self, nwkid, image_type, version):
+        """True when a loaded firmware file that this device may get has this image type, in this
+        version or a newer one: there is nothing left to download, the update starts from the WebUI.
+
+        image_type, version: as OTAUpdate keeps them (decimal strings, see notify_ota_firmware_available()).
+        """
+        try:
+            image_type = int(image_type)
+            version = int(version)
+        except (TypeError, ValueError):
+            return False
+
+        manuf_code = manufacturer_code_of_image_type(self, nwkid, image_type)
+        images = (self.ListOfImages["Brands"][brand][file_name] for brand, file_name in images_in_offer_order(self, nwkid))
+        return any(
+            image["intManufCode"] == manuf_code and image["ImageType"] == image_type and image["originalVersion"] >= version
+            for image in images
+        )
+
 
     def restapi_firmware_update(self, data):
         """
@@ -784,10 +803,23 @@ class OTAManagement(object):
         request = find_ota_request(self, srcnwkid)
         force_update = request is not None and request["ForceUpdate"]
 
-        image_found = is_image_for_query_next_image_request( self, srcnwkid, manufcode, imagetype, currentVersion , force_update)
-        hardware_refused = bool(image_found) and not is_hardware_version_compatible(self, srcnwkid, image_found, hardware_version)
-        if hardware_refused:
-            image_found = None
+        # A file picked in the WebUI for this image: that file is checked, not another one of this type
+        picked = None
+        if request is not None and (manufcode, imagetype) == (request["intManufCode"], request["intImageType"]):
+            picked = self.ListOfImages.get("Brands", {}).get(request["Brand"], {}).get(request["FileName"])
+
+        image_found = is_image_for_query_next_image_request(
+            self, srcnwkid, manufcode, imagetype, currentVersion, force_update, hardware_version=hardware_version, picked=picked)
+        hardware_refused = False
+        if image_found is None and hardware_version is not None:
+            # Refused only when a file would have been offered and no file of this image, whatever
+            # its version, is for this hardware version: a device that runs the last version for
+            # its hardware is up to date, not refused
+            refused_image = is_image_for_query_next_image_request(self, srcnwkid, manufcode, imagetype, currentVersion, force_update, picked=picked)
+            if refused_image is not None and is_image_for_query_next_image_request(
+                    self, srcnwkid, manufcode, imagetype, currentVersion, True, hardware_version=hardware_version, picked=picked) is None:
+                hardware_refused = True
+                log_hardware_version_refused(self, srcnwkid, refused_image, hardware_version)
 
         if image_found and request_for_another_image(self, srcnwkid, manufcode, imagetype, "Query Next Image Request"):
             image_found = None
@@ -1509,7 +1541,8 @@ def ota_upgrade_end_response(self, sqn, dest_addr, dest_ep, file_version, image_
 
     now = int(time.time())
 
-    ota_upgrade[now] = {
+    # String key, like every key loaded back from the Domoticz store: a mixed int/str dict breaks json.dump(sort_keys=True) (#2371)
+    ota_upgrade[str(now)] = {
         "Time": datetime.fromtimestamp(now).strftime("%Y-%m-%d %H:%M:%S"),
         "Version": f"{file_version:08X}",
         "Type": f"{image_type:04X}",
@@ -1657,16 +1690,33 @@ def firmware_update_rejection(self, brand, file_name, target_nwkid, target_ep, f
     return None
 
 
-def known_version_of_image(self, nwkid, image):
-    """The version the device reported in its last Query Next Image Request for this image's manufacturer and type, or None."""
-    ota_client = self.ListOfDevices[nwkid].get("OTAClient", {})
-    queried = ota_client.get("Images", {}).get("%04x" % image["ImageType"])
-    if queried is None and ota_client.get("ImageType") == image["ImageType"]:
+def last_query_of_image_type(self, nwkid, image_type):
+    """What the device sent in its last Query Next Image Request for this image type, or None."""
+    ota_client = self.ListOfDevices.get(nwkid, {}).get("OTAClient", {})
+    queried = ota_client.get("Images", {}).get("%04x" % image_type)
+    if queried is None and ota_client.get("ImageType") == image_type:
         # Device entry written before OTAClient had Images
         queried = ota_client
+    return queried
+
+
+def known_version_of_image(self, nwkid, image):
+    """The version the device reported in its last Query Next Image Request for this image's manufacturer and type, or None."""
+    queried = last_query_of_image_type(self, nwkid, image["ImageType"])
     if queried is None or queried.get("ManufacturerCode") != image["intManufCode"]:
         return None
     return queried.get("CurrentImageVersion")
+
+
+def manufacturer_code_of_image_type(self, nwkid, image_type):
+    """The manufacturer code the device asks this image type with, else the one of its node descriptor, or None."""
+    queried = last_query_of_image_type(self, nwkid, image_type)
+    if queried is not None and queried.get("ManufacturerCode") is not None:
+        return queried["ManufacturerCode"]
+    try:
+        return int(self.ListOfDevices.get(nwkid, {}).get("Manufacturer"), 16)
+    except (TypeError, ValueError):
+        return None
 
 
 def firmware_update(self, brand, file_name, target_nwkid, target_ep, force_update=False):
@@ -1696,68 +1746,74 @@ def logging(self, logType, message, nwkid=None, context=None):  # OK 13/10
     self.log.logging("OTA", logType, message, nwkid, context)
 
 
-def is_image_for_query_next_image_request( self, nwkid, manuf_code, image_type, file_version, authorized_device_downgrade):
+def is_image_for_query_next_image_request( self, nwkid, manuf_code, image_type, file_version, authorized_device_downgrade, hardware_version=None, picked=None):
+    """The loaded image to offer to a Query Next Image Request, or None.
 
-    logging(self, "Debug", "is_image_for_query_next_image_request - Manuf: 0x%04X Type: 0x%04X Version: 0x%08X Downgrade: %s" % (
-        manuf_code, image_type, file_version, authorized_device_downgrade), nwkid)
-
-    # Only the files this device may get, Wiser Heat legacy files in install order
-    for brand_name, file_name in images_in_offer_order(self, nwkid):
-        logging(self, "Debug", "    - filename %s Manuf: 0x%04X Image: 0x%04X Version: 0x%08X" %(
-            file_name,
-            self.ListOfImages["Brands"][brand_name][file_name]["intManufCode"],
-            self.ListOfImages["Brands"][brand_name][file_name]["ImageType"],
-            self.ListOfImages["Brands"][brand_name][file_name]["originalVersion"]
-            ),
-            nwkid
-        )
-        # Compliance with Brand
-        if manuf_code != self.ListOfImages["Brands"][brand_name][file_name]["intManufCode"]:
-            continue
-
-        logging(self, "Debug", "is_image_for_query_next_image_request - potential brand name found:%s ..." % brand_name, nwkid)
-
-        # Compliance with Image Type
-        if image_type != self.ListOfImages["Brands"][brand_name][file_name]["ImageType"]:
-            continue
-
-        if authorized_device_downgrade:
-            return self.ListOfImages["Brands"][brand_name][file_name]
-
-        logging(self, "Debug", "is_image_for_query_next_image_request - potential image type found:%s with version 0x%08X..." % (
-            brand_name, self.ListOfImages["Brands"][brand_name][file_name]["originalVersion"]), nwkid)
-
-        # Compliance with Image Type
-        if file_version < self.ListOfImages["Brands"][brand_name][file_name]["originalVersion"]:
-            logging(self, "Debug", "is_image_for_query_next_image_request - We have newest firmware available for this device", nwkid)
-            return self.ListOfImages["Brands"][brand_name][file_name]
-
-    return None
-
-
-def is_hardware_version_compatible(self, nwkid, image, hardware_version):
-    """ZCL rev 8 11.13.4.4: a hardware version sent by the client SHALL be checked
-    against the minimum / maximum hardware version of the image header.
-
-    A client that does not send its hardware version is not refused.
+    The files of this manufacturer code and image type the device may get (images_in_offer_order),
+    or only picked: the file of the device's WebUI request, when it is for this manufacturer code
+    and image type. Of those newer than the device's version (any, when a downgrade is authorized)
+    and whose hardware range holds hardware_version (ZCL rev 8 11.13.4.4), the highest version.
+    A manufacturer may ship one file per hardware range for an image type (ota_image_key).
+    A Wiser Heat legacy device gets the first one in install order instead.
     """
+
+    logging(self, "Debug", "is_image_for_query_next_image_request - Manuf: 0x%04X Type: 0x%04X Version: 0x%08X Downgrade: %s HW: %s" % (
+        manuf_code, image_type, file_version, authorized_device_downgrade, hardware_version), nwkid)
+
+    candidates = [picked] if picked is not None else [
+        self.ListOfImages["Brands"][brand_name][file_name]
+        for brand_name, file_name in images_in_offer_order(self, nwkid)
+    ]
+    offers = []
+    for image in candidates:
+        header = image["Decoded Header"]
+        logging(self, "Debug", "    - Manuf: 0x%04X Image: 0x%04X Version: 0x%08X HW: %s - %s" % (
+            image["intManufCode"], image["ImageType"], image["originalVersion"],
+            header.get("min_hw_version"), header.get("max_hw_version")), nwkid)
+        # Compliance with Brand and Image Type
+        if (manuf_code, image_type) != (image["intManufCode"], image["ImageType"]):
+            continue
+        if not authorized_device_downgrade and file_version >= image["originalVersion"]:
+            continue
+        if not hardware_version_fits(image, hardware_version):
+            continue
+        offers.append(image)
+
+    if not offers:
+        return None
+    if wiser_legacy_files_of_model(self.ListOfDevices.get(nwkid, {}).get("Model")) is not None:
+        return offers[0]
+    # max() keeps the first of equal versions
+    return max(offers, key=lambda image: image["originalVersion"])
+
+
+def hardware_version_fits(image, hardware_version):
+    """ZCL rev 8 11.13.4.4: True when the hardware version sent by the client is within the
+    minimum / maximum hardware version of the image header. A client that does not send its
+    hardware version, or an image without a range, is not refused."""
     if hardware_version is None:
         return True
 
     header = image["Decoded Header"]
     min_hw_version = header.get("min_hw_version")
     max_hw_version = header.get("max_hw_version")
+    return not (
+        (min_hw_version is not None and hardware_version < min_hw_version)
+        or (max_hw_version is not None and hardware_version > max_hw_version)
+    )
 
-    if (min_hw_version is not None and hardware_version < min_hw_version) or (max_hw_version is not None and hardware_version > max_hw_version):
-        # A device asks again every few minutes: say it once per device, image and hardware version
-        refusal = (nwkid, header["image_type"], header.get("image_version"), hardware_version)
-        log_level = "Debug" if refusal in self.ota_hw_version_refused else "Log"
-        self.ota_hw_version_refused.add(refusal)
-        logging(self, log_level, "OTA image for 0x%04X not offered to %s: hardware version 0x%04X outside the image range 0x%04X - 0x%04X" % (
-            header["image_type"], nwkid, hardware_version, min_hw_version or 0, max_hw_version or 0xFFFF), nwkid)
-        return False
 
-    return True
+def log_hardware_version_refused(self, nwkid, image, hardware_version):
+    """No file for the hardware version of the device: say it for the image it would have had."""
+    header = image["Decoded Header"]
+    min_hw_version = header.get("min_hw_version")
+    max_hw_version = header.get("max_hw_version")
+    # A device asks again every few minutes: say it once per device, image and hardware version
+    refusal = (nwkid, header["image_type"], header.get("image_version"), hardware_version)
+    log_level = "Debug" if refusal in self.ota_hw_version_refused else "Log"
+    self.ota_hw_version_refused.add(refusal)
+    logging(self, log_level, "OTA image for 0x%04X not offered to %s: hardware version 0x%04X outside the image range 0x%04X - 0x%04X" % (
+        header["image_type"], nwkid, hardware_version, min_hw_version or 0, max_hw_version or 0xFFFF), nwkid)
 
 
 def retrieve_image_in_a_brand(self, image_type, brand, manuf_code=None):
@@ -1834,8 +1890,9 @@ def ota_scan_folder(self):  # OK 13/10
                     continue
                 image_type, headers, ota_image = header_return
 
-                # An image is identified by manufacturer code AND image type (ZCL rev 8 11.13.6.4)
-                image_key = (headers["manufacturer_code"], image_type)
+                # An image is identified by manufacturer code AND image type (ZCL rev 8 11.13.6.4), and
+                # one file per hardware range may exist for them: see ota_image_key
+                image_key = ota_image_key(headers, image_type)
                 if is_wiser_legacy_file(ota_image_file):
                     # Wiser Heat legacy files share the image type across models: each is kept,
                     # and offered only to the model(s) OTADEF.xml lists it for
@@ -1845,7 +1902,7 @@ def ota_scan_folder(self):  # OK 13/10
 
                 # Check if this Image is the latest version.
                 if image_key in images["ImageType"] and not check_image_valid_version(
-                    self, images, brand, image_type, ota_image_file, headers
+                    self, images, brand, image_key, ota_image_file, headers
                 ):
                     # Most likely we have a more higher version already loaded!
                     continue
@@ -1907,19 +1964,45 @@ def ota_folder_signature(self):
     return tuple(sorted(files, key=lambda entry: entry[0]))
 
 
-def check_image_valid_version(self, images, brand, image_type, ota_image_file, headers):  # OK 13/10
+def ota_image_key(headers, image_type):
+    """Key of a firmware file in the folder scan: one file, the highest version, is kept per key.
+
+    A manufacturer may ship one file per hardware version range for the same image type
+    (Schneider 0x105E / 0x04E1: hardware 0x0001 and 0x0100 - 0x01FF), so the range of the header
+    is part of the key. The files without a range form one group: (manufacturer code, image type).
+    """
+    min_hw_version = headers.get("min_hw_version")
+    max_hw_version = headers.get("max_hw_version")
+    if min_hw_version is None and max_hw_version is None:
+        return (headers["manufacturer_code"], image_type)
+    return (headers["manufacturer_code"], image_type, min_hw_version, max_hw_version)
+
+
+def check_image_valid_version(self, images, brand, image_key, ota_image_file, headers):  # OK 13/10
     # Purpose is to check if the already imported image has a higher version or not.
     # If the version number is the same we will take the existing one
     # images: the image list the folder scan is building
+    # image_key: ota_image_key() of the file, already in images["ImageType"]
 
-    existing_image = retrieve_image(self, image_type, headers["manufacturer_code"], exact=True, images=images, skip_legacy=True)
-    if existing_image is None:
+    brand_image = images["ImageType"].get(image_key)
+    if brand_image is None:
         # Strange
         return False
 
-    brand_image, ota_image_file = existing_image
     if brand != brand_image:
         return True
+
+    ota_image_file = next(
+        (
+            file_name
+            for file_name, info in images["Brands"][brand].items()
+            if not is_wiser_legacy_file(file_name) and ota_image_key(info["Decoded Header"], info["ImageType"]) == image_key
+        ),
+        None,
+    )
+    if ota_image_file is None:
+        # Strange
+        return False
 
     existing_image = images["Brands"][brand][ota_image_file]
     if existing_image["originalVersion"] >= headers["image_version"]:

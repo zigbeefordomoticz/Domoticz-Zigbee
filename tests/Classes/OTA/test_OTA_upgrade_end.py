@@ -49,8 +49,10 @@ def test_success_is_answered_and_recorded(ota, radio, transferring):
     radio.zcl_raw_ota_upgrade_end_response.assert_called_once_with(
         ota, "20", DEVICE_NWKID, "01", DEVICE_EP, 0x117C, 0x2203, IMAGE_VERSION, 0, 0
     )
-    [record] = ota.ListOfDevices[DEVICE_NWKID]["OTAUpgrade"].values()
+    [(stamp, record)] = ota.ListOfDevices[DEVICE_NWKID]["OTAUpgrade"].items()
     assert (record["Version"], record["Type"]) == ("01020304", "2203")
+    # A string key, like the entries loaded back from the Domoticz store (#2371)
+    assert isinstance(stamp, str) and stamp.isdigit()
     assert ota.PluginHealth["Firmware Update"]["Progress"] == "Success"
     assert "has been updated" in ota.adminWidgets.updateNotificationWidget.call_args.args[1]
 
