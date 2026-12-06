@@ -375,6 +375,9 @@ class BasePlugin:
         
         self.device_settings = {}
         initialize_device_settings(self)
+
+        # (kind, NwkId, ...) already reported by check_erratic_value since the plugin started
+        self.erratic_value_reported = set()
         
         initialize_version_checker(self)
 
