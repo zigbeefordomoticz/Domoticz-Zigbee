@@ -1954,7 +1954,8 @@ def get_dimmer_level_of_color(self, value):
 
 def check_erratic_value(self, NwkId, value_type, value, expected_min, expected_max):
     """
-    Check if the value is in the range or not. If out of range and disableTrackingValue not set, will check for 5 consecutive errors to log as an error.
+    Check if the value is in the range or not. If out of range and disableTrackingEraticValue not set, a Warning is logged after more than 5 consecutive out-of-range values
+    (a faulty or noisy sensor is not a plugin error, so it stays out of the Error log and its history).
     Returns False if the value is in the range, True if the value is out of range.
     """
     attribute_key = "Erratic_" + value_type
@@ -1972,7 +1973,7 @@ def check_erratic_value(self, NwkId, value_type, value, expected_min, expected_m
     consecutive_erratic_value = _increment_consecutive_erratic_value(self, NwkId, attribute_key)
 
     if consecutive_erratic_value > 5:
-        _log_erratic_value_error(self, NwkId, value_type, value, expected_min, expected_max)
+        _log_erratic_value_warning(self, NwkId, value_type, value, expected_min, expected_max)
         _clear_erratic_attribute(self, NwkId, attribute_key)
         return True
 
@@ -1998,8 +1999,8 @@ def _clear_erratic_attribute(self, NwkId, attribute_key):
         del device_data[attribute_key]
 
 
-def _log_erratic_value_error(self, NwkId, value_type, value, expected_min, expected_max):
-    self.log.logging("Widget", "Error", f"Aberrant {value_type}: {value} (below {expected_min} or above {expected_max}) for device: {NwkId}", NwkId)
+def _log_erratic_value_warning(self, NwkId, value_type, value, expected_min, expected_max):
+    self.log.logging("Widget", "Warning", f"Aberrant {value_type}: {value} (below {expected_min} or above {expected_max}) for device: {NwkId}", NwkId)
 
 
 def _log_erratic_value_debug(self, NwkId, value_type, value, expected_min, expected_max, consecutive_erratic_value):
