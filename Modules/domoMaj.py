@@ -743,7 +743,20 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
                     update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel)
                 return
             
-            if value in THERMOSTAT_MODE_2_LEVEL:   # TO-DO / BUGGY on mapping !!!!!
+            if WidgetType == "ThermoMode":
+                # THERMOSTAT_MODE_2_LEVEL gives the ThermoMode level directly:
+                # Off 00, Auto 10, Cool 20, Heat 30, Dry 40, Fan 50 (LevelNames of the selector,
+                # and THERMOSTAT_LEVEL_2_MODE on the command side)
+                level = THERMOSTAT_MODE_2_LEVEL.get(value)
+                if level is None:
+                    self.log.logging("Widget", "Debug", "------>  ThermoMode unknown System Mode %s (%s)" % (value, type(value)), NwkId)
+                    return
+                self.log.logging("Widget", "Debug", "------>  ThermoMode System Mode %s -> %s:%s" % (value, int(level) // 10, level), NwkId)
+                update_domoticz_widget(self, Devices, device_id_ieee, device_unit, int(level) // 10, level, BatteryLevel, SignalLevel)
+                return
+
+            # ACMode: Off 00, Cool 10, Heat 20, Dry 30, Fan 40 (no Auto level)
+            if value in THERMOSTAT_MODE_2_LEVEL:
                 if THERMOSTAT_MODE_2_LEVEL[value] == "00":  # Off
                     update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, "00", BatteryLevel, SignalLevel)
                 elif THERMOSTAT_MODE_2_LEVEL[value] == "20":  # Cool
