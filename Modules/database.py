@@ -1487,7 +1487,8 @@ def cleanup_ota(self, nwkid):
 
         key = (version, image_type)
         if key not in seen_versions:
-            clean_ota[stamp] = {
+            # Keys are strings: older plugins stored an int key, which a txt load keeps (#2371)
+            clean_ota[str(stamp)] = {
                 "Time": time_stamp,
                 "Version": version,
                 "Type": image_type,
