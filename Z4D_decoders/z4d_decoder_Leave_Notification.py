@@ -39,8 +39,12 @@ def Decode8048(self, Devices, MsgData, MsgLQI):
         self.log.logging('Input', 'Log', 'Removing this not completly provisioned device due to a leave ( %s , %s )' % (sAddr, MsgExtAddress))
 
     elif self.ListOfDevices[sAddr]['Status'] == 'Leave':
-        self.ListOfDevices[sAddr]['Status'] = 'Leave'
+        # Already handled by an earlier indication. EZSP can report one Leave
+        # many times (one per relaying router): log and clean up only once.
         self.ListOfDevices[sAddr]['Heartbeat'] = 0
+        self.log.logging('Input', 'Debug', 'Repeated Leave indication from %s/%s, already handled' % (sAddr, MsgExtAddress), sAddr)
+        updLQI(self, sAddr, MsgLQI)
+        return
  
     zdevname = ''
 
