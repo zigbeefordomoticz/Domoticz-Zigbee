@@ -29,6 +29,7 @@ The module enables:
   schedule status (0x501f) reports
 - SWV-ZFE/ZFU irrigation plans (fc11 commands 0x06 set / 0x07 remove / 0x09 report)
 - BASIC-ZB1GSP overload protection (current, voltage and power limits, 0x700c-0x7011)
+- TP-WGZBA thermostat panel settings (relay and dry contact NO/NC, temperature calibration, radar)
 - Adjusting radio power modes (e.g., Turbo Mode)
 - Setting temperature unit (Celsius/Fahrenheit)
 - Performing temperature and humidity calibration
@@ -957,6 +958,98 @@ def _overload_setter(param):
     return lambda self, nwkid, value: sonoff_overload_protection(self, nwkid, param, value)
 
 
+# TP-WGZBA thermostat panel (zigbee-herdsman-converters src/devices/sonoff.ts "TP-WGZBA"). The fc11
+# attributes are written without manufacturer code, as upstream does.
+SONOFF_TPWGZBA_RELAY_OUTPUT_ATTRIBUTE = "6028"        # bitmap8, a bit set = normally closed (NC)
+SONOFF_TPWGZBA_RELAY_OUTPUT_BITS = {
+    "SONOFF_TPWGZBA_RELAY_OUTPUT": 0,                 # 3 A relay (L-OUT)
+    "SONOFF_TPWGZBA_DRY_CONTACT_OUTPUT": 1,           # boiler dry contact
+}
+SONOFF_TPWGZBA_RADAR_ENABLE_ATTRIBUTE = "6035"        # boolean
+SONOFF_TPWGZBA_RADAR_SENSITIVITY_ATTRIBUTE = "6020"   # uint8: 0 low, 1 medium, 2 high
+THERMOSTAT_CLUSTER_ID = "0201"
+THERMOSTAT_LOCAL_TEMPERATURE_CALIBRATION_ATTRIBUTE = "0010"   # int8, 0.1 °C
+SONOFF_TPWGZBA_CALIBRATION_MAX = 10                   # °C, either sign (upstream -10..+10)
+
+
+def _tpwgzba_choice(value, choices):
+    """ Return value as an int if it is one of choices (an int, a bool or a numeric string from the WebUI), else None """
+    if isinstance(value, bool):
+        value = int(value)
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not number.is_integer() or int(number) not in choices:
+        return None
+    return int(number)
+
+
+def _tpwgzba_invalid(self, nwkid, param, value, expected):
+    self.log.logging(
+        "Sonoff",
+        "Error",
+        "TP-WGZBA: %s has an invalid value %s, expected %s. Setting not sent" % (param, value, expected),
+        nwkid,
+        {"Error code": "SONOFF-TPWGZBA-01", "Param": param, "Value": value},
+    )
+
+
+def sonoff_tpwgzba_relay_output(self, nwkid, param, value):
+    """ Write the TP-WGZBA relay output type (fc11/0x6028): both outputs share one bitmap, so the other one is
+    taken from its own Param (normally open when not set) """
+    self.log.logging("Sonoff", "Debug", "sonoff_tpwgzba_relay_output - Nwkid: %s %s: %s" % (nwkid, param, value), nwkid)
+    device_params = self.ListOfDevices.get(nwkid, {}).get("Param", {})
+    bitmap = 0
+    for output_param, bit in SONOFF_TPWGZBA_RELAY_OUTPUT_BITS.items():
+        setting = value if output_param == param else device_params.get(output_param, 0)
+        mode = _tpwgzba_choice(setting, (0, 1))
+        if mode is None:
+            _tpwgzba_invalid(self, nwkid, output_param, setting, "0 (normally open) or 1 (normally closed)")
+            return
+        bitmap |= mode << bit
+    write_attribute(self, nwkid, ZIGATE_EP, "01", SONOFF_CLUSTER_ID, SONOFF_MANUFACTURER_ID, "00", SONOFF_TPWGZBA_RELAY_OUTPUT_ATTRIBUTE, "18", "%02x" % bitmap, ackIsDisabled=False)
+
+
+def sonoff_tpwgzba_temperature_calibration(self, nwkid, calibration):
+    """ Write the TP-WGZBA local temperature calibration (0201/0x0010, int8 in tenths of °C) """
+    self.log.logging("Sonoff", "Debug", "sonoff_tpwgzba_temperature_calibration - Nwkid: %s Calibration: %s" % (nwkid, calibration), nwkid)
+    try:
+        offset = None if isinstance(calibration, bool) else float(calibration)
+    except (TypeError, ValueError):
+        offset = None
+    if offset is None or not -SONOFF_TPWGZBA_CALIBRATION_MAX <= offset <= SONOFF_TPWGZBA_CALIBRATION_MAX:
+        _tpwgzba_invalid(self, nwkid, "SONOFF_TPWGZBA_TEMP_CALIBRATION", calibration, "a number between %s and %s" % (
+            -SONOFF_TPWGZBA_CALIBRATION_MAX, SONOFF_TPWGZBA_CALIBRATION_MAX))
+        return
+    data = "%02x" % (round(offset * 10) & 0xFF)
+    write_attribute(self, nwkid, ZIGATE_EP, "01", THERMOSTAT_CLUSTER_ID, "0000", "00", THERMOSTAT_LOCAL_TEMPERATURE_CALIBRATION_ATTRIBUTE, "28", data, ackIsDisabled=False)
+
+
+def sonoff_tpwgzba_radar(self, nwkid, enable):
+    """ Enable or disable the TP-WGZBA radar presence detection (fc11/0x6035) """
+    self.log.logging("Sonoff", "Debug", "sonoff_tpwgzba_radar - Nwkid: %s Enable: %s" % (nwkid, enable), nwkid)
+    mode = _tpwgzba_choice(enable, (0, 1))
+    if mode is None:
+        _tpwgzba_invalid(self, nwkid, "SONOFF_TPWGZBA_RADAR", enable, "0 (off) or 1 (on)")
+        return
+    write_attribute(self, nwkid, ZIGATE_EP, "01", SONOFF_CLUSTER_ID, SONOFF_MANUFACTURER_ID, "00", SONOFF_TPWGZBA_RADAR_ENABLE_ATTRIBUTE, "10", "%02x" % mode, ackIsDisabled=False)
+
+
+def sonoff_tpwgzba_radar_sensitivity(self, nwkid, sensitivity):
+    """ Set the TP-WGZBA radar sensitivity (fc11/0x6020): 0 low, 1 medium, 2 high """
+    self.log.logging("Sonoff", "Debug", "sonoff_tpwgzba_radar_sensitivity - Nwkid: %s Sensitivity: %s" % (nwkid, sensitivity), nwkid)
+    level = _tpwgzba_choice(sensitivity, (0, 1, 2))
+    if level is None:
+        _tpwgzba_invalid(self, nwkid, "SONOFF_TPWGZBA_RADAR_SENSITIVITY", sensitivity, "0 (low), 1 (medium) or 2 (high)")
+        return
+    write_attribute(self, nwkid, ZIGATE_EP, "01", SONOFF_CLUSTER_ID, SONOFF_MANUFACTURER_ID, "00", SONOFF_TPWGZBA_RADAR_SENSITIVITY_ATTRIBUTE, "20", "%02x" % level, ackIsDisabled=False)
+
+
+def _tpwgzba_relay_setter(param):
+    return lambda self, nwkid, value: sonoff_tpwgzba_relay_output(self, nwkid, param, value)
+
+
 # Dictionary to map Sonoff device parameters to their respective functions
 SONOFF_DEVICE_PARAMETERS = {
     **{param: _overload_setter(param) for param in SONOFF_OVERLOAD_PROTECTION},
@@ -989,5 +1082,25 @@ SONOFF_DEVICE_PARAMETERS = {
     "SONOFF_ZBMICRO_RADIO_POWER_TURBO_MODE": zbmicro_radio_power_turbo_mode,
     "SONOFF_TEMP_CALIBRATION": sonoff_temperature_calibration,
     "SONOFF_HUMI_CALIBRATION": sonoff_humidity_calibration,
-    "SONOFF_TEMP_UNIT": sonoff_temperature_unit
+    "SONOFF_TEMP_UNIT": sonoff_temperature_unit,
+    "SONOFF_TPWGZBA_RELAY_OUTPUT": {
+        "callable": _tpwgzba_relay_setter("SONOFF_TPWGZBA_RELAY_OUTPUT"),
+        "description": "TP-WGZBA 3 A relay (L-OUT): 0 normally open, powered while heating; 1 normally closed, unpowered while heating",
+    },
+    "SONOFF_TPWGZBA_DRY_CONTACT_OUTPUT": {
+        "callable": _tpwgzba_relay_setter("SONOFF_TPWGZBA_DRY_CONTACT_OUTPUT"),
+        "description": "TP-WGZBA boiler dry contact: 0 normally open, closed while heating; 1 normally closed, open while heating",
+    },
+    "SONOFF_TPWGZBA_TEMP_CALIBRATION": {
+        "callable": sonoff_tpwgzba_temperature_calibration,
+        "description": "TP-WGZBA temperature calibration offset in °C, from -10 to 10 (0.1 steps)",
+    },
+    "SONOFF_TPWGZBA_RADAR": {
+        "callable": sonoff_tpwgzba_radar,
+        "description": "TP-WGZBA radar presence detection (wakes the screen): 0 off, 1 on",
+    },
+    "SONOFF_TPWGZBA_RADAR_SENSITIVITY": {
+        "callable": sonoff_tpwgzba_radar_sensitivity,
+        "description": "TP-WGZBA radar sensitivity (detection distance): 0 low, 1 medium, 2 high",
+    },
 }
