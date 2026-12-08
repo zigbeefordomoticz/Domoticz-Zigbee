@@ -21,6 +21,9 @@ import traceback
 from Classes.WebServer.tools import (MAX_BLOCK_SIZE, redact_headers,
                                      redact_raw_request)
 
+# Seconds a client has to complete the TLS handshake
+TLS_HANDSHAKE_TIMEOUT = 10
+
 def startWebServer(self):
 
     self.logging("Debug", "WebUI thread started")
@@ -156,9 +159,12 @@ def handle_client(self, client_socket, client_addr):
     self.logging("Debug", f"handle_client from {client_addr} {client_socket}")
     self.clients[str(client_addr)] = client_socket
 
-    client_socket.settimeout(1)
-
     try:
+        if isinstance(client_socket, ssl.SSLSocket) and not tls_handshake(self, client_socket, client_addr):
+            return
+
+        client_socket.settimeout(1)
+
         while self.webui_running:
             try:
                 # Let's receive the first chunck (to get the headers)
@@ -238,6 +244,34 @@ def webui_uses_tls(plugin_conf, home_directory):
     except Exception:
         return False
     return True
+
+
+def tls_handshake(self, client_socket, client_addr):
+    """
+    Run the TLS handshake of an accepted client, on its own client thread.
+
+    The listening socket is wrapped with do_handshake_on_connect=False, so accept()
+    returns before the handshake. Done in accept(), a client that opens the TCP
+    connection and never completes its ClientHello blocked the server loop, with no
+    timeout, and every other connection waited in the listen backlog.
+
+    Returns True when the handshake succeeded, False when the connection must be closed.
+    """
+    client_socket.settimeout(TLS_HANDSHAKE_TIMEOUT)
+    try:
+        client_socket.do_handshake()
+        return True
+
+    except ssl.SSLError as e:
+        self.logging("Error", f"handle_client - SSL Error {e}, make sure to use https !!!")
+
+    except (socket.timeout, TimeoutError):
+        self.logging("Debug", f"handle_client - TLS handshake timeout with {client_addr}")
+
+    except OSError as e:
+        self.logging("Debug", f"handle_client - TLS handshake socket error with {client_addr}: {e}")
+
+    return False
 
 
 def check_cert_and_key(self, cert_path, key_path):
@@ -375,7 +409,8 @@ def run_server(self, host='0.0.0.0', port=9440):   # nosec
 
         context = check_cert_and_key(self, server_certificate, server_private_key)
         if context:
-            self.server = context.wrap_socket( self.server, server_side=True, )
+            # The handshake runs in handle_client(), on the client thread, not in accept()
+            self.server = context.wrap_socket( self.server, server_side=True, do_handshake_on_connect=False, )
 
         self.server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         set_keepalive(self.server)
