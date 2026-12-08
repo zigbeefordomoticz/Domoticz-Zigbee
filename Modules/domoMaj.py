@@ -1952,37 +1952,83 @@ def get_dimmer_level_of_color(self, value):
     return n_value, s_value
 
 
+# Consecutive out-of-range readings before a streak is reported
+ERRATIC_STREAK_TO_REPORT = 6
+
+
 def check_erratic_value(self, NwkId, value_type, value, expected_min, expected_max):
     """
-    Check if the value is in the range or not. If out of range and disableTrackingValue not set, will check for 5 consecutive errors to log as an error.
+    Check if the value is in the range or not. An out-of-range value is dropped.
+
+    Unless the device parameter disableTrackingEraticValue is set, a streak of ERRATIC_STREAK_TO_REPORT
+    out-of-range values in a row is reported once: as an Error the first time for this device and value
+    type since the plugin started, then as a Warning. A faulty or noisy sensor is not a plugin error, so
+    it must not fill the Error log and its history.
+
+    The device parameter "eratic<value_type>Range" (e.g. eraticTempRange: [-30, 120]) replaces the
+    expected_min / expected_max range given by the caller. Bounds are included.
+
     Returns False if the value is in the range, True if the value is out of range.
     """
     attribute_key = "Erratic_" + value_type
-    tracking_disable = _get_disable_tracking_eratic_value(self, NwkId)
+    expected_min, expected_max = _get_erratic_value_range(self, NwkId, value_type, expected_min, expected_max)
 
-    if expected_min < value < expected_max:
+    if expected_min <= value <= expected_max:
         # Value is in the thresholds, everything is fine
         _clear_erratic_attribute(self, NwkId, attribute_key)
         return False
 
-    if tracking_disable:
+    if _get_disable_tracking_eratic_value(self, NwkId):
         return True
 
     # We have an erratic value and we have to track, let's try to handle some erratic values
     consecutive_erratic_value = _increment_consecutive_erratic_value(self, NwkId, attribute_key)
 
-    if consecutive_erratic_value > 5:
-        _log_erratic_value_error(self, NwkId, value_type, value, expected_min, expected_max)
-        _clear_erratic_attribute(self, NwkId, attribute_key)
-        return True
-
-    _log_erratic_value_debug(self, NwkId, value_type, value, expected_min, expected_max, consecutive_erratic_value)
+    if consecutive_erratic_value == ERRATIC_STREAK_TO_REPORT:
+        _report_erratic_value_streak(self, NwkId, value_type, value, expected_min, expected_max, consecutive_erratic_value)
+    else:
+        _log_erratic_value_debug(self, NwkId, value_type, value, expected_min, expected_max, consecutive_erratic_value)
     return True
 
 
 def _get_disable_tracking_eratic_value(self, NwkId):
     param_data = self.ListOfDevices.get(NwkId, {}).get("Param", {})
     return param_data.get("disableTrackingEraticValue", False)
+
+
+def _erratic_range_param_name(value_type):
+    return f"eratic{value_type}Range"
+
+
+def _get_erratic_value_range(self, NwkId, value_type, default_min, default_max):
+    """Return the (min, max) range from the device parameter eratic<value_type>Range, else the defaults."""
+    param_name = _erratic_range_param_name(value_type)
+    custom_range = self.ListOfDevices.get(NwkId, {}).get("Param", {}).get(param_name)
+    if custom_range is None:
+        return default_min, default_max
+
+    if (
+        isinstance(custom_range, (list, tuple))
+        and len(custom_range) == 2
+        and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in custom_range)
+        and custom_range[0] < custom_range[1]
+    ):
+        return custom_range[0], custom_range[1]
+
+    if _first_time_this_plugin_run(self, ("range", NwkId, param_name)):
+        self.log.logging("Widget", "Warning", (
+            f"Device parameter {param_name} = {custom_range!r} is not a [min, max] list of two numbers with min < max, "
+            f"for device {_erratic_device_description(self, NwkId)}. Using the default range [{default_min}, {default_max}]"), NwkId)
+    return default_min, default_max
+
+
+def _first_time_this_plugin_run(self, key):
+    """True the first time key is seen since the plugin started (kept in memory only)."""
+    reported = self.erratic_value_reported
+    if key in reported:
+        return False
+    reported.add(key)
+    return True
 
 
 def _increment_consecutive_erratic_value(self, NwkId, attribute_key):
@@ -1998,12 +2044,42 @@ def _clear_erratic_attribute(self, NwkId, attribute_key):
         del device_data[attribute_key]
 
 
-def _log_erratic_value_error(self, NwkId, value_type, value, expected_min, expected_max):
-    self.log.logging("Widget", "Error", f"Aberrant {value_type}: {value} (below {expected_min} or above {expected_max}) for device: {NwkId}", NwkId)
+def _erratic_device_description(self, NwkId):
+    device = self.ListOfDevices.get(NwkId, {})
+    infos = [NwkId]
+    for label, key in (("Name", "ZDeviceName"), ("Model", "Model"), ("Manufacturer", "Manufacturer Name"), ("IEEE", "IEEE")):
+        if device.get(key) not in (None, "", {}):
+            infos.append(f"{label}: {device[key]}")
+    return ", ".join(infos)
+
+
+def _report_erratic_value_streak(self, NwkId, value_type, value, expected_min, expected_max, consecutive_erratic_value):
+    message = (
+        f"Aberrant {value_type}: {value} for device {_erratic_device_description(self, NwkId)}. "
+        f"{consecutive_erratic_value} values in a row outside [{expected_min}, {expected_max}] were dropped, "
+        f"and the next ones are dropped until a value is back in range. "
+        f"If the device can report such values, set its parameter {_erratic_range_param_name(value_type)} to [min, max]; "
+        f"to drop them without logging, set disableTrackingEraticValue to 1"
+    )
+    if not _first_time_this_plugin_run(self, ("error", NwkId, value_type)):
+        self.log.logging("Widget", "Warning", message, NwkId)
+        return
+
+    device = self.ListOfDevices.get(NwkId, {})
+    _context = {
+        "Error code": "ERRV0001",
+        "Value type": value_type,
+        "Value": value,
+        "Range": [expected_min, expected_max],
+        "Consecutive values": consecutive_erratic_value,
+        "Model": device.get("Model"),
+        "Manufacturer": device.get("Manufacturer Name"),
+    }
+    self.log.logging("Widget", "Error", message, NwkId, context=_context)
 
 
 def _log_erratic_value_debug(self, NwkId, value_type, value, expected_min, expected_max, consecutive_erratic_value):
-    self.log.logging("Widget", "Debug", f"Aberrant {value_type}: {value} (below {expected_min} or above {expected_max}) for device: {NwkId} [{consecutive_erratic_value}]", NwkId)
+    self.log.logging("Widget", "Debug", f"Aberrant {value_type}: {value} (outside [{expected_min}, {expected_max}]) for device: {NwkId} [{consecutive_erratic_value}]", NwkId)
 
 
 def retrieve_data_from_current(self, Devices, DeviceID, Unit, current_nValue, current_svalue, _format):
