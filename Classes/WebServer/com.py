@@ -21,6 +21,9 @@ import traceback
 from Classes.WebServer.tools import (MAX_BLOCK_SIZE, redact_headers,
                                      redact_raw_request)
 
+# Seconds a client has to complete the TLS handshake
+TLS_HANDSHAKE_TIMEOUT = 10
+
 def startWebServer(self):
 
     self.logging("Debug", "WebUI thread started")
@@ -156,9 +159,12 @@ def handle_client(self, client_socket, client_addr):
     self.logging("Debug", f"handle_client from {client_addr} {client_socket}")
     self.clients[str(client_addr)] = client_socket
 
-    client_socket.settimeout(1)
-
     try:
+        if isinstance(client_socket, ssl.SSLSocket) and not tls_handshake(self, client_socket, client_addr):
+            return
+
+        client_socket.settimeout(1)
+
         while self.webui_running:
             try:
                 # Let's receive the first chunck (to get the headers)
@@ -216,6 +222,58 @@ def handle_client(self, client_socket, client_addr):
         client_socket.close()
 
 
+def webui_certificate_paths(plugin_conf, home_directory):
+    """(certificate, private key) the WebUI uses: the SSLCertificate / SSLPrivateKey settings, else server.crt / server.key in the plugin folder."""
+    certificate = plugin_conf.get("SSLCertificate") or os.path.join(home_directory, "server.crt")
+    private_key = plugin_conf.get("SSLPrivateKey") or os.path.join(home_directory, "server.key")
+    return certificate, private_key
+
+
+def load_tls_context(cert_path, key_path):
+    """The SSLContext the WebUI socket is wrapped with; raises if the files are missing or unusable."""
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(certfile=cert_path, keyfile=key_path)
+    return context
+
+
+def webui_uses_tls(plugin_conf, home_directory):
+    """True when the WebUI will serve https: same files and same check as run_server(), without logging."""
+    try:
+        load_tls_context(*webui_certificate_paths(plugin_conf, home_directory))
+    except Exception:
+        return False
+    return True
+
+
+def tls_handshake(self, client_socket, client_addr):
+    """
+    Run the TLS handshake of an accepted client, on its own client thread.
+
+    The listening socket is wrapped with do_handshake_on_connect=False, so accept()
+    returns before the handshake. Done in accept(), a client that opens the TCP
+    connection and never completes its ClientHello blocked the server loop, with no
+    timeout, and every other connection waited in the listen backlog.
+
+    Returns True when the handshake succeeded, False when the connection must be closed.
+    """
+    client_socket.settimeout(TLS_HANDSHAKE_TIMEOUT)
+    try:
+        client_socket.do_handshake()
+        return True
+
+    except ssl.SSLError as e:
+        self.logging("Error", f"handle_client - SSL Error {e}, make sure to use https !!!")
+
+    except (socket.timeout, TimeoutError):
+        self.logging("Debug", f"handle_client - TLS handshake timeout with {client_addr}")
+
+    except OSError as e:
+        self.logging("Debug", f"handle_client - TLS handshake socket error with {client_addr}: {e}")
+
+    return False
+
+
 def check_cert_and_key(self, cert_path, key_path):
     """
     Check for the existence and validity of the SSL certificate and key files.
@@ -256,9 +314,7 @@ def check_cert_and_key(self, cert_path, key_path):
 
     try:
         # Attempt to load cert and key to verify correctness
-        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        context.minimum_version = ssl.TLSVersion.TLSv1_2
-        context.load_cert_chain(certfile=cert_path, keyfile=key_path)
+        context = load_tls_context(cert_path, key_path)
 
     except ssl.SSLError as e:
         self.logging( "Error",f"SSL error: {e}")
@@ -347,21 +403,24 @@ def run_server(self, host='0.0.0.0', port=9440):   # nosec
         self.server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
         # Check certificate and key
-        server_certificate = self.pluginconf.pluginConf.get("SSLCertificate") or os.path.join(self.homedirectory, "server.crt") 
-        server_private_key = self.pluginconf.pluginConf.get("SSLPrivateKey") or os.path.join(self.homedirectory, "server.key")
+        server_certificate, server_private_key = webui_certificate_paths(self.pluginconf.pluginConf, self.homedirectory)
         self.logging( "Log", f"++ WebUI - SSL Certificate {server_certificate}")
         self.logging( "Log", f"++ WebUI - SSL Private key {server_private_key}")
 
         context = check_cert_and_key(self, server_certificate, server_private_key)
         if context:
-            self.server = context.wrap_socket( self.server, server_side=True, )
+            # The handshake runs in handle_client(), on the client thread, not in accept()
+            self.server = context.wrap_socket( self.server, server_side=True, do_handshake_on_connect=False, )
 
         self.server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         set_keepalive(self.server)
 
         self.logging( "Log", f"++ WebUI - bin socket on {host}:{port}")
         self.server.bind((host, port))
-        self.server.listen(5)
+        # A browser opens about 6 connections at once on a page load; a backlog of 5
+        # made the kernel drop the 6th SYN (TcpExtListenOverflows). The kernel caps it
+        # at net.core.somaxconn.
+        self.server.listen(socket.SOMAXCONN)
         self.server.settimeout(10)
 
         if context:

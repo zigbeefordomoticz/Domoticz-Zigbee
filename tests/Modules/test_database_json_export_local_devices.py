@@ -12,6 +12,10 @@ Coverage:
     flush of the device list.
   - flush_plugin_listofdevice(): a JSON export failure is logged and the txt
     database is still written.
+  - cleanup_ota(): OTAUpgrade keys are made strings. An int key (written by
+    plugins up to 9.1.010, kept by a txt load) next to string keys broke the
+    JSON export with "'<' not supported between instances of 'str' and 'int'"
+    (issue #2371).
   - import_local_device_conf(): only *.json files of Local-Devices are loaded;
     editor backups or other files are skipped instead of being parsed.
 
@@ -109,6 +113,40 @@ def test_json_export_failure_does_not_block_txt_flush():
             assert not (Path(tmp) / "DeviceList-1.json.tmp").exists()
             assert "1234" in (Path(tmp) / "DeviceList-1.txt").read_text()
             assert p.flush_list_of_devices is False
+        """
+    )
+
+
+def test_json_export_fails_on_mixed_ota_upgrade_keys():
+    """What issue #2371 reported: the export is refused while the keys mix int and str."""
+    _run(
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            ota = {1796163401: {"Time": "2026-12-01 23:16:41", "Version": "002745FF", "Type": "0015"},
+                   "1731660942": {"Time": "2024-11-15 09:55:42", "Version": "00264203", "Type": "0015"}}
+            p = make_plugin(tmp, {"1234": {"Model": "x", "OTAUpgrade": ota}})
+            database._write_DeviceList_json(p)
+            assert any("not supported between instances" in m for m in p.log.errors()), p.log.records
+        """
+    )
+
+
+def test_cleanup_ota_makes_keys_strings_and_json_export_works():
+    _run(
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            ota = {1796163401: {"Time": "2026-12-01 23:16:41", "Version": "002745FF", "Type": "0015"},
+                   "1731660942": {"Time": "2024-11-15 09:55:42", "Version": "00264203", "Type": "0015"},
+                   "1692370531": {"Time": "2023-08-18 16:55:31", "Version": "001F4203", "Type": "0015"}}
+            p = make_plugin(tmp, {"1234": {"Model": "x", "OTAUpgrade": ota}})
+            database.cleanup_ota(p, "1234")
+            cleaned = p.ListOfDevices["1234"]["OTAUpgrade"]
+            assert sorted(cleaned) == ["1692370531", "1731660942", "1796163401"], cleaned
+            assert cleaned["1796163401"]["Version"] == "002745FF"
+            database._write_DeviceList_json(p)
+            assert p.log.errors() == [], p.log.errors()
+            data = json.loads((Path(tmp) / "DeviceList-1.json").read_text())
+            assert sorted(data["1234"]["OTAUpgrade"]) == ["1692370531", "1731660942", "1796163401"]
         """
     )
 

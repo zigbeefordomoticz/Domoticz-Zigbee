@@ -23,8 +23,10 @@ import zigpy_deconz.zigbee.application
 import Classes.ZigpyTransport.AppGeneric
 from Classes.ZigpyTransport.firmwareversionHelper import \
     deconz_extract_versioning_for_plugin
+from Classes.ZigpyTransport.radioErrors import is_missing_port
 from Classes.ZigpyTransport.plugin_encoders import (
     build_plugin_8010_frame_content, build_plugin_8015_frame_content)
+from Modules.maskKeys import mask_keys
 
 LOGGER = logging.getLogger(__name__)
 
@@ -65,16 +67,21 @@ class App_deconz(zigpy_deconz.zigbee.application.ControllerApplication):
         self.shutting_down = False
         self.restarting = False
         self.current_error = None
+        # Read by AppGeneric.shutdown: no coordinator backup when the port never opened
+        self.radio_connected = False
 
         await asyncio.sleep( 3 )
 
         try:
             await self.connect()
+            self.radio_connected = True
             await asyncio.sleep( 1 )
             await self.initialize(auto_form=True, force_form=force_form)
 
         except Exception as e:
-            LOGGER.error("Couldn't start application", exc_info=e)
+            # A missing port is logged once, by radioStart, without traceback
+            if not is_missing_port(e):
+                LOGGER.error("Couldn't start application", exc_info=e)
             await self.shutdown()
             raise
 
@@ -85,7 +92,7 @@ class App_deconz(zigpy_deconz.zigbee.application.ControllerApplication):
         network_info = self.state.network_info
 
         # deConz doesn't have such capabilities to provided list of paired devices.
-        LOGGER.info("startup Network Info: %s" %str(network_info))
+        LOGGER.info("startup Network Info: %s" %mask_keys(network_info))
         self.callBackFunction(build_plugin_8015_frame_content( self, network_info))
 
         version = int(self.state.node_info.version,16)
@@ -223,7 +230,8 @@ class App_deconz(zigpy_deconz.zigbee.application.ControllerApplication):
         await self.move_network_to_channel(channel)
 
     async def remove_ieee(self, ieee):
-        pass
+        # zigpy's default also asks a router's children to leave: they stay, and find another parent
+        await self.remove(ieee, remove_children=False)
 
 
     async def coordinator_backup( self ):

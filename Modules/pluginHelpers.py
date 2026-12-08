@@ -40,17 +40,24 @@ def plugin_identity(self):
     """Return what identifies the running plugin, for the startup logs.
 
     Format: branch-version, then the revision of the checkout and the certified devices
-    database version, as in "stable9-9.1.007 (commit 9546837, Certified DB 8.586)". The
-    git branch is named as well when it differs from the branch the VERSION file claims,
-    which is how an installation left on a feature branch shows up. Each detail is left
-    out when it is not available, the version itself always being there.
+    database version, as in "stable9-9.1.007 (commit 9546837, Certified DB 8.586)".
+
+    A checkout on a git branch that is not a stable one (a feature, integration or release
+    branch) is named after that branch instead, as in
+    "integration/release-9.1.011 (commit 414dac2, Certified DB 11.631)": the VERSION file
+    there still claims the release it started from, which is not what runs. Another
+    stable branch than the VERSION file's is named beside it. Each detail is left out when
+    it is not available, the version itself always being there.
     """
     identity = "%s-%s" % (self.pluginParameters["PluginBranch"], self.pluginParameters["PluginVersion"])
 
     details = []
     if commit := self.pluginParameters.get("PluginCommit"):
         git_branch = self.pluginParameters.get("PluginCommitBranch")
-        if git_branch and git_branch != self.pluginParameters["PluginBranch"]:
+        if git_branch and not git_branch.startswith("stable"):
+            identity = git_branch
+            details.append("commit %s" % commit[:SHORT_COMMIT_LENGTH])
+        elif git_branch and git_branch != self.pluginParameters["PluginBranch"]:
             details.append("commit %s on %s" % (commit[:SHORT_COMMIT_LENGTH], git_branch))
         else:
             details.append("commit %s" % commit[:SHORT_COMMIT_LENGTH])
