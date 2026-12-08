@@ -165,6 +165,7 @@ SONOFF_RADIO_POWER_TURBO_MODE = "0012"
 
 # Sonoff SNZB-02LD - Temperature Sensor
 SONOFF_CALIBRATION_ATTRIBUTE = "2003"
+SONOFF_CALIBRATION_MAX = 50   # offset limit, either sign (zigbee-herdsman-converters SNZB-02x valueMin/valueMax)
 SONOFF_TEMPERATURE_UNIT_ATTRIBUTE = "0007"
 
 def is_sonoff_device(self, nwkid):
@@ -857,18 +858,36 @@ def sonoff_temperature_unit(self, nwkid, unit):
     write_attribute(self, nwkid, ZIGATE_EP, "01", SONOFF_CLUSTER_ID, "0000", "00", SONOFF_TEMPERATURE_UNIT_ATTRIBUTE, "21", "%04x" %unit, ackIsDisabled=False)
 
 
+def sonoff_calibration_to_int16_hex(self, nwkid, param, calibration):
+    """Encode a Sonoff fc11 calibration offset as the int16 hex string write_attribute expects.
+
+    The device stores the offset in hundredths (zigbee-herdsman-converters: scale 100,
+    -50..+50, step 0.1). A negative offset goes out as its two's complement, so -1.5
+    becomes "ff6a". Returns None, after logging an Error, for a value that is not a number
+    or is out of range.
+    """
+    if isinstance(calibration, bool) or not isinstance(calibration, (int, float)):
+        self.log.logging(
+            "Sonoff", "Error", "%s invalid value %s, expected a number between %s and %s" % (
+                param, calibration, -SONOFF_CALIBRATION_MAX, SONOFF_CALIBRATION_MAX),
+            nwkid, {"Error code": "SONOFF-CALIB-01", "Param": param, "Value": calibration})
+        return None
+    if not -SONOFF_CALIBRATION_MAX <= calibration <= SONOFF_CALIBRATION_MAX:
+        self.log.logging(
+            "Sonoff", "Error", "%s value %s out of range, expected between %s and %s" % (
+                param, calibration, -SONOFF_CALIBRATION_MAX, SONOFF_CALIBRATION_MAX),
+            nwkid, {"Error code": "SONOFF-CALIB-02", "Param": param, "Value": calibration})
+        return None
+    return "%04x" % (round(calibration * 100) & 0xFFFF)
+
+
 def sonoff_temperature_calibration(self, nwkid, calibration):
-    """ Set temperature calibration for Sonoff SNZB-02LD """
-    if not isinstance(calibration, int):
-        self.log.logging("Sonoff", "Error", "Invalid calibration value: %s. It should be an integer." % calibration, nwkid)
-        return  # Invalid calibration, do not proceed
-    if calibration < -50 or calibration > 50:
-        self.log.logging("Sonoff", "Error", "Calibration value out of range: %s. It should be between -100 and 100." % calibration, nwkid)
-        return  # Calibration out of range, do not proceed
-    # Convert calibration to a 16-bit signed integer
-    calibration = int(calibration * 100)
-    self.log.logging("Sonoff", "Debug", "sonoff_temperature_calibration - Nwkid: %s Calibration: %s" % (nwkid, calibration), nwkid)
-    write_attribute(self, nwkid, ZIGATE_EP, "01", SONOFF_CLUSTER_ID, "0000", "00", SONOFF_CALIBRATION_ATTRIBUTE, "29", "%04x" %calibration, ackIsDisabled=False)
+    """ Set temperature calibration (fc11/2003, in °C, 0.1 steps) for Sonoff temperature sensors """
+    data = sonoff_calibration_to_int16_hex(self, nwkid, "SONOFF_TEMP_CALIBRATION", calibration)
+    if data is None:
+        return
+    self.log.logging("Sonoff", "Debug", "sonoff_temperature_calibration - Nwkid: %s Calibration: %s -> %s" % (nwkid, calibration, data), nwkid)
+    write_attribute(self, nwkid, ZIGATE_EP, "01", SONOFF_CLUSTER_ID, "0000", "00", SONOFF_CALIBRATION_ATTRIBUTE, "29", data, ackIsDisabled=False)
 
 
 # Dictionary to map Sonoff device parameters to their respective functions
