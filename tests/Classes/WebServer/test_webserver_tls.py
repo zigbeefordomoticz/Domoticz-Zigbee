@@ -124,6 +124,8 @@ def _stop_tls_server(ws):
 
 def _client_context():
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    # Same floor as the WebUI server context (check_cert_and_key)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
     ctx.check_hostname = False
     # The test certificate is self-signed
     ctx.verify_mode = ssl.CERT_NONE  # nosec B501
