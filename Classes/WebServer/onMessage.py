@@ -30,8 +30,11 @@ from Modules.domoticzAbstractLayer import (domoticz_error_api,
                                            domoticz_status_api)
 
 # The WebUI build names its bundles after their content: main.0eca488920832a0f.js (webpack),
-# main-5NFAGTK3.js (esbuild). A new release brings new names, so these can be cached for good.
-HASHED_FILENAME = re.compile(r"\.[0-9a-f]{16,}\.\w+$|-[0-9A-Z]{8}\.\w+$")
+# main-5NFAGTK3.js and media/fa-solid-900-EFITDVWS.woff2 (esbuild), and the lazy chunks of the esbuild
+# build chunk-sfbrMY3-.js, chunk-DQbvI_vU.js (mixed case, "-" and "_"). A new release brings new names, so
+# these can be cached for good. The mixed-case form is only taken with the chunk- prefix: an asset such as
+# logo-ticmeter.png must not be mistaken for a hashed file and kept a year in the browser.
+HASHED_FILENAME = re.compile(r"\.[0-9a-f]{16,}\.\w+$|-[0-9A-Z]{8}\.\w+$|^chunk-[0-9A-Za-z_-]{8}\.js$")
 CACHE_IMMUTABLE = "public, max-age=31536000, immutable"
 CACHE_REVALIDATE = "no-cache"
 CACHE_NO_STORE = "no-cache, no-store, must-revalidate"

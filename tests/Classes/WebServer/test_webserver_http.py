@@ -35,6 +35,12 @@ from Classes.WebServer.sendresponse import sendResponse
 
 HASHED_BUNDLE = "main.0123456789abcdef.js"   # webpack builder
 ESBUILD_BUNDLE = "chunk-5NFAGTK3.js"          # esbuild (application) builder
+# Real names from an Angular 22 application-builder build (UI #471): lazy chunks have mixed-case hashes
+ESBUILD_MAIN = "main-MX2FDMYY.js"
+ESBUILD_CHUNKS = ("chunk-SsoXdNU3.js", "chunk-sfbrMY3-.js", "chunk-DQbvI_vU.js")
+ESBUILD_FONT = "media/fa-solid-900-EFITDVWS.woff2"
+# Not hashed, though a dash and eight letters come before the extension: must not be cached for good
+UNHASHED_LOOKALIKE = "assets/logo-ticmeter.png"
 SECRET = b"TOP-SECRET-OUTSIDE-WWW"
 INDEX_MTIME = 1_790_000_000  # Mon, 21 Sep 2026 14:13:20 GMT
 # Domoticz session cookie: browsers send it to :9440 too, cookies are not scoped by port
@@ -140,6 +146,9 @@ def home(tmp_path):
     os.utime(tmp_path / "www" / "z4d" / "index.html", (INDEX_MTIME, INDEX_MTIME))
     (tmp_path / "www" / "z4d" / HASHED_BUNDLE).write_bytes(b"console.log(1)")
     (tmp_path / "www" / "z4d" / ESBUILD_BUNDLE).write_bytes(b"console.log(2)")
+    (tmp_path / "www" / "z4d" / "media").mkdir()
+    for name in (ESBUILD_MAIN, *ESBUILD_CHUNKS, ESBUILD_FONT, UNHASHED_LOOKALIKE):
+        (tmp_path / "www" / "z4d" / name).write_bytes(b"content")
     (tmp_path / "www" / "z4d" / "assets" / "z4d_logo.png").write_bytes(b"\x89PNG")
     (tmp_path / "Logs").mkdir()
     (tmp_path / "Logs" / "PluginZigbee_01.log").write_bytes(b"plugin log line")
@@ -331,6 +340,10 @@ NO_STORE = "no-cache, no-store, must-revalidate"
 @pytest.mark.parametrize("path, cache_control", [
     ("/z4d/" + HASHED_BUNDLE, IMMUTABLE),
     ("/z4d/" + ESBUILD_BUNDLE, IMMUTABLE),
+    ("/z4d/" + ESBUILD_MAIN, IMMUTABLE),
+    *(("/z4d/" + chunk, IMMUTABLE) for chunk in ESBUILD_CHUNKS),
+    ("/z4d/" + ESBUILD_FONT, IMMUTABLE),
+    ("/z4d/" + UNHASHED_LOOKALIKE, "no-cache"),
     ("/z4d/index.html", "no-cache"),
     ("/z4d/device", "no-cache"),            # Angular route -> index.html
     ("/z4d/main.fedcba9876543210.js", "no-cache"),  # missing bundle -> index.html, never immutable
