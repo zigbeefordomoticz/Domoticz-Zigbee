@@ -1,0 +1,1 @@
+function r(e){return e?.GreenPowerSupported===!0}export{r as t};
