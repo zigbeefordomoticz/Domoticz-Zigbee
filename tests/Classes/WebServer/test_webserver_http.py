@@ -35,6 +35,12 @@ from Classes.WebServer.sendresponse import sendResponse
 
 HASHED_BUNDLE = "main.0123456789abcdef.js"   # webpack builder
 ESBUILD_BUNDLE = "chunk-5NFAGTK3.js"          # esbuild (application) builder
+# Real names from an Angular 22 application-builder build (UI #471): lazy chunks have mixed-case hashes
+ESBUILD_MAIN = "main-MX2FDMYY.js"
+ESBUILD_CHUNKS = ("chunk-SsoXdNU3.js", "chunk-sfbrMY3-.js", "chunk-DQbvI_vU.js")
+ESBUILD_FONT = "media/fa-solid-900-EFITDVWS.woff2"
+# Not hashed, though a dash and eight letters come before the extension: must not be cached for good
+UNHASHED_LOOKALIKE = "assets/logo-ticmeter.png"
 SECRET = b"TOP-SECRET-OUTSIDE-WWW"
 INDEX_MTIME = 1_790_000_000  # Mon, 21 Sep 2026 14:13:20 GMT
 # Domoticz session cookie: browsers send it to :9440 too, cookies are not scoped by port
@@ -140,6 +146,9 @@ def home(tmp_path):
     os.utime(tmp_path / "www" / "z4d" / "index.html", (INDEX_MTIME, INDEX_MTIME))
     (tmp_path / "www" / "z4d" / HASHED_BUNDLE).write_bytes(b"console.log(1)")
     (tmp_path / "www" / "z4d" / ESBUILD_BUNDLE).write_bytes(b"console.log(2)")
+    (tmp_path / "www" / "z4d" / "media").mkdir()
+    for name in (ESBUILD_MAIN, *ESBUILD_CHUNKS, ESBUILD_FONT, UNHASHED_LOOKALIKE):
+        (tmp_path / "www" / "z4d" / name).write_bytes(b"content")
     (tmp_path / "www" / "z4d" / "assets" / "z4d_logo.png").write_bytes(b"\x89PNG")
     (tmp_path / "Logs").mkdir()
     (tmp_path / "Logs" / "PluginZigbee_01.log").write_bytes(b"plugin log line")
@@ -331,6 +340,10 @@ NO_STORE = "no-cache, no-store, must-revalidate"
 @pytest.mark.parametrize("path, cache_control", [
     ("/z4d/" + HASHED_BUNDLE, IMMUTABLE),
     ("/z4d/" + ESBUILD_BUNDLE, IMMUTABLE),
+    ("/z4d/" + ESBUILD_MAIN, IMMUTABLE),
+    *(("/z4d/" + chunk, IMMUTABLE) for chunk in ESBUILD_CHUNKS),
+    ("/z4d/" + ESBUILD_FONT, IMMUTABLE),
+    ("/z4d/" + UNHASHED_LOOKALIKE, "no-cache"),
     ("/z4d/index.html", "no-cache"),
     ("/z4d/device", "no-cache"),            # Angular route -> index.html
     ("/z4d/main.fedcba9876543210.js", "no-cache"),  # missing bundle -> index.html, never immutable
@@ -534,10 +547,21 @@ def test_webui_page_carries_the_policy(ws, path):
     assert "X-Frame-Options" not in get(ws, path).headers
 
 
-def test_policy_allows_the_inline_handler_of_index_html(ws):
-    handler = "this.media='all'"
-    digest = base64.b64encode(hashlib.sha256(handler.encode()).digest()).decode()
-    assert f"'sha256-{digest}'" in csp_directives(get(ws, "/z4d/index.html"))["script-src"]
+def sha256_source(code):
+    return "'sha256-" + base64.b64encode(hashlib.sha256(code.encode()).digest()).decode() + "'"
+
+
+def test_policy_allows_the_theme_script_of_index_html(ws):
+    # The light/dark theme script of the WebUI's src/index.html, as the build ships it
+    theme = (Path(__file__).parents[3] / "www" / "z4d" / "index.html").read_text(encoding="utf-8")
+    script = inline_code(theme).inline_scripts[0]
+    assert "data-bs-theme" in script
+    assert sha256_source(script) in csp_directives(get(ws, "/z4d/index.html"))["script-src"]
+
+
+def test_policy_allows_no_inline_handler(ws):
+    # 'unsafe-hashes' would let a hashed on* attribute run: the WebUI has none left
+    assert "'unsafe-hashes'" not in csp_directives(get(ws, "/z4d/index.html"))["script-src"]
 
 
 def test_policy_is_report_only(ws):
@@ -554,18 +578,29 @@ def test_no_policy_on_rest_answers(ws):
 
 
 class InlineCode(HTMLParser):
-    """Collects what a CSP must allow inline: <script> without src, and on* event handler attributes."""
+    """Collects what a CSP must allow inline: the body of each <script> without src, and on* event handlers."""
 
     def __init__(self):
         super().__init__()
-        self.inline_scripts = 0
+        self.inline_scripts = []
         self.handlers = []
+        self._in_inline_script = False
 
     def handle_starttag(self, tag, attrs):
         # HTMLParser lowercases tag and attribute names, whatever their case in the file
         if tag == "script" and not dict(attrs).get("src"):
-            self.inline_scripts += 1
+            self._in_inline_script = True
+            self.inline_scripts.append("")
         self.handlers += [value for name, value in attrs if name.startswith("on") and value]
+
+    def handle_endtag(self, tag):
+        if tag == "script":
+            self._in_inline_script = False
+
+    def handle_data(self, data):
+        # the browser hashes the script text exactly as written, whitespace included
+        if self._in_inline_script:
+            self.inline_scripts[-1] += data
 
 
 def inline_code(html):
@@ -577,19 +612,19 @@ def inline_code(html):
 
 def test_inline_code_is_found_whatever_the_case():
     found = inline_code('<SCRIPT>x()</SCRIPT><Script SRC="a.js"></Script><LINK ONLOAD="y()"><img onerror=z()>')
-    assert found.inline_scripts == 1
+    assert found.inline_scripts == ["x()"]
     assert found.handlers == ["y()", "z()"]
 
 
 def test_policy_covers_the_shipped_index_html():
-    # A WebUI refresh that adds an inline script or changes an inline handler must update WEBUI_CSP
+    # A WebUI refresh that adds, changes or drops an inline script must update the hashes of WEBUI_CSP
     from Classes.WebServer.onMessage import WEBUI_CSP
     shipped = inline_code((Path(__file__).parents[3] / "www" / "z4d" / "index.html").read_text(encoding="utf-8"))
-    assert shipped.inline_scripts == 0, "inline <script> in index.html"
-    assert shipped.handlers, "index.html no longer has an inline handler: drop its hash from WEBUI_CSP"
-    for handler in shipped.handlers:
-        digest = base64.b64encode(hashlib.sha256(handler.encode()).digest()).decode()
-        assert f"'sha256-{digest}'" in WEBUI_CSP, f"inline handler not in WEBUI_CSP: {handler}"
+    assert not shipped.handlers, f"inline event handler in index.html, WEBUI_CSP does not allow it: {shipped.handlers}"
+    allowed = {source for source in WEBUI_CSP.split("; script-src ")[1].split(";")[0].split() if source.startswith("'sha256-")}
+    needed = {sha256_source(script) for script in shipped.inline_scripts}
+    assert needed - allowed == set(), "inline <script> of index.html not in WEBUI_CSP"
+    assert allowed - needed == set(), "hash in WEBUI_CSP for no inline <script> of index.html: drop it"
 
 
 # ─── The browser reports policy violations to the plugin log ──────────────────

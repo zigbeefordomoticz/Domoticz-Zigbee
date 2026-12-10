@@ -30,20 +30,26 @@ from Modules.domoticzAbstractLayer import (domoticz_error_api,
                                            domoticz_status_api)
 
 # The WebUI build names its bundles after their content: main.0eca488920832a0f.js (webpack),
-# main-5NFAGTK3.js (esbuild). A new release brings new names, so these can be cached for good.
-HASHED_FILENAME = re.compile(r"\.[0-9a-f]{16,}\.\w+$|-[0-9A-Z]{8}\.\w+$")
+# main-5NFAGTK3.js and media/fa-solid-900-EFITDVWS.woff2 (esbuild), and the lazy chunks of the esbuild
+# build chunk-sfbrMY3-.js, chunk-DQbvI_vU.js (mixed case, "-" and "_"). A new release brings new names, so
+# these can be cached for good. The mixed-case form is only taken with the chunk- prefix: an asset such as
+# logo-ticmeter.png must not be mistaken for a hashed file and kept a year in the browser.
+HASHED_FILENAME = re.compile(r"\.[0-9a-f]{16,}\.\w+$|-[0-9A-Z]{8}\.\w+$|^chunk-[0-9A-Za-z_-]{8}\.js$")
 CACHE_IMMUTABLE = "public, max-age=31536000, immutable"
 CACHE_REVALIDATE = "no-cache"
 CACHE_NO_STORE = "no-cache, no-store, must-revalidate"
 
 # Content-Security-Policy of the WebUI page, sent as Report-Only: the browser blocks nothing, and posts what it
 # would block to /rest-z4d/1/csp-report, which logs it. Switch to Content-Security-Policy once the reports stop.
-# - the hash is the inline onload="this.media='all'" Angular writes in index.html (critical CSS)
+# - the hashes are the two inline <script> of index.html: the light/dark theme set before the first paint
+#   (src/index.html of the WebUI), and the loader Angular writes for the critical CSS. A WebUI refresh that
+#   changes either must update them (test_policy_covers_the_shipped_index_html)
 # - Angular component styles and the charts use inline styles
 # - no frame-ancestors: the Domoticz custom menu frames the WebUI from the Domoticz host and port
 WEBUI_CSP = "; ".join((
     "default-src 'self'",
-    "script-src 'self' 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='",
+    "script-src 'self' 'sha256-5g45pHBBeuxou2xmeCmlSww7KuK+Dq4Dysx4agBmCQg=' "
+    "'sha256-LMY6wYoFV9I4wWzxaq1N/dTpl4iurQktw706UCHK3vM='",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
