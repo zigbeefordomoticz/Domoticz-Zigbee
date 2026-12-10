@@ -19,6 +19,7 @@ from Modules.pluginModels import (check_found_plugin_model,
 from Modules.readAttributes import ReadAttributeRequest_0702_multiplier_divisor
 from Modules.tools import get_deviceconf_parameter_value
 from Modules.tools_datastruct import is_attr_unvalid_datastruct
+from Modules.zlinky import is_zlinky_refined_model
 
 # Common/ helpers
 
@@ -497,6 +498,17 @@ def _provision_or_update_existing_device(self, nwk_id, incoming_model_name):
         self.log.logging(
             ["ZclClusters", "Pairing"], "Debug",
             f"{nwk_id} - {incoming_model_name} is already provisioned in Domoticz", nwk_id,
+        )
+        return True
+
+    # A ZLinky reports 'ZLinky_TIC', while the plugin runs it with the configuration
+    # of its Linky mode (Modules/zlinky.py). Going back to 'ZLinky_TIC' would reset
+    # Param, and the next Linky mode read would move the Model up again, wiping the
+    # ZLinky data on the way (meter address, subscribed power, ...).
+    if is_zlinky_refined_model(device_info.get("Model"), incoming_model_name):
+        self.log.logging(
+            ["ZclClusters", "Pairing"], "Debug",
+            f"{nwk_id} - keep Model {device_info.get('Model')}, refined from the reported {incoming_model_name}", nwk_id,
         )
         return True
 
