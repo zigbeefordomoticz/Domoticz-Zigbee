@@ -347,19 +347,27 @@ def pollingManufSpecificDevices(self, NwkId, HB):
             NwkId,
         )
 
+        # One flag per parameter: it prevents a second execution within the same
+        # time unit (an "HH:MM" target stays true for a whole minute). A flag shared
+        # by all parameters made a read due in the same heartbeat as another one
+        # skip its turn, and ZLinkyPollingGlobal (86400 s) always came on a turn of
+        # PollingCusterff66 (3600 s), so it never ran.
+        scheduled_reads = self.ListOfDevices[NwkId].get("ScheduledZLinkyRead")
+        if not isinstance(scheduled_reads, dict):
+            scheduled_reads = self.ListOfDevices[NwkId]["ScheduledZLinkyRead"] = {}
+
         if should_execute:
-            if "ScheduledZLinkyRead" in self.ListOfDevices[NwkId]:
+            if scheduled_reads.get(parameter):
                 return
             if parameter == "ZLinkyPollingPTEC":
                 self.log.logging("Heartbeat", "Status", "Z4D reads ZLinky Color of Day and Next Day")
 
-            self.ListOfDevices[NwkId]["ScheduledZLinkyRead"] = True
-            func = FUNC_MANUF[param]
+            scheduled_reads[parameter] = True
+            func = FUNC_MANUF[parameter]
             func(self, NwkId)
 
-        elif "ScheduledZLinkyRead" in self.ListOfDevices[NwkId]:
-            # Prevent multiple executions within the same time unit
-            self.ListOfDevices[NwkId].pop("ScheduledZLinkyRead", None)
+        else:
+            scheduled_reads.pop(parameter, None)
 
     device_parameters = self.ListOfDevices[NwkId].get("Param")
     if device_parameters is None:
