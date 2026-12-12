@@ -101,10 +101,18 @@ def rest_logPlugin(self, verb, data, parameters):
     LOG_FILE = "/PluginZigbee_"
     logfilename = LOG_FILE + "%02d" % self.hardwareID + ".log"
     full_logfilename = self.pluginconf.pluginConf["pluginLogs"] + logfilename
-    
-    _response["Data"] = json.dumps({ 
+
+    try:
+        log_size = os.path.getsize(full_logfilename)
+    except OSError as e:
+        # The file was removed while the plugin runs (the handler still writes to the deleted file until the
+        # next rotation or restart): no URL, so the WebUI shows no download link
+        self.logging("Log", "rest_logPlugin: log file not available: %s" % e)
+        return _response
+
+    _response["Data"] = json.dumps({
         'Filename': LOG_FILE + "%02d" % self.hardwareID + ".log",
-        'Size': os.path.getsize( full_logfilename ) ,
+        'Size': log_size,
         'URL': '/download' + full_logfilename
     })
     
