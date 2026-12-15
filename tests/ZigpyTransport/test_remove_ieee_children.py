@@ -67,6 +67,7 @@ HARNESS = textwrap.dedent(
     async def main():
         tasks = []
         app = types.SimpleNamespace(devices={ieee: dev}, listener_event=MagicMock(), topology=MagicMock(),
+                                    device_stores=MagicMock(),  # zigpy >= 2.5.0
                                     create_task=lambda coro, name=None: tasks.append(asyncio.create_task(coro)))
         for name in ("remove", "_remove_device"):
             setattr(app, name, types.MethodType(getattr(zigpy.application.ControllerApplication, name), app))

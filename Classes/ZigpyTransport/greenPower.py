@@ -200,7 +200,11 @@ def register_green_power_listener(app):
 # There is no public zigpy API to add a known GPD: gp_device_from_record()
 # replicates zigpy.appdb.PersistingListener._load_gp_devices() and
 # restore_green_power_devices() its listener registration. Re-check both on
-# every zigpy bump.
+# every zigpy bump (last: 2.5.2).
+#
+# Left out on purpose, both new in zigpy 2.5.0: device.add_clusters(), which only
+# feeds attribute reports to zigpy clusters the plugin never reads (it takes every GPD
+# command from gp_command_received), and extra_commissioning_payload, not in the store.
 
 
 def _eui64_from_hex(ieee_hex):
