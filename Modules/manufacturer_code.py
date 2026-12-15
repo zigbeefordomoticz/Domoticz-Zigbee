@@ -112,6 +112,20 @@ def check_and_update_manufcode(self):
                 device["Manufacturer"] = "1002"
 
 
+def is_made_by_tuya(device):
+    """
+    Tell whether a device record (ListOfDevices entry) is a Tuya one, from what the device reports.
+
+    The IEEE prefixes in PREFIX_MACADDR_TUYA belong to chip makers (Telink, Silicon Labs), so other
+    brands have them too: Innr, Sonoff, Schneider... Without a Manufacturer Name, the answer is True:
+    the prefix is then all there is to go by.
+    """
+    manufacturer_name = device.get("Manufacturer Name")
+    if not manufacturer_name:
+        return True
+    return str(manufacturer_name)[:3] in TUYA_PREFIX or device.get("Manufacturer") in TUYA_MANUF_CODE
+
+
 def is_tuya_magic_packet_required(self, device_model, device_ieee):
     """
     Determines whether a Tuya 'magic packet' is required for the given device.
