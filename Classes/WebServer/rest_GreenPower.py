@@ -73,20 +73,15 @@ GP_DEVICE_IDS = {
 # Model names of the built-in fallback (Modules/greenPowerWidgets.BUILTIN_MODEL_PREFIX)
 BUILTIN_MODEL_PREFIX = "GreenPower-"
 
-# zigpy radios that receive no Green Power frame (GPDF) by themselves, only through a router
-# with full Green Power support in between (zigpy discussion #1955): Green Power is not offered
-GREEN_POWER_UNSUPPORTED_RADIOS = ("znp",)
-
-
 def green_power_supported(self):
     """
-    True when the coordinator can pair Green Power devices: a zigpy radio that receives
-    Green Power frames. The WebUI shows the Green Power settings and pages only then.
+    True when the coordinator can pair Green Power devices: any zigpy radio. The WebUI
+    shows the Green Power settings and pages only then.
+
+    A ZNP coordinator receives no Green Power frame (GPDF) by itself (zigpy discussion
+    #1955), only those a router with a Green Power proxy forwards to it.
     """
-    if getattr(self, "zigbee_communication", None) != "zigpy":
-        return False
-    radio = getattr(getattr(self, "ControllerLink", None), "_radiomodule", None)
-    return radio not in GREEN_POWER_UNSUPPORTED_RADIOS
+    return getattr(self, "zigbee_communication", None) == "zigpy"
 
 
 def public_gp_record(record):
@@ -240,7 +235,7 @@ def _open_gp_commissioning(self, data, response):
     if model is not None and model not in gp_models(self):
         return _bad_request(response, "Model: unknown Green Power device type %s" % model)
     if not green_power_supported(self):
-        return _bad_request(response, "Green Power needs a zigpy coordinator that receives Green Power frames (not ZNP)")
+        return _bad_request(response, "Green Power needs a zigpy coordinator")
 
     feed = getattr(self, "GreenPowerFeed", None)
     if feed is not None:
