@@ -242,6 +242,7 @@ silent. So `timeout` is both a gap in the picture and an ongoing cost.
   "logical_type": "router",
   "rx_on_when_idle": "on",
   "scan_status": "ok",
+  "routes_only": false,
   "health": "Live",
   "model": "TRADFRI Signal Repeater",
   "lqi": 196,
@@ -259,6 +260,7 @@ silent. So `timeout` is both a gap in the picture and an ongoing cost.
 | `logical_type` | the node's own type, from the device database; §2.5 |
 | `rx_on_when_idle` | from the device's MAC capability, else from what a neighbour reported about it |
 | `scan_status` | §6.1.1 |
+| `routes_only` | `true` when nothing but a routing table names this address: not a device of the mesh; §6.1.3 |
 | `health`, `model`, `lqi`, `rssi`, `battery` | the same values `/zdevice-name` returns, for this node, **now** — not as of the scan |
 | `associated_devices` | list of nwkids of this node's direct children, or `null` when this scan does not carry the table; §6.1.2 |
 
@@ -271,8 +273,8 @@ more.
 mentioned** — not only nodes with links. That is deliberate:
 
 - a router that answered nothing is visible, instead of silently absent
-- a node seen only as a route destination or a next hop is present, with
-  `ieee: null` and `logical_type: "unknown"`
+- an address seen only as a route destination or a next hop is present, with
+  `ieee: null`, `logical_type: "unknown"` and `routes_only: true` (§6.1.3)
 - there is nothing left to join against `/zdevice-name`; ieee, model and health
   are already here
 
@@ -335,6 +337,25 @@ Reading it:
   the moment zigpy's neighbour and route tables were read; the associated device
   lists are collected over the following minutes. A device that joined in between
   can appear as a child of a router whose neighbour table predates it.
+
+#### 6.1.3 `routes_only` — an address that is not a device
+
+A device that rejoins gets a new short address, and the routers that had a route
+through the old one can keep that row, still `active`, for days. The old address
+is then the `next_hop` of a route and nothing else: the plugin does not know it,
+and no neighbour table or Associated Devices table names it.
+
+Such an address is listed, so the stale row can be seen, with
+`routes_only: true`. Draw it apart from the devices. Its `scan_status` is
+`not_supported`, since there is nothing there to ask, so it does not count in
+`scan.requested`.
+
+Broadcast and reserved addresses (`fff8` to `ffff`) are never in `nodes`. A route
+in `discovery_underway` commonly has `next_hop: "fffe"`, which means "no next hop
+yet": the row is in `routes` as reported, and its `next_hop` matches no node.
+
+The field is absent from the answer of a plugin older than it. Read absent as
+`false`.
 
 ### 6.2 `neighbours`
 
@@ -427,7 +448,7 @@ One entry per routing-table row.
 |---|---|
 | `reporter` | the node whose routing table this row came from |
 | `destination` | where the route leads |
-| `next_hop` | **the node the frame is handed to next** |
+| `next_hop` | **the node the frame is handed to next**; `fffe` while there is none yet (§6.1.3) |
 | `status` | §2.5 |
 | `many_to_one`, `memory_constrained`, `route_record_required` | booleans, as reported |
 
