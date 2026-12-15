@@ -36,7 +36,7 @@
             "nodes": [...], "neighbours": [...], "routes": [...]
           }
 
-        Three properties the old /topologie payload did not have:
+        Four properties the old /topologie payload did not have:
 
           - identity is nwkid + ieee; `name` is a display field only, and is
             null when the device has no name, instead of being the nwkid again
@@ -46,6 +46,9 @@
           - every node carries a `scan_status`, so a node that never answered
             the scan is no longer indistinguishable from a leaf with no
             neighbours
+          - every node carries `routes_only`, true for an address nothing but a
+            routing table names: the old short id of a device that rejoined,
+            still held in a router's stale row
 
         Vocabulary is the zigpy one, everywhere. The legacy and TopologyV2
         spellings ("Former Child", "End Device", "Rx-On", "Active (0)", ...) are
@@ -103,6 +106,10 @@ V2_TABLES = ("Neighbours", "RoutingTable", "AssociatedDevices")
 
 COORDINATOR_NWKID = "0000"
 COORDINATOR_DEFAULT_NAME = "Zigbee Coordinator"
+
+# 0xFFF8-0xFFFF are broadcast and reserved addresses, never a device. A radio puts
+# 0xFFFE in the next hop of a route it is still discovering.
+FIRST_RESERVED_NWKID = 0xFFF8
 
 # nwkMaxDepth: the Zigbee tree depth cannot exceed 15
 MAX_TREE_DEPTH = 15
@@ -814,14 +821,25 @@ def build_nodes(self, neighbours, routes, associated_devices, scan_status, hints
     Listing the known devices too is what makes a node that never answered
     visible, and saves the caller from joining the report back to /zdevice-name
     by name to recover an IEEE or a model.
+
+    An address only a routing table names is listed too, flagged `routes_only`:
+    a router keeps the row of a device that has since rejoined under another
+    short id, and that stale row is worth seeing, but not as a device. The
+    reserved addresses are not listed at all.
     """
     nwkids = known_nwkids(self)
     nwkids.add(COORDINATOR_NWKID)
     nwkids.update(scan_status)
     for neighbour in neighbours:
         nwkids.update((neighbour["reporter"], neighbour["neighbor"]))
+
+    routed_nwkids = set()
     for route in routes:
-        nwkids.update(x for x in (route["reporter"], route["destination"], route["next_hop"]) if x)
+        nwkids.add(route["reporter"])
+        routed_nwkids.update(x for x in (route["destination"], route["next_hop"]) if is_device_nwkid(x))
+    declared_children = {child for children in associated_devices.values() for child in children or []}
+    routes_only = routed_nwkids - nwkids - declared_children
+    nwkids.update(routed_nwkids)
 
     carries_associated_devices = TABLE_ASSOCIATED_DEVICES in tables
 
@@ -837,7 +855,13 @@ def build_nodes(self, neighbours, routes, associated_devices, scan_status, hints
             "name": node_name(nwkid, device),
             "logical_type": logical_type,
             "rx_on_when_idle": node_rx_on_when_idle(device, hints["rx_on_when_idle"].get(nwkid)),
-            "scan_status": scan_status.get(nwkid) or default_scan_status(logical_type),
+            # There is nothing at a routes_only address to ask, so it must not
+            # count as a gap in the coverage of the scan.
+            "scan_status": (
+                SCAN_NOT_SUPPORTED if nwkid in routes_only
+                else scan_status.get(nwkid) or default_scan_status(logical_type)
+            ),
+            "routes_only": nwkid in routes_only,
             "health": value_or_none(device.get("Health")),
             "model": value_or_none(device.get("Model")),
             "lqi": as_number(device.get("LQI")),
@@ -923,6 +947,16 @@ def node_rx_on_when_idle(device, reported_rx_on_when_idle):
 def node_battery(device):
     battery = value_or_none(device.get("Battery"))
     return device.get("IASBattery") if battery is None else battery
+
+
+def is_device_nwkid(nwkid):
+    """False for no address at all, and for a broadcast or reserved one."""
+    if not nwkid:
+        return False
+    try:
+        return int(nwkid, 16) < FIRST_RESERVED_NWKID
+    except (TypeError, ValueError):
+        return False
 
 
 def known_nwkids(self):
