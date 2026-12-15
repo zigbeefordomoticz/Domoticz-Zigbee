@@ -148,6 +148,7 @@ def device_annoucementv2(self, Devices, MsgData, MsgLQI):
         force_reset_and_remove_attributes(self, NwkId)
         reseted_device = True
         self.ListOfDevices[NwkId]["Status"] = "inDB"
+        list_device_paired_again(self, NwkId)
 
     if "ZDeviceName" in self.ListOfDevices[NwkId] and self.ListOfDevices[NwkId]["ZDeviceName"] not in ("", {}):
         message = "Device Annoucement: %s NwkId: %s Ieee: %s MacCap: %s" % (
@@ -257,6 +258,17 @@ def device_annoucementv2(self, Devices, MsgData, MsgLQI):
 
     if "Announced" in self.ListOfDevices[NwkId]:
         del self.ListOfDevices[NwkId]["Announced"]
+
+
+def list_device_paired_again(self, NwkId):
+    """Show a known device that left and comes back in Admin > Provisioning, as a new one is."""
+    if not self.webserver:
+        return
+
+    # PreviousStatus stays "Leave" after a comeback: without an open window this is a mere power cycle
+    duration = self.permitTojoin["Duration"]
+    if duration == 255 or time() < self.permitTojoin["Starttime"] + duration:
+        self.webserver.add_element_to_devices_in_pairing_mode(NwkId)
 
 
 def force_reset_and_remove_attributes(self, NwkId):
