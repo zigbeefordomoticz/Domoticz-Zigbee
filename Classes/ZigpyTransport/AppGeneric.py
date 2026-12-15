@@ -244,7 +244,7 @@ async def initialize(self, *, auto_form: bool = False, force_form: bool = False)
     """
     Start the Zigbee network on the connected radio.
 
-    Overrides ControllerApplication.initialize() (reference: zigpy 2.4.1;
+    Overrides ControllerApplication.initialize() (reference: zigpy 2.5.2;
     2.4.0 added green_power.startup(), see below). Sequence, with the deltas
     to upstream:
 
@@ -295,6 +295,8 @@ async def initialize(self, *, auto_form: bool = False, force_form: bool = False)
     - self.ota.start_periodic_broadcasts() when OTA and OTA broadcast are
       enabled. Not needed: radioStart.py forces zigpy OTA off (the plugin
       runs its own OTA).
+    - The warning when the coordinator is in CONF_BLOCKED_DEVICES (zigpy
+      2.5.0). Not needed: the plugin never sets that option.
 
     Re-check this list against upstream on every zigpy version bump, and
     greenPower.gp_device_from_record() against zigpy's appdb _load_gp_devices().
