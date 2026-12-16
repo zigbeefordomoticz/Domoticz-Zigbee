@@ -18,6 +18,31 @@ Release Numbering
 - Odd numbers --> Stable/9.1 (stable branch)
 - Even numbers  --> Beta/9.2 (dev branch)
 
+## December 2026 - stable9 9.1.012 (2026.18)
+
+Pull requests in this release: #2380, #2381, #2382, #2383, #2384, #2386, #2387, #2388, #2390, #2391, #2392, #2393, #2394, #2395, #2396, #2397, #2398, #2399, #2400, #2401, #2402
+
+Contributors: @pipiche38 (24 commits); field reports from @GMLinky (#2389), @Skyteam01800 (z4d-certified-devices#201, #2380) and manjh (Domoticz forum, Innr SP 240, #2398)
+
+**Upgrade from the WebUI: Admin › Plugin › Upgrade, then Restart.** The zigpy radio libraries change in this release (#2399). With a `git pull` alone the Python modules stay at their old version, and the plugin does not start.
+
+- [Feature] - WebUI: System / Light / Dark theme, chosen in the header and kept per browser; every screen, the tables, the charts and the mesh graph follow it (#2384, UI #443, #459)
+- [Feature] - WebUI: the shipped WebUI is refreshed up to Domoticz-Zigbee-UI `beta` `44c7f9a` (#2384): Angular 22 (UI #455), auto-refresh toggle in the header (UI #460), *Firmware* line in the device details (UI #488), old addresses with their own colour in the mesh graph (UI #489, with #2397), readable JSON viewer colours (UI #468), *Remove device* only for a device without widgets (UI #467), the menu bar pairing switch no longer closes a newer pairing (UI #490)
+- [Feature] - Green Power on Z-Stack (ZNP): the coordinator joins the Green Power group `0x0B84` at startup, so the presses of a Green Power device relayed by a proxy router reach the plugin (#2388); the Green Power settings, debug category and pairing page are offered on Z-Stack too (#2402). A router with a Green Power proxy is needed
+- [Feature] - Sonoff TP-WGZBA: device Params for the relay and the dry contact (normally open / normally closed), temperature calibration, radar on/off and radar sensitivity (#2381)
+- [Feature] - Topology scan: an address that only a routing table names carries `routes_only`; broadcast and reserved addresses (`fffe`) are no longer nodes (#2397)
+- [Issue] - Pairing: devices that join through one chosen router are listed in Admin › Provisioning (#2400); a known device that left and is paired again is listed too (#2401)
+- [Issue] - ZLinky: a provisioned ZLinky keeps its Linky-mode model, `Param` and TIC data when it reports `ZLinky_TIC` (#2386); each scheduled read has its own guard, so the daily read of the meter address and subscribed power runs (#2387)
+- [Issue] - Chameleon MWA1-TIC: TIC mode shown in standard mode, labels renamed by the certified configuration no longer listed (#2393); attributes stored empty are read again, unsupported ones no longer read every 5 minutes (#2394)
+- [Issue] - zigpy: UTCTime (`0xE2`) attribute values are no longer byte-reversed, read or written (#2392)
+- [Issue] - Basic cluster: a device of another brand whose IEEE prefix is in the Tuya list (Innr SP 240, for example) also gets the attributes of its certified configuration, firmware version included (#2398)
+- [Issue] - Plugin upgrade: a failed upgrade from the WebUI is one Error `UPG0001` with the lines that explain it, not one Error per output line (#2383)
+- [Issue] - Plugin log: the file is opened again when it was removed by hand (#2396); the Tools screen no longer raises a traceback when it is missing (#2395)
+- [Issue] - Thermostats: the `ThermoMode` widget shows the mode the device reports; Heat was shown as Cool, Cool as Auto, and Auto never updated the widget (#2380)
+- [Issue] - domoMaj: cluster types are matched by token, not by substring (#2390, issue #2389); the Error "value is not provided in str" names the attribute, with the codes `DMAJ0001` / `DMAJ0002` (#2391)
+- [Technical] - Bump zigpy 2.4.1 → 2.5.2, bellows 1.2.1 → 1.3.0, zigpy-znp 1.1.1 → 1.1.2, zigpy-deconz 1.1.1 → 1.1.2 (#2399). Z-Stack builds from 20230507: child aging is on. EZSP v8 and later: `EzspAllowUnsecuredRejoins` no longer changes anything, its policy is the library default
+- [Technical] - WebServer: the lazy chunks of the esbuild WebUI are cached as immutable (#2382); `WEBUI_CSP` follows the new `index.html`, still Report-Only (#2384)
+
 ## December 2026 - stable9 9.1.011 (2026.17)
 
 Pull requests in this release: #2268, #2269, #2270, #2271, #2272, #2273, #2274, #2275, #2276, #2277, #2278, #2279, #2281, #2282, #2283, #2284, #2285, #2286, #2287, #2288, #2291, #2292, #2293, #2294, #2295, #2296, #2297, #2298, #2299, #2300, #2301, #2302, #2303, #2304, #2305, #2306, #2307, #2308, #2309, #2310, #2311, #2312, #2314, #2315, #2316, #2317, #2318, #2319, #2320, #2321, #2322, #2323, #2339, #2340, #2341, #2342, #2343, #2344, #2345, #2346, #2347, #2348, #2350, #2352, #2353, #2354, #2355, #2358, #2359, #2360, #2361, #2362, #2363, #2366, #2367, #2368, #2369, #2370, #2372, #2374, #2375, #2376, #2377, #2378
