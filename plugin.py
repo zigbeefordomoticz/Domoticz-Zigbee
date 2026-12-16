@@ -196,6 +196,7 @@ from Modules.schneider_wiser import wiser_thermostat_monitoring_heating_demand
 from Modules.tools import (build_list_of_device_model,
                            get_device_nickname, reconcile_ieee_nwkid, lookupForIEEE,
                            night_shift_jobs, unregister_domoticz_widget)
+from Modules.tools_log import device_for_log, devices_for_log
 from Modules.tools_mac_capa import node_descriptor_fields
 from Modules.txPower import set_TxPower
 from Modules.zigateCommands import (zigate_erase_eeprom,
@@ -645,7 +646,7 @@ class BasePlugin:
         # Log ListOfDevices dictionary
         self.log.logging("Plugin", "Debug", "ListOfDevices:")
         for key, value in self.ListOfDevices.items():
-            self.log.logging("Plugin", "Debug", f" {key}: {value}")
+            self.log.logging("Plugin", "Debug", f" {key}: {device_for_log(value)}")
 
         # Log IEEE2NWK dictionary
         self.log.logging("Plugin", "Debug", "IEEE2NWK:")
@@ -661,7 +662,7 @@ class BasePlugin:
             if "Model" in self.ListOfDevices[x] and self.ListOfDevices[x]["Model"] in ( "", {} ):
                 profalux_fake_deviceModel(self, x)
 
-        self.log.logging("Plugin", "Debug", "ListOfDevices after checkListOfDevice2Devices: " + str(self.ListOfDevices))
+        self.log.logging("Plugin", "Debug", "ListOfDevices after checkListOfDevice2Devices: " + str(devices_for_log(self.ListOfDevices)))
         self.log.logging("Plugin", "Debug", "IEEE2NWK after checkListOfDevice2Devices     : " + str(self.IEEE2NWK))
 
         # Create Statistics object
@@ -832,7 +833,7 @@ class BasePlugin:
                 zigate_remove_device(self, str(self.ControllerIEEE), str(DeviceID) )
                 self.log.logging("Plugin", "Status", f"Request device {device_name} -> {DeviceID} to be removed from coordinator")
 
-            self.log.logging("Plugin", "Debug", f"ListOfDevices :After REMOVE {self.ListOfDevices}")
+            self.log.logging("Plugin", "Debug", f"ListOfDevices :After REMOVE {devices_for_log(self.ListOfDevices)}")
   
         elif is_green_power_device_id(self, DeviceID):
             green_power_widget_removed(self, Devices, DeviceID, Unit)

@@ -34,6 +34,7 @@ from Modules.switchSelectorWidgets import SWITCH_SELECTORS
 from Modules.tools import (get_device_config_param,
                            get_deviceconf_parameter_value, is_fake_ep,
                            str_round, zigpy_plugin_sanity_check)
+from Modules.tools_log import keypad_text_for_log
 from Modules.zigateConsts import THERMOSTAT_MODE_2_LEVEL, ZIGATE_EP
 from Modules.zlinky import (ZLINK_CONF_MODEL, get_instant_power,
                             get_notification_day_color, get_tarif_color,
@@ -1050,7 +1051,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
         # IAS ACE KeypadText
         nValue = 0
         sValue = value
-        update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel, ForceUpdate_=True)
+        update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel, ForceUpdate_=True, LogValue_=keypad_text_for_log(sValue))
         return
 
     if WidgetType == "KeypadFeedback":
