@@ -44,6 +44,35 @@ def _retreive_ticmode_human_readable(mode_tic,):
     return 'Unknown' if mode_tic is None else TIC_MODE.get(mode_tic, 'Unknown')
 
 
+def _retreive_tic_mode(tic_attributes):
+    """TIC mode: LINKY_MODE when the device config stores it (ERL Z3), else 'standard' when the
+    meter sent VTIC, a label that only exists in standard mode (MWA1-TIC configs)."""
+    if 'LINKY_MODE' in tic_attributes:
+        return _retreive_ticmode_human_readable(tic_attributes['LINKY_MODE'])
+    if tic_attributes.get('VTIC') not in (None, ""):
+        return TIC_MODE[1]
+    return 'Unknown'
+
+
+def _current_tic_labels(self, model):
+    """The TIC labels the device's current config stores under 'Chameleon', or None if unknown.
+
+    A label renamed in the certified config (MWA1-TIC 'SINTS' -> 'SINSTS', 'IRM' -> 'IRMS1')
+    stays in the device record with its last value, which is never updated again."""
+    device_conf = getattr(self, "DeviceConf", None) or {}
+    labels = set()
+    for ep_conf in device_conf.get(model, {}).get("Ep", {}).values():
+        if not isinstance(ep_conf, dict):
+            continue
+        for cluster_conf in ep_conf.values():
+            if not isinstance(cluster_conf, dict):
+                continue
+            for attribute_conf in cluster_conf.get("Attributes", {}).values():
+                if isinstance(attribute_conf, dict) and attribute_conf.get("SpecifStoragelvl1") == CHAMELEON_ERL and attribute_conf.get("SpecifStoragelvl2"):
+                    labels.add(attribute_conf["SpecifStoragelvl2"])
+    return labels or None
+
+
 def _retreive_mode_elec_human_readable(mode_elec):
     return 'Unknown' if mode_elec is None else LINKY_GRID.get(mode_elec, 'Unknown')
 
@@ -77,7 +106,7 @@ def rest_chameleon_tic(self, verb, data, parameters):
             'ZDeviceName': get_device_nickname( self, NwkId=chameleon_tic),
             'Identifiant': _first_tic_value(chameleon_tic_attributes, 'ADCO', 'ADSC'),
             'Point de livraison (PDL, PRM)': chameleon_tic_attributes.get('PRM','Unknown'),
-            'TICMode': _retreive_ticmode_human_readable(chameleon_tic_attributes.get('LINKY_MODE', 'Unknown')),
+            'TICMode': _retreive_tic_mode(chameleon_tic_attributes),
             'Type de contrat': _first_tic_value(chameleon_tic_attributes, 'NGTF/OPTARIF', 'NGTF', 'OPTARIF'),
             'Période tarifaire en cours': _first_tic_value(chameleon_tic_attributes, 'PTEC/LTARF', 'LTARF', 'PTEC'),
             'Période tarifaire demain': chameleon_tic_attributes.get('STGE/DEMAIN', 'Unknown'),
@@ -87,7 +116,10 @@ def rest_chameleon_tic(self, verb, data, parameters):
 
         device["Parameters"].append( { "Version Firmware": chameleon_tic_0000.get("4000") })
         
+        current_labels = _current_tic_labels(self, chameleon_tic_infos.get("Model"))
         for mwa_tic_param in chameleon_tic_attributes:
+            if current_labels is not None and mwa_tic_param not in current_labels:
+                continue
             if mwa_tic_param == 'MOTDETAT' and chameleon_tic_attributes[ mwa_tic_param ]:
                 attr_value = decode_registre_status( chameleon_tic_attributes[ mwa_tic_param ])
             else:
