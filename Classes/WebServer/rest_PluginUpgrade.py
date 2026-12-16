@@ -26,6 +26,9 @@ from Modules.matomo_request import matomo_plugin_update
 
 
 PLUGIN_UPGRADE_SCRIPT = "Tools/plugin-auto-upgrade.sh"
+# Printed by Tools/plugin-auto-upgrade-v1.sh / -v2.sh when git pull failed
+UPGRADE_FAILURE_REPORT_MARKER = "ERROR: the plugin code was NOT updated"
+UPGRADE_ERROR_TAIL_LINES = 15
 
 def rest_plugin_upgrade(self, verb, data, parameters):
     
@@ -58,18 +61,48 @@ def rest_plugin_upgrade(self, verb, data, parameters):
 
     self.logging("Debug", "Result: %s" %str(result))
 
-    lines = {}
-    lines = output.split("\n")
-    Logging_mode = "Log" if result["ReturnCode"] == 0 else "Error"
-    for line in lines:
-        self.logging( Logging_mode, "%s" %(line))
+    # The whole output goes to the Domoticz log. A failure is one Error, not one per line:
+    # pip alone prints dozens, and the error history keeps only the last 20 of a session.
+    for line in output.split("\n"):
+        self.logging("Log", "%s" % (line))
+
+    upgrade_succeeded = result["ReturnCode"] == 0
+    if not upgrade_succeeded:
+        _log_upgrade_failure(self, result["ReturnCode"], output)
 
     _response["Data"] = json.dumps(result)
-    
+
     if self.pluginconf.pluginConf["MatomoOptIn"]:
-        matomo_plugin_update(self, Logging_mode != "Error")
-    
+        matomo_plugin_update(self, upgrade_succeeded)
+
     return _response
+
+
+def upgrade_failure_excerpt(output):
+    """The lines of the upgrade output that say why it failed.
+
+    From the script's own failure report ("ERROR: the plugin code was NOT updated...", printed
+    when git pull fails) to the end, otherwise the last UPGRADE_ERROR_TAIL_LINES lines.
+    Blank lines are left out.
+    """
+    lines = [line for line in output.split("\n") if line.strip()]
+    for index, line in enumerate(lines):
+        if line.startswith(UPGRADE_FAILURE_REPORT_MARKER):
+            return lines[index:]
+    return lines[-UPGRADE_ERROR_TAIL_LINES:]
+
+
+def _log_upgrade_failure(self, return_code, output):
+    if not self.log:
+        return
+    excerpt = upgrade_failure_excerpt(output)
+    context = {"Error code": "UPG0001", "Return code": return_code, "Output": excerpt}
+    reason = excerpt[0] if excerpt else "no output"
+    self.log.logging(
+        "WebServer", "Error",
+        "Plugin upgrade failed (exit code %s): %s - full output in the Domoticz log" % (return_code, reason),
+        None, context)
+
 
 def rest_reload_device_conf(self, verb, data, parameters):
     

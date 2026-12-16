@@ -168,8 +168,12 @@ class TestRestPluginUpgradeStderrCapture:
         response = rpu.rest_plugin_upgrade(plugin, "GET", {}, {})
 
         assert "permission denied" in response["Data"]
-        error_calls = [c for c in plugin.logging.call_args_list if c.args[0] == "Error"]
-        assert any("permission denied" in c.args[1] for c in error_calls)
+        logged = [c.args[1] for c in plugin.logging.call_args_list if c.args[0] == "Log"]
+        assert "permission denied" in logged
+        error_calls = _error_calls(plugin)
+        assert len(error_calls) == 1
+        assert "permission denied" in error_calls[0].args[2]
+        assert error_calls[0].args[4]["Output"] == ["permission denied"]
 
     def test_script_is_asked_to_fail_when_git_pull_fails(self, rpu, plugin, monkeypatch):
         # Without it the script ends with 0, and the WebUI shows a successful upgrade
@@ -190,3 +194,108 @@ class TestRestPluginUpgradeStderrCapture:
         rpu.rest_plugin_upgrade(plugin, "POST", {}, {})
 
         run_mock.assert_not_called()
+
+
+def _error_calls(plugin):
+    """The Error entries the upgrade wrote to the error history (self.log.logging)."""
+    return [c for c in plugin.log.logging.call_args_list if c.args[1] == "Error"]
+
+
+# Output of a WebUI upgrade whose git pull failed (field log, 2026-12-09), cut short
+GIT_PULL_FAILED_OUTPUT = "\n".join(
+    ["Requirement already satisfied: package%d in /opt/venv/lib/python3.13/site-packages" % i for i in range(40)]
+    + [
+        'Current version  : {"branch": "stable9", "version": "9.1.011"}',
+        "Latest git commit: 708ade5544bc29a00588756565ac1a35ede5a8c9 Merge pull request #2379",
+        "",
+        "ERROR: the plugin code was NOT updated, 'git pull' failed:",
+        "Host key verification failed.",
+        "fatal: Could not read from remote repository.",
+        "",
+        "Please make sure you have the correct access rights",
+        "and the repository exists.",
+        "The Python modules are those of the version already installed.",
+        "See https://zigbeefordomoticz.github.io/wiki/en-eng/Plugin_Update.html#in-case-of-error",
+        "[main] Upgrade script exited with code 10",
+        "",
+    ]
+)
+
+
+class TestRestPluginUpgradeErrorHistory:
+    """A failed upgrade is one Error, not one per output line (it flushed the error history)."""
+
+    def test_failed_upgrade_logs_a_single_error(self, rpu, plugin, monkeypatch):
+        proc = _fake_process(stdout=GIT_PULL_FAILED_OUTPUT, returncode=10)
+        monkeypatch.setattr(rpu.subprocess, "run", MagicMock(return_value=proc))
+
+        rpu.rest_plugin_upgrade(plugin, "GET", {}, {})
+
+        assert not [c for c in plugin.logging.call_args_list if c.args[0] == "Error"]
+        error_calls = _error_calls(plugin)
+        assert len(error_calls) == 1
+        module, _, message, nwkid, context = error_calls[0].args
+        assert module == "WebServer"
+        assert nwkid is None
+        assert "exit code 10" in message
+        assert "the plugin code was NOT updated" in message
+        assert context["Error code"] == "UPG0001"
+        assert context["Return code"] == 10
+        assert context["Output"][0].startswith("ERROR: the plugin code was NOT updated")
+        assert "Host key verification failed." in context["Output"]
+        assert not any("Requirement already satisfied" in line for line in context["Output"])
+        assert "" not in context["Output"]
+
+    def test_failed_upgrade_output_still_reaches_domoticz_log(self, rpu, plugin, monkeypatch):
+        proc = _fake_process(stdout=GIT_PULL_FAILED_OUTPUT, returncode=10)
+        monkeypatch.setattr(rpu.subprocess, "run", MagicMock(return_value=proc))
+
+        rpu.rest_plugin_upgrade(plugin, "GET", {}, {})
+
+        logged = [c.args[1] for c in plugin.logging.call_args_list if c.args[0] == "Log"]
+        for line in GIT_PULL_FAILED_OUTPUT.split("\n"):
+            assert line in logged
+
+    def test_successful_upgrade_logs_no_error(self, rpu, plugin, monkeypatch):
+        proc = _fake_process(stdout="Already up to date.\n[main] Upgrade script exited with code 0", returncode=0)
+        monkeypatch.setattr(rpu.subprocess, "run", MagicMock(return_value=proc))
+
+        rpu.rest_plugin_upgrade(plugin, "GET", {}, {})
+
+        assert not _error_calls(plugin)
+        assert not [c for c in plugin.logging.call_args_list if c.args[0] == "Error"]
+
+    @pytest.mark.parametrize("succeeded, returncode", [(True, 0), (False, 10)])
+    def test_matomo_gets_the_outcome(self, rpu, plugin, monkeypatch, succeeded, returncode):
+        plugin.pluginconf.pluginConf["MatomoOptIn"] = True
+        monkeypatch.setattr(rpu.subprocess, "run", MagicMock(return_value=_fake_process(stdout="x", returncode=returncode)))
+        matomo = MagicMock()
+        monkeypatch.setattr(rpu, "matomo_plugin_update", matomo)
+
+        rpu.rest_plugin_upgrade(plugin, "GET", {}, {})
+
+        matomo.assert_called_once_with(plugin, succeeded)
+
+    def test_no_error_history_without_logger(self, rpu, plugin, monkeypatch):
+        plugin.log = None
+        monkeypatch.setattr(rpu.subprocess, "run", MagicMock(return_value=_fake_process(stdout="boom", returncode=1)))
+
+        response = rpu.rest_plugin_upgrade(plugin, "GET", {}, {})
+
+        assert "boom" in response["Data"]
+
+
+class TestUpgradeFailureExcerpt:
+    def test_from_the_git_pull_report_to_the_end(self, rpu):
+        excerpt = rpu.upgrade_failure_excerpt(GIT_PULL_FAILED_OUTPUT)
+        assert excerpt[0] == "ERROR: the plugin code was NOT updated, 'git pull' failed:"
+        assert excerpt[-1] == "[main] Upgrade script exited with code 10"
+        assert len(excerpt) == 8
+
+    def test_without_the_report_keeps_the_last_lines(self, rpu):
+        output = "\n".join("line %d" % i for i in range(100)) + "\n\n"
+        excerpt = rpu.upgrade_failure_excerpt(output)
+        assert excerpt == ["line %d" % i for i in range(100 - rpu.UPGRADE_ERROR_TAIL_LINES, 100)]
+
+    def test_empty_output(self, rpu):
+        assert rpu.upgrade_failure_excerpt("") == []
