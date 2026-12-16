@@ -13,6 +13,7 @@
 
 from Modules.pairingProcess import request_next_Ep
 from Modules.tools import updLQI, updSQN, is_duplicate_sqn
+from Modules.tools_log import device_for_log
 from Modules.zigateConsts import GREEN_POWER_PROFILE_ID, ZCL_CLUSTERS_LIST
 from Modules.zigbeeController import receiveZigateEpDescriptor
 
@@ -83,7 +84,7 @@ def Decode8043(self, Devices, MsgData, MsgLQI):
         self.ListOfDevices[MsgDataShAddr]['Heartbeat'] = '0'
 
     self.log.logging('Pairing', 'Debug', 'Decode8043 - Processed %s, final result: %s' %(
-        MsgDataShAddr, str(self.ListOfDevices[MsgDataShAddr])))
+        MsgDataShAddr, device_for_log(self.ListOfDevices[MsgDataShAddr])))
 
 
 def extract_basic_fields(self, MsgData):

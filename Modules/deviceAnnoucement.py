@@ -31,6 +31,7 @@ from Modules.pluginDbAttributes import STORE_CONFIGURE_REPORTING
 from Modules.readAttributes import ReadAttributeRequest_0000_for_tuya
 from Modules.tools import (DeviceExist, IEEEExist, decodeMacCapa,
                            initialize_device_record, mainPoweredDevice, timeStamped)
+from Modules.tools_log import device_for_log
 from Modules.tuyaConst import TUYA_eTRV_MODEL
 from Modules.tuyaSiren import tuya_sirene_registration
 from Modules.tuyaTRV import tuya_eTRV_registration
@@ -316,7 +317,7 @@ def decode004d_existing_devicev2(self, Devices, NwkId, MsgIEEE, MsgMacCapa, MsgL
     self.log.logging(
         [ "DeviceAnnoucement", "Pairing"],
         "Debug",
-        "Decode004D - Already known device %s infos: %s, " % (NwkId, self.ListOfDevices[NwkId]),
+        "Decode004D - Already known device %s infos: %s, " % (NwkId, device_for_log(self.ListOfDevices[NwkId])),
         NwkId,
     )
 
@@ -413,7 +414,7 @@ def decode004d_new_devicev2(self, Devices, NwkId, MsgIEEE, MsgMacCapa, MsgData, 
         self.log.logging([ "DeviceAnnoucement", "Pairing"], "Log", "--> %s" % str(self.webserver.DevicesInPairingMode))
 
     self.log.logging( [ "DeviceAnnoucement", "Pairing"], "Debug", "Decode004D - %s Infos: %s" % (
-        NwkId, self.ListOfDevices[NwkId]), NwkId, )
+        NwkId, device_for_log(self.ListOfDevices[NwkId])), NwkId, )
     
 
     interview_state_004d(self, NwkId, RIA=None, status=None)

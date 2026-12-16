@@ -49,6 +49,7 @@ from Modules.thermostats import thermostat_Calibration, thermostat_Setpoint
 from Modules.tools import (get_device_config_param,
                            get_deviceconf_parameter_value,
                            getListOfEpForCluster, is_fake_ep)
+from Modules.tools_log import device_for_log
 from Modules.tuya import (tuya_cmd_ts004F, tuya_command_f0,
                           tuya_lighting_color_control, tuya_polling,
                           tuya_registration)
@@ -312,7 +313,7 @@ def interview_timeout(self, Devices, NWKID, RIA, status):
     self.ListOfDevices[NWKID]["ConsistencyCheck"] = "Bad Pairing"
     self.log.logging("Pairing", "Error", "processNotinDB - not able to find response from " + str(NWKID) + " stop process at " + str(status), NWKID,
                      {"Error code": "PAIR0003", "RIA": RIA, "Status": status})
-    self.log.logging("Pairing", "Log", "processNotinDB - Collected Infos are : %s" % (str(self.ListOfDevices[NWKID])), NWKID)
+    self.log.logging("Pairing", "Log", "processNotinDB - Collected Infos are : %s" % device_for_log(self.ListOfDevices[NWKID]), NWKID)
     self.adminWidgets.updateNotificationWidget(Devices, "Unable to collect all informations for enrollment of this devices. See Logs")
     self.pairing_in_progress = False
     if "ReqEpv2" in self.ListOfDevices[NWKID]:
@@ -388,7 +389,7 @@ def full_provision_device(self, Devices, NWKID, RIA, status):
     self.log.logging(
         "Pairing",
         "Debug",
-        "processNotinDBDevices - ready for creation: %s , Model: %s " % (self.ListOfDevices[NWKID], self.ListOfDevices[NWKID]["Model"]),
+        "processNotinDBDevices - ready for creation: %s , Model: %s " % (device_for_log(self.ListOfDevices[NWKID]), self.ListOfDevices[NWKID]["Model"]),
     )
 
     # Purpose of this call is to patch Model and Manufacturer Name in case of Profalux

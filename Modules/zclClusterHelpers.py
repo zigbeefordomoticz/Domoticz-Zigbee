@@ -19,6 +19,7 @@ from Modules.pluginModels import (check_found_plugin_model,
 from Modules.readAttributes import ReadAttributeRequest_0702_multiplier_divisor
 from Modules.tools import get_deviceconf_parameter_value
 from Modules.tools_datastruct import is_attr_unvalid_datastruct
+from Modules.tools_log import device_for_log
 from Modules.zlinky import is_zlinky_refined_model
 
 # Common/ helpers
@@ -331,7 +332,7 @@ def _update_data_structutre_based_on_model_name( self, MsgSrcAddr, model_name):
     self.ListOfDevices[MsgSrcAddr]["Ep"] = {}
     self.log.logging(
         ["ZclClusters", "Pairing"], "Debug",
-        "-- Record after Ep reset: %s" % self.ListOfDevices[MsgSrcAddr], MsgSrcAddr,
+        "-- Record after Ep reset: %s" % device_for_log(self.ListOfDevices[MsgSrcAddr]), MsgSrcAddr,
     )
 
     return _upd_data_strut_based_on_model(self, MsgSrcAddr, model_name, None)
@@ -377,7 +378,7 @@ def _upd_data_strut_based_on_model(self, MsgSrcAddr, model_name, initial_ep):
                 device_info["ColorInfos"] = {}
             device_info["ColorInfos"]["ColorMode"] = int(device_conf_ep_info["ColorMode"])
 
-    self.log.logging([ "ZclClusters", "Pairing"], "Debug", "_handle_model_name Result based on DeviceConf is: %s" % str(device_info), MsgSrcAddr)
+    self.log.logging([ "ZclClusters", "Pairing"], "Debug", "_handle_model_name Result based on DeviceConf is: %s" % device_for_log(device_info), MsgSrcAddr)
     return True
 
 
