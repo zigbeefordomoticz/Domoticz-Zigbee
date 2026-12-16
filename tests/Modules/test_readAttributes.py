@@ -85,6 +85,12 @@ def _make_stub(name, **attrs):
     return mod
 
 
+def _is_made_by_tuya(device):
+    """Same rule as Modules.manufacturer_code.is_made_by_tuya, tested in test_manufacturer_code_tuya.py."""
+    name = device.get("Manufacturer Name")
+    return not name or name[:3] in ("_TZ", "_TY") or device.get("Manufacturer") in TUYA_MANUF_CODE
+
+
 # ── Module-scoped fixture: install stubs once, import module, tear down ───────
 
 @pytest.fixture(scope="module")
@@ -133,6 +139,7 @@ def ra(request):
             PREFIX_MACADDR_WIZER_HOME=PREFIX_MACADDR_WIZER_HOME,
             PREFIX_MACADDR_XIAOMI=PREFIX_MACADDR_XIAOMI,
             TUYA_MANUF_CODE=TUYA_MANUF_CODE,
+            is_made_by_tuya=_is_made_by_tuya,
             is_tuya_magic_packet_required=_is_tuya_magic_mock,
         ),
         "Modules.tools": _make_stub(
@@ -864,6 +871,36 @@ class TestReadAttributeRequest0000ForGeneral:
         # Tuya list is [0x0004, 0x0000, 0x0001, 0x0005, 0x0007, 0xfffe]
         attrs_sent = req.call_args.args[5]
         assert 0xfffe in attrs_sent
+
+    def _tuya_prefix_reads(self, ra, monkeypatch, certified, name, manufacturer="1166", model="SP 240"):
+        """Every (attributes, manufacturer code) requested from a device with a Tuya IEEE prefix."""
+        p = _plugin(ieee=f"{PREFIX_MACADDR_TUYA[0]}001122", model=model, manufacturer=manufacturer)
+        p.ListOfDevices["1234"]["Manufacturer Name"] = name
+        if certified is not None:
+            p.DeviceConf = {model: {"ReadAttributes": {"0000": certified}}}
+        req = self._ep_setup(ra, monkeypatch, p)
+        monkeypatch.setattr(ra, "ReadAttributeReq", req)
+        ra.ReadAttributeRequest_0000_for_general(p, "1234")
+        return [(c.args[5], c.kwargs.get("manufacturer", "0000")) for c in req.call_args_list]
+
+    TUYA_READ = ([0x0004, 0x0000, 0x0001, 0x0005, 0x0007, 0xfffe], "0000")
+    SP240_CERTIFIED = ["0000", "0001", "0002", "0003", "0004", "0005", "0007", "4000"]
+
+    def test_tuya_prefix_other_brand_also_reads_the_certified_attributes(self, ra, monkeypatch):
+        reads = self._tuya_prefix_reads(ra, monkeypatch, self.SP240_CERTIFIED, "innr")
+        assert reads == [self.TUYA_READ, ([0x0002, 0x0003, 0x4000], "0000")]
+
+    @pytest.mark.parametrize("name, manufacturer", [("_TZ3000_abcdefgh", "1002"), ("Zbeacon", "1141"), ("", "1166")])
+    def test_tuya_device_keeps_the_tuya_read_only(self, ra, monkeypatch, name, manufacturer):
+        assert self._tuya_prefix_reads(ra, monkeypatch, self.SP240_CERTIFIED, name, manufacturer) == [self.TUYA_READ]
+
+    @pytest.mark.parametrize("certified", [None, [], ["0004", "0005"]])
+    def test_tuya_prefix_other_brand_without_more_attributes_sends_one_request(self, ra, monkeypatch, certified):
+        assert self._tuya_prefix_reads(ra, monkeypatch, certified, "innr") == [self.TUYA_READ]
+
+    def test_tuya_prefix_schneider_specific_attributes_use_the_manufacturer_code(self, ra, monkeypatch):
+        reads = self._tuya_prefix_reads(ra, monkeypatch, ["0004", "4000", "e001"], "Schneider Electric", "105e", "EKO07259")
+        assert reads == [self.TUYA_READ, ([0x4000], "0000"), ([0xe001], "105e")]
 
     def test_schneider_splits_generic_and_specific(self, ra, monkeypatch):
         p = _plugin(manufacturer="105e")

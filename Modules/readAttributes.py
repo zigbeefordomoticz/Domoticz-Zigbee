@@ -34,6 +34,7 @@ from Modules.manufacturer_code import (PREFIX_MAC_LEN, PREFIX_MACADDR_CASAIA,
                                        PREFIX_MACADDR_TUYA,
                                        PREFIX_MACADDR_WIZER_HOME,
                                        PREFIX_MACADDR_XIAOMI, TUYA_MANUF_CODE,
+                                       is_made_by_tuya,
                                        is_tuya_magic_packet_required)
 from Modules.tools import (check_datastruct, get_device_config_param,
                            get_deviceconf_parameter_value,
@@ -564,9 +565,16 @@ def ReadAttributeRequest_0000_for_general(self, key):
 
         if self.ListOfDevices[key]['IEEE'][:PREFIX_MAC_LEN] in PREFIX_MACADDR_TUYA:
             self.log.logging("ReadAttributes", "Debug", "----> Tuya Hardware: %s" % "fffe", nwkid=key)
-            listAttributes = [ 0x0004, 0x0000, 0x0001, 0x0005, 0x0007, 0xfffe] 
+            tuya_attributes = [ 0x0004, 0x0000, 0x0001, 0x0005, 0x0007, 0xfffe]
+            ReadAttributeReq( self, key, ZIGATE_EP, EPout, "0000", tuya_attributes, ackIsDisabled=is_ack_tobe_disabled(self, key), checkTime=False, )
 
-        elif (
+            # Another brand with the same IEEE prefix: also read what its certified configuration asks for
+            listAttributes = []
+            if not is_made_by_tuya(self.ListOfDevices[key]):
+                certified_attributes = retreive_attributes_based_on_configuration(self, key, "0000") or []
+                listAttributes = [ attr for attr in certified_attributes if attr not in tuya_attributes ]
+
+        if (
             ("Manufacturer" in self.ListOfDevices[key] and self.ListOfDevices[key]["Manufacturer"] == "105e")
             or ("Manufacturer Name" in self.ListOfDevices[key] and self.ListOfDevices[key]["Manufacturer Name"] == "Schneider Electric")
             or ("Model" in self.ListOfDevices[key] and self.ListOfDevices[key]["Model"] in ("EH-ZB-VAC"))
