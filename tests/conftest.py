@@ -125,6 +125,7 @@ _STUBS = {
     ),
     "Modules.pluginDbAttributes": dict(
         STORE_CONFIGURE_REPORTING="Configure Reporting",
+        STORE_READ_CONFIGURE_REPORTING="ReadConfigureReporting",
     ),
     "Modules.domoticzAbstractLayer": dict(
         is_device_ieee_in_domoticz_db=MagicMock(name="is_device_ieee_in_domoticz_db", return_value=False),

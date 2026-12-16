@@ -373,6 +373,15 @@ def linky_upgrade_authorized( current_model, new_model ):
     )
 
 
+def is_zlinky_refined_model(current_model, reported_model):
+    """
+    True when current_model is the configuration the plugin chose for a ZLinky
+    from its Linky mode, and reported_model is the bare model name the device
+    reports in Basic 0x0005 ('ZLinky_TIC').
+    """
+    return linky_upgrade_authorized(reported_model, current_model) and reported_model == "ZLinky_TIC"
+
+
 def update_zlinky_device_model_if_needed(self, nwkid):
     """Update ZLinky device model if an upgrade is authorized and necessary."""
 
