@@ -19,6 +19,7 @@ from Modules.domoMaj import MajDomoDevice
 from Modules.sendZigateCommand import raw_APS_request
 from Modules.tools import (get_and_inc_ZCL_SQN, is_ack_tobe_disabled,
                            retreive_cmd_payload_from_8002)
+from Modules.tools_log import device_for_log
 from Modules.zigateConsts import ZIGATE_EP
 
 CASAIA_MANUF_CODE = "113c"
@@ -851,7 +852,7 @@ def get_casaia_attribute(self, NwkId, Attribute, device_id=None):
         self.log.logging(
             "CasaIA",
             "Debug",
-            "get_casaia_attribute - %s CASA.IA not found in %s" % (NwkId, self.ListOfDevices[NwkId]),
+            "get_casaia_attribute - %s CASA.IA not found in %s" % (NwkId, device_for_log(self.ListOfDevices[NwkId])),
             NwkId,
         )
         return None

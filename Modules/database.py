@@ -47,6 +47,7 @@ from Modules.pluginDbAttributes import (STORE_CONFIGURE_REPORTING,
                                         STORE_CUSTOM_CONFIGURE_REPORTING,
                                         STORE_READ_CONFIGURE_REPORTING)
 from Modules.pluginModels import check_found_plugin_model
+from Modules.tools_log import device_for_log, devices_for_log
 from Modules.tuyaConst import TUYA_MANUFACTURER_NAME
 from Modules.zigateConsts import APPLICATION_PROFILE_IDS, GREEN_POWER_PROFILE_ID
 from Modules.zlinky import update_zlinky_device_model_if_needed
@@ -338,15 +339,16 @@ def loadTxtDatabase(self, dbName):
             try:
                 dlVal = eval(val)  # nosec B307
 
-            except (SyntaxError, NameError, TypeError, ZeroDivisionError):
-                self.log.logging("Database", "Error", "LoadDeviceList failed on %s" % val)
+            except (SyntaxError, NameError, TypeError, ZeroDivisionError) as e:
+                # Not the record itself: it can hold a keypad code, and an Error goes to the error history
+                self.log.logging("Database", "Error", f"LoadDeviceList failed on the record of {key} : {str(e)}")
                 continue
 
             except Exception as e:
-                self.log.logging("Database", "Error", f"LoadDeviceList unexpected error on {val} : {str(e)}")
+                self.log.logging("Database", "Error", f"LoadDeviceList unexpected error on the record of {key} : {str(e)}")
                 continue
 
-            self.log.logging("Database", "Debug", "LoadDeviceList - " + str(key) + " => dlVal " + str(dlVal), key)
+            self.log.logging("Database", "Debug", "LoadDeviceList - " + str(key) + " => dlVal " + str(device_for_log(dlVal)), key)
             if not dlVal.get("Version"):
                 if key == "0000":  # Bug fixed in later version
                     continue
@@ -511,7 +513,7 @@ def _write_DeviceList_txt(self):
     snapshot = list(self.ListOfDevices.items())
     _count = 0
     try:
-        self.log.logging("Database", "Debug", "Write %s = %s" % (_DeviceListFileName, str(self.ListOfDevices)))
+        self.log.logging("Database", "Debug", "Write %s = %s" % (_DeviceListFileName, devices_for_log(self.ListOfDevices)))
         with open(_tmpFileName, "wt", encoding='utf-8') as file:
             for key, value in snapshot:
                 try:
@@ -571,7 +573,7 @@ def _write_DeviceList_json(self):
     # Snapshot to avoid serialising a dict that other threads may mutate.
     # Some runtime structures are not JSON serializable (e.g. RollingLQI is a deque), convert them.
     snapshot = _flatten_deques(dict(self.ListOfDevices))
-    self.log.logging("Database", "Debug", "Write %s = %s" % (_DeviceListFileName, str(snapshot)))
+    self.log.logging("Database", "Debug", "Write %s = %s" % (_DeviceListFileName, devices_for_log(snapshot)))
     try:
         with open(_tmpFileName, "wt") as file:
             json.dump(snapshot, file, sort_keys=True, indent=2)
@@ -842,7 +844,7 @@ def saveZigateNetworkData(self, nkwdata):
     """
     _pluginData = Path( self.pluginconf.pluginConf["pluginConfig"] )
     json_filename = _pluginData / "Zigate.json"
-    self.log.logging("Database", "Debug", "Write " + json_filename + " = " + str(self.ListOfDevices))
+    self.log.logging("Database", "Debug", "Write " + json_filename + " = " + str(devices_for_log(self.ListOfDevices)))
     try:
         with open(json_filename, "wt", encoding='utf-8') as json_file:
             json.dump(nkwdata, json_file, indent=4, sort_keys=True)
@@ -868,15 +870,16 @@ def CheckDeviceList(self, key, val):
     errors encountered.
     """
     self.log.logging("Database", "Debug", "CheckDeviceList - Address search : " + str(key), key)
-    self.log.logging("Database", "Debug2", "CheckDeviceList - with value : " + str(val), key)
 
     try:
         val = val.strip()  # Remove leading/trailing spaces or newlines
         device_list_dict = ast.literal_eval(val)
 
-    except (SyntaxError, NameError, TypeError, ZeroDivisionError):
-        self.log.logging("Database", "Error", "CheckDeviceList failed on %s" % val)
+    except (SyntaxError, NameError, TypeError, ZeroDivisionError) as e:
+        self.log.logging("Database", "Error", f"CheckDeviceList failed on the record of {key} : {str(e)}")
         return
+
+    self.log.logging("Database", "Debug2", "CheckDeviceList - with value : " + str(device_for_log(device_list_dict)), key)
 
     status = device_list_dict.get("Status")
 
@@ -892,7 +895,7 @@ def CheckDeviceList(self, key, val):
 
     if Modules.tools.DeviceExist(self, key, device_list_dict.get("IEEE", "")):
         # Do not load Devices
-        self.log.logging("Database", "Error", "Not Loading %s as no existing IEEE: %s" % (key, str(val)))
+        self.log.logging("Database", "Error", "Not Loading %s as no existing IEEE: %s" % (key, device_list_dict.get("IEEE", "")))
         return
 
     if key == "0000":

@@ -8,6 +8,7 @@ Covers:
   handle_special_device      – profile 0xC05E / device 0xE15E skip logic
   update_device_basic_info   – Green Power never sets the device ProfileID/ZDeviceID (#2119)
   Decode8043 (integration)   – coordinator route, unknown device, normal flow
+  Decode8043 (keypad)        – the record is logged without the code typed on the keypad
 """
 
 import sys
@@ -167,6 +168,23 @@ class TestDecode8043Integration:
 
 
 # ─── update_device_basic_info: Green Power endpoint (#2119) ───────────────────
+
+class TestDecode8043KeypadCode:
+
+    def test_the_record_is_logged_without_the_keypad_code(self, mod, plugin):
+        plugin.ListOfDevices = {ADDR: {
+            "Status": "inDB", "Ep": {}, "Model": "KEPZB-110",
+            "IAS_KEYPAD": {"Last": {"LastArmModeDescription": "Disarm", "Code": "fake-code"}},
+        }}
+
+        mod.Decode8043(plugin, {}, _make_8043(), LQI)
+
+        logs = [str(call.args[2]) for call in plugin.log.logging.call_args_list]
+        result = [log for log in logs if "final result" in log]
+        assert len(result) == 1 and "KEPZB-110" in result[0] and "Disarm" in result[0]
+        assert "fake-code" not in "".join(logs)
+        assert plugin.ListOfDevices[ADDR]["IAS_KEYPAD"]["Last"]["Code"] == "fake-code"
+
 
 class TestUpdateDeviceBasicInfoGreenPower:
 
