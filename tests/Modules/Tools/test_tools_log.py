@@ -13,7 +13,7 @@ import ast
 import pytest
 
 from Classes.ThreadSafeDeviceDict import ThreadSafeDeviceDict
-from Modules.tools_log import MASKED, device_for_log, devices_for_log
+from Modules.tools_log import MASKED, device_for_log, devices_for_log, keypad_text_for_log
 from tests.Modules.test_database_json_export_local_devices import _run
 from tests.Modules.test_error_logs_no_device_entry import ROOT, SOURCES, whole_device_data
 
@@ -91,6 +91,61 @@ def test_the_text_database_loader_does_not_log_the_code():
         assert len(errors) == 4, errors
         for key in ("1859", "aaaa", "bbbb", "cccc"):
             assert any(key in message for message in errors), (key, errors)
+        """
+    )
+
+
+@pytest.mark.parametrize("text, logged", [
+    ("Disarm,fake-code", "Disarm," + MASKED), ("ArmHome,fake,code", "ArmHome," + MASKED),
+    ("Disarm,", "Disarm,"), ("Disarm", "Disarm")])
+def test_the_keypad_text(text, logged):
+    assert keypad_text_for_log(text) == logged
+
+
+def test_the_widget_gets_the_code_and_the_update_logs_do_not():
+    """UpdateDevice is logged without any debug: plugin log and Domoticz log."""
+    _run(
+        """
+        import Modules.readAttributes  # noqa: F401  (first, avoids a circular import)
+        import Modules.domoMaj as domoMaj
+        import Modules.domoTools as domoTools
+
+        domoMaj.retreive_device_unit = lambda *args: 1
+        domoMaj.domo_read_nValue_sValue = lambda *args: (0, "")
+        domoMaj.domo_read_SwitchType_SubType_Type = lambda *args: (0, 19, 243)
+        domoMaj.RetreiveSignalLvlBattery = lambda *args: (12, 100)
+        domoTools.domo_read_BatteryLevel = lambda *args: 100
+        domoTools.domo_read_TimedOut = lambda *args: 0
+        domoTools.domo_read_Color = lambda *args: ""
+        domoTools.domo_read_nValue_sValue = lambda *args: (0, "")
+        domoTools.domo_read_Name = lambda *args: "keypad text"
+        domoTools.domo_update_api = MagicMock()
+        domoTools.domoticz_log_api = MagicMock()
+
+        calls = []
+        p = types.SimpleNamespace(
+            IEEE2NWK={"0015bc0000000001": "1859"}, ListOfDevices={"1859": {}},
+            pluginconf=types.SimpleNamespace(pluginConf={"logDeviceUpdate": 1, "forceSwitchSelectorPushButton": 0}),
+            log=types.SimpleNamespace(logging=lambda module, level, message, *args: calls.append((module, level, message))))
+
+        def update(WidgetType, ClusterType, value):
+            calls.clear()
+            domoTools.domoticz_log_api.reset_mock()
+            domoMaj._domo_maj_one_cluster_type_entry(
+                p, {}, "1859", "2c", "0015bc0000000001", "KEPZB-110", ClusterType, [], "0501", value, "", "", "2c", "937", WidgetType)
+            assert domoTools.domo_update_api.call_args.args[5] == value, domoTools.domo_update_api.call_args
+            logs = [m for _, level, m in calls if level != "Debug"]
+            logs += [m for _, _, m in calls if m.startswith(("update_domoticz_widget", "--->  [Unit"))]
+            logs += [str(call.args[0]) for call in domoTools.domoticz_log_api.call_args_list]
+            assert len(logs) == 4, logs
+            return logs
+
+        for message in update("KeypadText", "IAS_ACE", "Disarm,fake-code"):
+            assert "fake-code" not in message and "0:Disarm,****" in message, message
+
+        # The other widgets are logged with their value
+        for message in update("TextStatus", "TextStatus", "some text"):
+            assert "0:some text" in message, message
         """
     )
 

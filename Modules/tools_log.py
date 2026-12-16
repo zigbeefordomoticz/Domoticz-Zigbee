@@ -15,6 +15,7 @@
 
     A log is attached to public issues, and a record can hold the last code typed on an alarm
     keypad (IAS_KEYPAD). Any log of a whole record, or of ListOfDevices, goes through here.
+    The value of the keypad text widget holds that code too.
 """
 
 from collections.abc import Mapping
@@ -40,6 +41,12 @@ def device_for_log(device):
 def devices_for_log(list_of_devices):
     """Return a copy of ListOfDevices where each record is as given by device_for_log()."""
     return {nwkid: device_for_log(device) for nwkid, device in list_of_devices.items()}
+
+
+def keypad_text_for_log(text):
+    """Return the value of a KeypadText widget, "<arm mode>,<code>", with the code masked."""
+    arm_mode, separator, code = str(text).partition(",")
+    return f"{arm_mode}{separator}{MASKED if code else ''}"
 
 
 def _mask_code(command):
