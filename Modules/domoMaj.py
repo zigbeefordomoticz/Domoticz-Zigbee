@@ -982,8 +982,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
         if isinstance(value, str):
             nValue = int(value, 16)
         else:
-            self.log.logging("Widget", "Error", "Looks like this value is not provided in str for %s/%s %s %s %s %s %s" %(
-                NwkId, Ep, model_name, ClusterId, ClusterType, WidgetType, value))
+            _log_value_not_str(self, "DMAJ0001", NwkId, Ep, model_name, ClusterId, Attribute_, ClusterType, WidgetType, value)
             nValue = value
         sValue = "%02x" %nValue
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel)
@@ -1013,8 +1012,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
         if isinstance(value, str):
             nValue = int(value, 16)
         else:
-            self.log.logging("Widget", "Error", "Looks like this value is not provided in str for %s/%s %s %s %s %s %s" %(
-                NwkId, Ep, model_name, ClusterId, ClusterType, WidgetType, value))
+            _log_value_not_str(self, "DMAJ0002", NwkId, Ep, model_name, ClusterId, Attribute_, ClusterType, WidgetType, value)
             nValue = value
             
         if nValue == 1:
@@ -1352,6 +1350,14 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
     CheckUpdateGroup(self, NwkId, Ep, ClusterId)
 
 # Helpers
+def _log_value_not_str(self, error_code, NwkId, Ep, model_name, ClusterId, Attribute_, ClusterType, WidgetType, value):
+    """ A widget branch expecting a hex str received another type: name the cluster and the attribute it came from. """
+    self.log.logging("Widget", "Error", "Looks like this value is not provided in str for %s/%s %s cluster: %s attribute: %s ClusterType: %s WidgetType: %s value: %s (%s)" % (
+        NwkId, Ep, model_name, ClusterId, Attribute_, ClusterType, WidgetType, value, type(value).__name__), NwkId, context={
+        "Error code": error_code, "Ep": Ep, "Model": model_name, "Cluster": ClusterId, "Attribute": Attribute_,
+        "ClusterType": ClusterType, "WidgetType": WidgetType, "Value": str(value), "Value type": type(value).__name__})
+
+
 def get_meter_mode_from_widget(self, Devices, NwkId, DeviceId, Unit ):
     # Mode = 0 - From device (default)
     # Mode = 1 - Computed
