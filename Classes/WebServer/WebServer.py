@@ -431,6 +431,11 @@ class WebServer(object):
                 "Major Version": self.ControllerData.get("Major Version"),
                 "Minor Version": self.ControllerData.get("Minor Version"),
             }
+            # What the radio says about itself, null when it does not give it (see Decode8010)
+            coordinator_record = self.ListOfDevices.get("0000", {})
+            for attribute in ("Radio Type", "Radio Manufacturer", "Radio Board Name", "Radio Firmware Version"):
+                coordinator_infos[attribute] = coordinator_record.get(attribute)
+
             if "Network key" in self.ControllerData:
                 coordinator_infos[ "Network Key"] = self.ControllerData["Network key"]
 
