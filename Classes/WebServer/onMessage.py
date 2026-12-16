@@ -38,12 +38,15 @@ CACHE_NO_STORE = "no-cache, no-store, must-revalidate"
 
 # Content-Security-Policy of the WebUI page, sent as Report-Only: the browser blocks nothing, and posts what it
 # would block to /rest-z4d/1/csp-report, which logs it. Switch to Content-Security-Policy once the reports stop.
-# - the hash is the inline onload="this.media='all'" Angular writes in index.html (critical CSS)
+# - the hashes are the two inline <script> of index.html: the light/dark theme set before the first paint
+#   (src/index.html of the WebUI), and the loader Angular writes for the critical CSS. A WebUI refresh that
+#   changes either must update them (test_policy_covers_the_shipped_index_html)
 # - Angular component styles and the charts use inline styles
 # - no frame-ancestors: the Domoticz custom menu frames the WebUI from the Domoticz host and port
 WEBUI_CSP = "; ".join((
     "default-src 'self'",
-    "script-src 'self' 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='",
+    "script-src 'self' 'sha256-5g45pHBBeuxou2xmeCmlSww7KuK+Dq4Dysx4agBmCQg=' "
+    "'sha256-LMY6wYoFV9I4wWzxaq1N/dTpl4iurQktw706UCHK3vM='",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",

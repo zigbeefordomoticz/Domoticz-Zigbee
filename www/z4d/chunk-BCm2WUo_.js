@@ -1,0 +1,1 @@
+function r(e){return e?.GreenPowerSupported===!0}function o(e){return r(e)&&e?.Mode1===`ZigpyZNP`}export{r as n,o as t};
