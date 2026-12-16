@@ -89,6 +89,52 @@ THREAD_GROUP = {
     "Writer": [ "ZiGateWriter_%s", ],
 }
 
+
+class _ReopenWhenRemovedMixin:
+    """
+    Reopen the plugin log file when it was removed or replaced on disk, as logging.handlers.WatchedFileHandler does.
+
+    A rotating handler keeps writing to the file it opened: once that file is deleted by hand, every line goes to
+    the deleted file until the next rotation or plugin restart, and the WebUI has no log to offer. Checking the
+    path before each line brings the file back with the next line.
+    Handler.handle() holds the handler lock around emit(), so the check is safe from every thread logging here.
+    """
+
+    _file_id = None
+
+    def _open(self):
+        stream = super()._open()
+        stat = os.fstat(stream.fileno())
+        self._file_id = (stat.st_dev, stat.st_ino)
+        return stream
+
+    def _file_was_removed(self):
+        try:
+            stat = os.stat(self.baseFilename)
+        except FileNotFoundError:
+            return True
+        except OSError:
+            # Cannot tell (permissions, I/O error): keep writing where we are
+            return False
+        return (stat.st_dev, stat.st_ino) != self._file_id
+
+    def emit(self, record):
+        if self.stream is not None and self._file_was_removed():
+            with contextlib.suppress(OSError):
+                self.stream.close()
+            # FileHandler.emit() opens the file again, at its path, when there is no stream
+            self.stream = None
+        super().emit(record)
+
+
+class _ReopeningTimedRotatingFileHandler(_ReopenWhenRemovedMixin, TimedRotatingFileHandler):
+    pass
+
+
+class _ReopeningRotatingFileHandler(_ReopenWhenRemovedMixin, RotatingFileHandler):
+    pass
+
+
 class LoggingManagement:
     """
     Manages all logging activity for the Zigbee for Domoticz plugin.
@@ -240,9 +286,9 @@ class LoggingManagement:
         domoticz_status_api("Z4D Please watch plugin logs into %s" % _logfilename)
 
         handler = (
-            TimedRotatingFileHandler(_logfilename, when="midnight", interval=1, backupCount=_backupCount, encoding='utf-8')
+            _ReopeningTimedRotatingFileHandler(_logfilename, when="midnight", interval=1, backupCount=_backupCount, encoding='utf-8')
             if _maxBytes == 0
-            else RotatingFileHandler(_logfilename, maxBytes=_maxBytes, backupCount=_backupCount, encoding='utf-8')
+            else _ReopeningRotatingFileHandler(_logfilename, maxBytes=_maxBytes, backupCount=_backupCount, encoding='utf-8')
         )
         handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)-8s:%(message)s"))
 
