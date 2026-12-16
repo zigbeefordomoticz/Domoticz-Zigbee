@@ -31,8 +31,9 @@ def decode_endian_data(data, datatype, len_stream=None):
             data = data[2:8]
         return ("%08x" % struct.unpack(">I", struct.pack("I", int("00" + data[:6], 16)))[0])[:6]
 
-    if data_type_id in {0x0B, 0x1B, 0x23, 0x2B, 0x39}:
-        # 4 bytes - 32b
+    if data_type_id in {0x0B, 0x1B, 0x23, 0x2B, 0x39, 0xE2}:
+        # 4 bytes - 32b. UTCTime (0xE2) is a uint32 on the wire, little-endian like the others.
+        # Time of Day (0xE0) and Date (0xE1) are 4 separate octets, sent in order: never swapped.
         return "%08x" % struct.unpack(">I", struct.pack("I", int(data[:8], 16)))[0]
 
     if data_type_id in {0x0C, 0x1C, 0x24, 0x2C}:
