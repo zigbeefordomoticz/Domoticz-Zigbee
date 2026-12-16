@@ -20,6 +20,14 @@ def initLODZigate(self, nwkid, ieee):
 
     self.log.logging("Input", "Status", "Z4D initializes Zigate Data Structure %s %s" % (nwkid, ieee))
     self.IEEE2NWK[ieee] = nwkid
+
+    # The radio gives its version (Decode8010) before its network details: what it stored about the
+    # coordinator is already in the record, keep it. The rest may be from another coordinator.
+    radio_identity = {
+        attribute: value
+        for attribute, value in self.ListOfDevices.get(nwkid, {}).items()
+        if attribute == "Model" or attribute.startswith("Radio ")
+    }
     self.ListOfDevices[nwkid] = {
         'Version': PLUGIN_DATABASE_RECORD_VERSION,
         'ZDeviceName': 'Zigbee Coordinator',
@@ -27,6 +35,7 @@ def initLODZigate(self, nwkid, ieee):
         "Ep": {},
         "PowerSource": "Main",
         "LogicalType": "Coordinator",
+        **radio_identity,
     }
     endpointZigate(self, ieee)
 
