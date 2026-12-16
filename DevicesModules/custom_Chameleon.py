@@ -41,7 +41,8 @@ Key Features
   * Metering Identification (0x0b01)
   * Basic cluster (0x0000)
 
-- Trigger reading of missing Zigbee attributes via `erl_z3_master_info`.
+- Trigger reading of missing Zigbee attributes via `erl_z3_master_info`. An empty string
+  counts as missing; an attribute the device answered 0x86 (unsupported) for is not read again.
 
 Dependencies
 ------------
@@ -224,6 +225,26 @@ ERL_Z3_PRM_ATTRIBUTE = "000c"
 ERL_Z3_PREF_ISOUSC_ATTRIBUTE = "000d"
 ERL_Z3_PCOUP_ATTRIBUTE = "000e"
 
+STATUS_UNSUPPORTED_ATTRIBUTE = "86"
+
+
+def _erl_z3_attribute_to_read(self, nwkid, cluster_id, attr_id, cluster_data):
+    """
+    True when the attribute has no usable value and the device has not said it does not support it.
+
+    An empty string counts as missing: the module answers "" until it has received the
+    corresponding TIC label from the meter, and that value would otherwise be kept forever.
+    An attribute whose last read answered 0x86 (unsupported attribute) is not read again.
+    """
+    value = cluster_data.get(attr_id) if cluster_data else None
+    if value not in (None, ""):
+        return False
+
+    read_attributes = self.ListOfDevices.get(nwkid, {}).get("ReadAttributes") or {}
+    cluster_status = (((read_attributes.get("Ep") or {}).get("01") or {}).get(cluster_id) or {})
+    last_status = (cluster_status.get("Attributes") or {}).get(attr_id)
+    return last_status != STATUS_UNSUPPORTED_ATTRIBUTE
+
 def erl_z3_master_info(self, nwkid):
     """
     Trigger reading attributes for ERL Z3.
@@ -266,7 +287,7 @@ def erl_z3_master_info(self, nwkid):
     for cluster_id, attributes in attr_groups.items():
         cluster_data = chameleon_tic_ep.get(cluster_id, {})
         for attr_id, attr_name in attributes:
-            if cluster_data is None or cluster_data.get(attr_id) is None:
+            if _erl_z3_attribute_to_read(self, nwkid, cluster_id, attr_id, cluster_data):
                 self.log.logging( "Chameleon", "Debug", f"erl_z3_master_info reading {attr_name} for {nwkid}" )
                 read_attribute( self, nwkid, ZIGATE_EP, "01", cluster_map[cluster_id], "00", "00", "0000", 0x01, attr_id, ackIsDisabled=False, )
     
