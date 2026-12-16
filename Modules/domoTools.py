@@ -256,7 +256,9 @@ def reset_switch_selector_PushButton(self, Devices, NwkId, WidgetType, DeviceId_
     self.log.logging("WidgetReset", "Debug", "reset_switch_selector_PushButton - Last update of the device %s WidgetType: %s was %s ago" % (Unit_, WidgetType, (now - lastupdate)), NwkId)
 
 
-def update_domoticz_widget(self, Devices, DeviceId, Unit, nValue, sValue, BatteryLvl, SignalLvl, Color_="", ForceUpdate_=False):
+def update_domoticz_widget(self, Devices, DeviceId, Unit, nValue, sValue, BatteryLvl, SignalLvl, Color_="", ForceUpdate_=False, LogValue_=None):
+    # LogValue_: what the logs show in place of sValue, when sValue must not be logged (code of an alarm keypad)
+    logged_sValue = sValue if LogValue_ is None else LogValue_
 
     if DeviceId in self.IEEE2NWK:
         nwkid = self.IEEE2NWK[DeviceId]
@@ -281,7 +283,7 @@ def update_domoticz_widget(self, Devices, DeviceId, Unit, nValue, sValue, Batter
     )
 
     self.log.logging( "WidgetUpdate", "Debug", "update_domoticz_widget %s:%s:%s  %3s:%3s:%5s (%15s) - update needed: %s" % (
-        nValue, sValue, Color_, BatteryLvl, SignalLvl, ForceUpdate_, widget_name, update_needed), nwkid)
+        nValue, logged_sValue, Color_, BatteryLvl, SignalLvl, ForceUpdate_, widget_name, update_needed), nwkid)
 
     if not update_needed:
         return
@@ -298,11 +300,11 @@ def update_domoticz_widget(self, Devices, DeviceId, Unit, nValue, sValue, Batter
     domo_update_api(self, Devices, DeviceId, Unit, nValue, sValue, SignalLevel=SignalLvl, BatteryLevel=BatteryLvl, TimedOut=0, Color=Color_)
 
     if self.pluginconf.pluginConf["logDeviceUpdate"]:
-        self.log.logging( "Widget", "Log", "UpdateDevice - (%15s) %s:%s" % (widget_name, nValue, sValue))
-        domoticz_log_api("UpdateDevice - (%15s) %s:%s" % (widget_name, nValue, sValue))
+        self.log.logging( "Widget", "Log", "UpdateDevice - (%15s) %s:%s" % (widget_name, nValue, logged_sValue))
+        domoticz_log_api("UpdateDevice - (%15s) %s:%s" % (widget_name, nValue, logged_sValue))
         
     self.log.logging( "Widget", "Debug", "--->  [Unit: %s] %s:%s:%s %s:%s %s (%15s)" % (
-        Unit, nValue, sValue, Color_, BatteryLvl, SignalLvl, ForceUpdate_, widget_name), DeviceId, )
+        Unit, nValue, logged_sValue, Color_, BatteryLvl, SignalLvl, ForceUpdate_, widget_name), DeviceId, )
 
 
 def Update_Battery_Device( self, Devices, NwkId, BatteryLvl, ):
