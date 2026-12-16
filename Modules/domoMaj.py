@@ -102,6 +102,12 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
     # Attribute_ : If used This is the Attribute from readCluster. Will help to route to the right action
     # Color_     : If used This is the color value to be set
 
+    # A type may hold several tokens, e.g. "Power/Meter/Ampere" for 0b04 (issue #2389).
+    # Test tokens, not substrings: "Meter" in "phMeter" is True on the string.
+    # Equality tests (ClusterType == "Temp") are kept on purpose: they exclude the
+    # multi-token types, e.g. "Temp" matches 0402 only, never 0201.
+    cluster_types = ClusterType.split("/") if ClusterType else []
+
     self.log.logging( "Widget", "Debug", f"_domo_maj_one_cluster_type_entry NwkId: {NwkId}, Ep: {Ep}, device_id_ieee: {device_id_ieee}, model_name: {model_name}, ClusterType: {ClusterType}, ClusterTypeList: {ClusterTypeList}, ClusterId: {ClusterId}, value: {value}, Attribute_: {Attribute_}, Color_: {Color_}, WidgetEp: {WidgetEp}, Widget_Idx: {Widget_Idx}, WidgetType: {WidgetType}", NwkId, )
     
     if WidgetEp == "00":
@@ -148,7 +154,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
         sValue = "%s" % value
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, sValue, BatteryLevel, SignalLevel)    
 
-    if "LiquidDepth" in ClusterType and WidgetType == "LiquidDepth" and Attribute_ == "":
+    if "LiquidDepth" in cluster_types and WidgetType == "LiquidDepth" and Attribute_ == "":
         # value is a str containing all Distance information in cm
         nValue, sValue = _domo_convert_distance( value )
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel, ForceUpdate_=True)
@@ -209,12 +215,12 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
         self.log.logging( "Widget", "Log", f"LinkyTarif Tarif Color {value} => {nValue}:{sValue}", NwkId, )
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel)
 
-    if "Ampere" in ClusterType and WidgetType == "Ampere" and Attribute_ == "0508":
+    if "Ampere" in cluster_types and WidgetType == "Ampere" and Attribute_ == "0508":
         sValue = "%s" % (round(float(value), 2))
         self.log.logging(["Widget", "Electric"], "Debug", "------>  Ampere : %s" % sValue, NwkId)
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, str(sValue), BatteryLevel, SignalLevel)
 
-    if "Ampere" in ClusterType and WidgetType == "Ampere3" and Attribute_ in ("0508", "0908", "0a08"):
+    if "Ampere" in cluster_types and WidgetType == "Ampere3" and Attribute_ in ("0508", "0908", "0a08"):
         # Retreive the previous values
 
         ampere1, ampere2, ampere3 = retrieve_data_from_current(self, Devices, device_id_ieee, device_unit, prev_nValue, prev_sValue, "0;0;0")
@@ -246,7 +252,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
         sValue = str(round(value, 1))
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, sValue, BatteryLevel, SignalLevel)
 
-    if "Power" in ClusterType:  # Instant Power/Watts
+    if "Power" in cluster_types:  # Instant Power/Watts
         # Power and Meter usage are triggered only with the Instant Power usage.
         # it is assumed that if there is also summation provided by the device, that
         # such information is stored on the data structuture and here we will retreive it.
@@ -341,7 +347,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
             self.log.logging(["ZLinky","Electric"], "Debug", "------>  P1Meter_ZL (%s): %s" % (Ep, sValue), NwkId)
             update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, str(sValue), BatteryLevel, SignalLevel)
 
-    if "Meter" in ClusterType:  # Meter Usage.
+    if "Meter" in cluster_types:  # Meter Usage.
         
         if WidgetType == "GazMeter" and Attribute_ == "0000":
             # Gaz Meter 
@@ -445,20 +451,20 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, sValue, BatteryLevel, SignalLevel, ForceUpdate_=True)
         return
 
-    if "Voltage" in ClusterType and (WidgetType == "Voltage" and Attribute_ == ""):
+    if "Voltage" in cluster_types and (WidgetType == "Voltage" and Attribute_ == ""):
         nValue = round(float(value), 2)
         sValue = "%s" % nValue
         self.log.logging(["Widget", "Electric"], "Debug", "------>  : " + sValue, NwkId)
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, sValue, BatteryLevel, SignalLevel)
 
-    if "ThermoSetpoint" in ClusterType and (WidgetType == "ThermoSetpoint" and Attribute_ in ("4003", "0012")):
+    if "ThermoSetpoint" in cluster_types and (WidgetType == "ThermoSetpoint" and Attribute_ in ("4003", "0012")):
         setpoint = round(float(value), 2)
         # Normalize SetPoint value with 2 digits
         sValue = str_round(float(setpoint), 2)  # 2 decimals
         self.log.logging("Widget", "Debug", "------>  Thermostat Setpoint: %s %s" % (0, setpoint), NwkId)
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, sValue, BatteryLevel, SignalLevel)
 
-    if "Analog" in ClusterType:
+    if "Analog" in cluster_types:
         if WidgetType == "Voc" and Attribute_ == "":
             sValue = str( value )
             update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, sValue, BatteryLevel, SignalLevel)
@@ -473,7 +479,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
             # Analog Value from Analog Input cluster
             update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, value, BatteryLevel, SignalLevel)
 
-    if ("XCube" in ClusterType) or ("Analog" in ClusterType and model_name in ("lumi.sensor_cube.aqgl01", "lumi.sensor_cube")):  # XCube Aqara or Xcube
+    if ("XCube" in cluster_types) or ("Analog" in cluster_types and model_name in ("lumi.sensor_cube.aqgl01", "lumi.sensor_cube")):  # XCube Aqara or Xcube
         if WidgetType == "Aqara" :
             self.log.logging(
                 "Widget",
@@ -549,7 +555,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
                 data = "09"
                 update_domoticz_widget(self, Devices, device_id_ieee, device_unit, int(data), str(state), BatteryLevel, SignalLevel, ForceUpdate_=True)
 
-    if "Valve" in ClusterType and (WidgetType == "Valve" and Attribute_ in ("026d", "4001", "0008")):
+    if "Valve" in cluster_types and (WidgetType == "Valve" and Attribute_ in ("026d", "4001", "0008")):
         self.log.logging("Widget", "Debug", "Valve (Pi Demand) %s WidgetType: %s Value: %s (%s) Attribute_: %s" % (
             NwkId, WidgetType, value, type(value), Attribute_), NwkId)
         sValue = str(value)
@@ -570,7 +576,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
             update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel)
         return
 
-    if "ThermoMode" in ClusterType:  # Thermostat Mode
+    if "ThermoMode" in cluster_types:  # Thermostat Mode
         self.log.logging("Widget", "Debug", "ThermoMode %s WidgetType: %s Value: %s (%s) Attribute_: %s" % ( 
             NwkId, WidgetType, value, type(value), Attribute_), NwkId)
 
@@ -852,17 +858,17 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
         sValue = str(round(value, 1))
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, sValue, BatteryLevel, SignalLevel)
 
-    if Attribute_ == "0001" and WidgetType == "OutDoorTemperature" and "OutDoorTemperature" in ClusterType:
+    if Attribute_ == "0001" and WidgetType == "OutDoorTemperature" and "OutDoorTemperature" in cluster_types:
         nValue = value
         sValue = "%s" %(value,)
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel)
 
-    if Attribute_ == "0014" and WidgetType == "UnoccupiedHeatingSetpoint" and "UnoccupiedHeatingSetpoint" in ClusterType:
+    if Attribute_ == "0014" and WidgetType == "UnoccupiedHeatingSetpoint" and "UnoccupiedHeatingSetpoint" in cluster_types:
         sValue = str_round(float(value), 2)
         self.log.logging("Widget", "Debug", "------>  Thermostat UnOccupiedSetpoint: %s %s" % (0, sValue), NwkId)
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, sValue, BatteryLevel, SignalLevel)
 
-    if Attribute_ == "0011" and WidgetType == "OccupiedCollingSetpoint" and "OccupiedCollingSetpoint" in ClusterType:
+    if Attribute_ == "0011" and WidgetType == "OccupiedCollingSetpoint" and "OccupiedCollingSetpoint" in cluster_types:
         nValue = value
         sValue = "%s" %(10 * value,)
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel)
@@ -964,7 +970,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
             self.log.logging(["Widget", "Temperature", "Humidity", "Barometer"], "Debug", "------>  Temp+Hum+Baro update: %s" % (NewSvalue))
             update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, NewSvalue, BatteryLevel, SignalLevel)
 
-    if "BSO-Orientation" in ClusterType and WidgetType == "BSO-Orientation":
+    if "BSO-Orientation" in cluster_types and WidgetType == "BSO-Orientation":
         nValue = 1 + (round(int(value, 16) / 10))
         nValue = min(nValue, 10)
         sValue = str(nValue * 10)
@@ -995,7 +1001,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
         sValue = "%02x" %nValue
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel)
 
-    if "Notification" in ClusterType and WidgetType == "Notification":
+    if "Notification" in cluster_types and WidgetType == "Notification":
         # Notification
         # value is a str containing all Orientation information to be updated on Text Widget
         nValue = 0
@@ -1051,14 +1057,14 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
             or (ClusterType == "Alarm" and WidgetType == "Tamper")
             or (ClusterType == "DoorLock" and WidgetType == "Vibration")
             or (ClusterType == "FanControl" and WidgetType == "FanControl" and model_name not in ( "Aidoo Zigbee", ))
-            or ("ThermoMode" in ClusterType and WidgetType == "ACMode_2")
-            or ("ThermoMode" in ClusterType and WidgetType == "ACSwing" and Attribute_ == "fd00")
-            or ("ThermoMode" in ClusterType and WidgetType == "ThermoMode_7" and Attribute_ == "001c")
-            or ("ThermoMode" in ClusterType and WidgetType == "ThermoMode_8" and Attribute_ == "001c")
+            or ("ThermoMode" in cluster_types and WidgetType == "ACMode_2")
+            or ("ThermoMode" in cluster_types and WidgetType == "ACSwing" and Attribute_ == "fd00")
+            or ("ThermoMode" in cluster_types and WidgetType == "ThermoMode_7" and Attribute_ == "001c")
+            or ("ThermoMode" in cluster_types and WidgetType == "ThermoMode_8" and Attribute_ == "001c")
             or (WidgetType == "KF204Switch" and ClusterType in ("Switch", "Door"))
             or (WidgetType == "Valve" and Attribute_ == "0014")
-            or ("ThermoMode" in ClusterType and WidgetType == "ThermoOnOff")
-            or ("Heiman" in ClusterType and WidgetType == "HeimanSceneSwitch")
+            or ("ThermoMode" in cluster_types and WidgetType == "ThermoOnOff")
+            or ("Heiman" in cluster_types and WidgetType == "HeimanSceneSwitch")
         )
     ):
 
@@ -1259,7 +1265,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
             update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, str(_value), BatteryLevel, SignalLevel)
 
         elif (
-            ((ClusterType == "FanControl" and WidgetType == "FanControl") or ("ThermoMode" in ClusterType and WidgetType == "ACSwing" and Attribute_ == "fd00"))
+            ((ClusterType == "FanControl" and WidgetType == "FanControl") or ("ThermoMode" in cluster_types and WidgetType == "ACSwing" and Attribute_ == "fd00"))
             and model_name in ("AC211", "AC221", "CAC221")
             and "Ep" in self.ListOfDevices[NwkId]
             and WidgetEp in self.ListOfDevices[NwkId]["Ep"]
@@ -1288,7 +1294,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
             else:
                 self.log.logging("Widget", "Debug", f"------> Auto Update requested for NwkId: {NwkId} {ClusterType} {WidgetType} {value} not found in SWITCH_SELECTORS")
 
-    if "WindowCovering" in ClusterType and WidgetType == "ShutterCalibration" and Attribute_ == "f001":
+    if "WindowCovering" in cluster_types and WidgetType == "ShutterCalibration" and Attribute_ == "f001":
         # Shutter Calibration
         self.log.logging("Widget", "Debug", "------>  %s/%s ShutterCalibration : %s" % (NwkId, Ep, value), NwkId)
         nValue = int( value, 16) if isinstance(value, str) else value
@@ -1300,12 +1306,12 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
             sValue = "%s" % value
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel)
 
-    if "WindowCovering" in ClusterType and WidgetType in ("VenetianInverted", "Venetian", "Vanne", "VanneInverted", "WindowCovering", "Curtain", "CurtainInverted", "Blind") and Attribute_ != "f001":
+    if "WindowCovering" in cluster_types and WidgetType in ("VenetianInverted", "Venetian", "Vanne", "VanneInverted", "WindowCovering", "Curtain", "CurtainInverted", "Blind") and Attribute_ != "f001":
         self.log.logging(["Widget", "Electric"], "Debug", "------>  WindowCovering : %s" % value, NwkId)
         nValue, sValue = _domo_convert_windows_covering( self, value, Devices, device_id_ieee, device_unit, NwkId, WidgetType )
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel)
 
-    if "LvlControl" in ClusterType:  # LvlControl ( 0x0008)
+    if "LvlControl" in cluster_types:  # LvlControl ( 0x0008)
         self.log.logging("Widget", "Debug", "------>  LvlControl : %s" % value, NwkId)
         tuple_value = _domo_convert_level_control( self, Devices, device_id_ieee, device_unit, value, NwkId, switchType, WidgetType, prev_nValue, prev_sValue)
         if tuple_value :
@@ -1318,27 +1324,27 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
         nValue, sValue = _domo_convert_colorcontrol( self, value )
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, str(sValue), BatteryLevel, SignalLevel, Color_)
 
-    if "Orientation" in ClusterType and WidgetType == "Orientation":
+    if "Orientation" in cluster_types and WidgetType == "Orientation":
         # Xiaomi Vibration
         # value is a str containing all Orientation information to be updated on Text Widget
         nValue, sValue = _domo_convert_orientation( value)
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel, ForceUpdate_=True)
 
-    if "Strenght" in ClusterType and WidgetType == "Strenght":
+    if "Strenght" in cluster_types and WidgetType == "Strenght":
         # value is a str containing all Orientation information to be updated on Text Widget
         nValue, sValue = _domo_convert_strenght( value)
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel, ForceUpdate_=True)
 
-    if "Distance" in ClusterType and WidgetType == "Distance":
+    if "Distance" in cluster_types and WidgetType == "Distance":
         # value is a str containing all Distance information in cm
         nValue, sValue = _domo_convert_distance( value )
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel, ForceUpdate_=True)
 
-    if "Lux" in ClusterType and WidgetType == "Lux":
+    if "Lux" in cluster_types and WidgetType == "Lux":
         nValue, sValue = _domo_convert_lux( value)
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel, ForceUpdate_=False)
 
-    if "Lux" in ClusterType and WidgetType == "Lux20MinAverage" and Attribute_ == "ff00":
+    if "Lux" in cluster_types and WidgetType == "Lux20MinAverage" and Attribute_ == "ff00":
         nValue, sValue = _domo_convert_lux( value)
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel, ForceUpdate_=False)
 
