@@ -496,6 +496,88 @@ def test_a_router_absent_from_the_report_is_still_listed(tmp_path):
     assert node(scan, "dead")["scan_status"] == "not_scanned"
 
 
+# --- addresses only a routing table names ---------------------------------
+def zigpy_plugin_with_route(tmp_path, devices=None, **route):
+    """The zigpy fixture, plus one more row in the routing table of 1a2b."""
+    reports = zigpy_report()
+    reports[0]["1711537200.123456"]["Routes"]["1a2b"] = [{
+        "dst_nwk": "7a8b", "route_status": "active", "memory_constrained": 0,
+        "many_to_one": 0, "route_record_required": 0, "next_hop": "7a8b", **route,
+    }]
+    write_zigpy_report(tmp_path, reports)
+    return FakePlugin(tmp_path, devices or list_of_devices(), zigpy_report=True)
+
+
+def test_a_stale_next_hop_is_listed_apart_from_the_devices(tmp_path):
+    # From a production scan: a router still routed through the short id a
+    # device had before it rejoined, and the graph showed it as one more device.
+    plugin = zigpy_plugin_with_route(tmp_path, next_hop="ba91")
+
+    scan = get_topology_scan(plugin, 1711537200)
+
+    assert node(scan, "ba91")["routes_only"] is True
+    assert node(scan, "ba91")["ieee"] is None
+    assert [entry["nwkid"] for entry in scan["nodes"] if entry["routes_only"]] == ["ba91"]
+
+
+def test_a_stale_next_hop_is_not_a_gap_in_the_coverage(tmp_path):
+    expected = get_topology_scan(zigpy_plugin_with_route(tmp_path), 1711537200)["scan"]
+
+    scan = get_topology_scan(zigpy_plugin_with_route(tmp_path, next_hop="ba91"), 1711537200)
+
+    assert node(scan, "ba91")["scan_status"] == SCAN_NOT_SUPPORTED
+    assert scan["scan"] == expected
+
+
+@pytest.mark.parametrize("reserved", ["fffe", "FFFE", "ffff", "fffc", "fff8"])
+def test_a_reserved_next_hop_is_not_a_node_but_its_row_is_kept(tmp_path, reserved):
+    # 0xFFFE is what a radio puts in a route it is still discovering
+    plugin = zigpy_plugin_with_route(tmp_path, next_hop=reserved, route_status="discovery_underway")
+
+    scan = get_topology_scan(plugin, 1711537200)
+
+    assert node(scan, reserved) is None
+    assert [route["next_hop"] for route in scan["routes"] if route["reporter"] == "1a2b"] == [reserved]
+
+
+def test_the_last_address_before_the_reserved_ones_is_a_node(tmp_path):
+    scan = get_topology_scan(zigpy_plugin_with_route(tmp_path, next_hop="fff7"), 1711537200)
+
+    assert node(scan, "fff7")["routes_only"] is True
+
+
+def test_an_unknown_next_hop_a_neighbour_table_names_is_a_device(tmp_path):
+    # 7a8b is in the neighbour table of 0000: it is on the air, whether or not
+    # the plugin knows it
+    devices = list_of_devices()
+    del devices["7a8b"]
+    plugin = zigpy_plugin_with_route(tmp_path, devices, next_hop="7a8b")
+
+    scan = get_topology_scan(plugin, 1711537200)
+
+    assert node(scan, "7a8b")["routes_only"] is False
+    assert node(scan, "7a8b")["logical_type"] == "router"
+
+
+def test_an_unknown_next_hop_a_router_declares_as_its_child_is_a_device(tmp_path):
+    reports = zigpy_report()
+    body = reports[0]["1711537200.123456"]
+    body["Routes"]["0000"][0]["next_hop"] = "ba91"
+    body["AssociatedDevices"] = {"0000": ["ba91"]}
+    write_zigpy_report(tmp_path, reports)
+    plugin = FakePlugin(tmp_path, list_of_devices(), zigpy_report=True)
+
+    assert node(get_topology_scan(plugin, 1711537200), "ba91")["routes_only"] is False
+
+
+def test_topology_v2_flags_a_stale_next_hop_too(tmp_path):
+    devices = topology_v2_devices()
+    devices["0000"]["RoutingTable"][0]["Devices"][0]["7a8b"]["NextHopNwkId"] = "ba91"
+    plugin = FakePlugin(tmp_path, devices, topology_v2=True)
+
+    assert node(get_topology_scan(plugin, 1711537200), "ba91")["routes_only"] is True
+
+
 # --- deletion -------------------------------------------------------------
 def test_deleting_a_scan_removes_it_from_every_backend_holding_it(tmp_path):
     write_legacy_report(tmp_path, [legacy_report()])
