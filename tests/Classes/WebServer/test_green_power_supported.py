@@ -7,9 +7,9 @@ it gates: on a coordinator that cannot pair Green Power devices, the WebUI gets
 no Green Power setting and no Green Power debug module, GET /plugin says
 GreenPowerSupported false, and PUT /zgp-pairing is refused.
 
-A ZNP coordinator receives no Green Power frame by itself, only through a router
-with full Green Power support in between (zigpy discussion #1955). A native
-(ZiGate) coordinator has no zigpy Green Power at all.
+Only a native (ZiGate) coordinator is refused: it has no zigpy Green Power at all.
+A ZNP coordinator receives no Green Power frame by itself (zigpy discussion #1955),
+but pairs Green Power devices through a router with a Green Power proxy.
 
 rest_Settings and rest_PluginEnv live in Classes/WebServer/WebServer.py, whose
 import pulls the real Modules.* package in and breaks the stubs of
@@ -40,7 +40,7 @@ COORDINATORS = {
     "znp": ("zigpy", "znp"),
     "native": ("native", None),
 }
-SUPPORTED = {"ezsp": True, "deconz": True, "blz": True, "znp": False, "native": False}
+SUPPORTED = {"ezsp": True, "deconz": True, "blz": True, "znp": True, "native": False}
 
 
 def webserver(name):
@@ -58,18 +58,27 @@ def test_green_power_supported(name):
 
 
 def test_zigpy_before_the_transport_is_up_is_not_refused():
-    """No ControllerLink yet: nothing says the radio is ZNP."""
+    """No ControllerLink yet: the radio is not needed to tell."""
     assert green_power_supported(SimpleNamespace(zigbee_communication="zigpy")) is True
 
 
-def test_put_pairing_refused_on_znp():
-    server = webserver("znp")
+def test_put_pairing_refused_on_native():
+    server = webserver("native")
 
     response = rest_zgp_pairing(server, "PUT", json.dumps({"Duration": 240}).encode("utf-8"), [])
 
     assert response["Status"] == "400 BAD REQUEST"
-    assert "ZNP" in json.loads(response["Data"])["BE_Error"]
+    assert "zigpy" in json.loads(response["Data"])["BE_Error"]
     server.ControllerLink.sendData.assert_not_called()
+
+
+def test_put_pairing_opens_on_znp():
+    server = webserver("znp")
+
+    response = rest_zgp_pairing(server, "PUT", json.dumps({"Duration": 240}).encode("utf-8"), [])
+
+    assert json.loads(response["Data"]) == {"Duration": 240, "Model": None}
+    server.ControllerLink.sendData.assert_called_once_with("PERMIT-GP", {"Duration": 240})
 
 
 SNIPPET = textwrap.dedent(
