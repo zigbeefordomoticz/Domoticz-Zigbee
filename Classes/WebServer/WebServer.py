@@ -884,6 +884,11 @@ class WebServer(object):
                         TcSignificance = "01" if router == "0000" else "00"
                         # TcSignificance determines whether the remote device is a ‘Trust Centre’: TRUE: A Trust Centre FALSE: Not a Trust Centre
                         #sendZigateCmd(self, "0049", router + "%02x" % duration + TcSignificance)
+                        # Known at once, as for the whole network: the WebUI asks for the window before the
+                        # router answers (0x8014), and stops listing the devices that join if it is closed
+                        if duration == 0 or self.permitTojoin["Duration"] != 255:
+                            self.permitTojoin["Starttime"] = int(time.time())
+                            self.permitTojoin["Duration"] = min(duration, 254)  # as the transport does
                         PermitToJoin(self, "%02x" % duration, TargetAddress=router)
 
                 elif self.pluginParameters["Mode2"] != "None":
