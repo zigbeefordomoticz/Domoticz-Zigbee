@@ -90,6 +90,7 @@ HARNESS = textwrap.dedent(
         app = types.SimpleNamespace(
             devices={ieee: dev},
             topology=types.SimpleNamespace(neighbors=defaultdict(list)),
+            device_stores=MagicMock(),  # zigpy >= 2.5.0
             listener_event=MagicMock(),
             green_power=types.SimpleNamespace(unpair=AsyncMock()),
             create_task=lambda coro, name=None: tasks.append(asyncio.ensure_future(coro)),
