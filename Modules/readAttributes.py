@@ -257,7 +257,7 @@ def skipThisAttribute(self, addr, EpOut, Cluster, Attr):
     if Cluster not in self.DeviceConf[model]["ReadAttributes"]:
         return False
     if Attr in self.DeviceConf[model]["ReadAttributes"][Cluster]:
-        self.log.logging( "ReadAttributes", "Debug", "Skip Attribute 6 %s/%s %s %s" % (addr, EpOut, Cluster, Attr))
+        self.log.logging( "ReadAttributes", "Debug", "Skip Attribute 6 %s/%s %s %s" % (addr, EpOut, Cluster, Attr), addr)
         self.log.logging( "ReadAttributes", "Debug", "normalizedReadAttrReq - Skip Read Attribute due to DeviceConf Nwkid: %s Cluster: %s Attribute: %s" % (addr, Cluster, Attr), nwkid=addr, )
         return False
     return True
@@ -468,7 +468,7 @@ def ReadAttributeRequest_0000_for_pairing(self, key):
         ReadAttributeRequest_0000_for_tuya(self, key)
 
     listAttributes = add_attributes_from_device_certified_conf(self, key, "0000", listAttributes)
-    self.log.logging("ReadAttributes", "Log", "EP: %s Attributes: %s" % (self.ListOfDevices[key]["Ep"], str(listAttributes)))
+    self.log.logging("ReadAttributes", "Log", "EP: %s Attributes: %s" % (self.ListOfDevices[key]["Ep"], str(listAttributes)), key)
 
     if len(ListOfEp) == 0:
         # We don't have yet any Endpoint information , we will then try several known Endpoint, and luckly we will get some answers
@@ -499,12 +499,12 @@ def ReadAttributeRequest_0000_for_pairing(self, key):
         for epout in ListOfEp:
             self.log.logging( "ReadAttributes", "Debug", "Request Basic via Read Attribute request: " + key + " EPout = " + epout + " Attributes: " + str(listAttributes), nwkid=key, )
             if epout == "01" and device_ieee[: len(DEVELCO_PREFIX)] == DEVELCO_PREFIX:
-                self.log.logging( "ReadAttributes", "Debug", "skip ReadAttribute( 0000 ) because DEVELCO_PREFIX")
+                self.log.logging( "ReadAttributes", "Debug", "skip ReadAttribute( 0000 ) because DEVELCO_PREFIX", key)
                 # prevent doing a read attribute on Ep 0x01 for Develco
                 continue
 
             if if_casaia_cms323( ListOfEp, device_ieee) and epout != "01":
-                self.log.logging( "ReadAttributes", "Debug", "skip ReadAttribute( 0000 ) because CMS323")
+                self.log.logging( "ReadAttributes", "Debug", "skip ReadAttribute( 0000 ) because CMS323", key)
                 # Do only Ep 01
                 continue
 
@@ -1548,7 +1548,7 @@ def ReadAttributeReq_Scheduled_ZLinky(self, nwkid):
 
 def ReadAttributeReq_Scheduled_linky_mode(self, nwkid):
     ep_out = "01"
-    self.log.logging(["ReadAttributes", "ZLinky"], "Debug", "ReadAttributeReq Linky Mode")
+    self.log.logging(["ReadAttributes", "ZLinky"], "Debug", "ReadAttributeReq Linky Mode", nwkid)
     ReadAttributeReq(self, nwkid, ZIGATE_EP, ep_out, "ff66", [ 0x0300], ackIsDisabled=False)
 
 
@@ -2045,7 +2045,7 @@ TICMETER_TARIFF = [
 
 
 def read_ticmeter_manufacturer(self, nwkid, tic_mode, request=None):
-    self.log.logging( ["ReadAttributes", "GammaTroniques"], "Log", f"read_ticmeter_manufacturer: Nwkid: {nwkid} Tic_Mode: {tic_mode} Request: {request}")
+    self.log.logging( ["ReadAttributes", "GammaTroniques"], "Log", f"read_ticmeter_manufacturer: Nwkid: {nwkid} Tic_Mode: {tic_mode} Request: {request}", nwkid)
     if request == 'all':
         attributes_to_read = TICMETER_FF42_HISTORIC + TICMETTER_FF42_STANDARD if tic_mode is None or tic_mode == 1 else TICMETER_FF42_HISTORIC
     elif request == 'uptime':

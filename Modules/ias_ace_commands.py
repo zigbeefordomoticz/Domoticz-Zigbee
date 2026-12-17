@@ -199,7 +199,7 @@ def handle_ias_ace_command(self, Devices, nwkid, ep, sqn, model_name, command, p
     """
 
     cmd_name = IAS_ACE_COMMANDS.get(command)
-    self.log.logging("IAS_ACE", "Debug", f"IAS ACE Command: {command} ({cmd_name}) Payload: {payload}")
+    self.log.logging("IAS_ACE", "Debug", f"IAS ACE Command: {command} ({cmd_name}) Payload: {payload}", nwkid)
 
     if not cmd_name:
         self.log.logging("IAS_ACE", "Warn", f"Unknown IAS ACE command: {command} - {payload}")
@@ -208,7 +208,7 @@ def handle_ias_ace_command(self, Devices, nwkid, ep, sqn, model_name, command, p
     if cmd_name == "Arm":
         # Retrieve device configuration once, to check if this is a keyboard
         is_ias_keyboard = get_deviceconf_parameter_value(self, model_name, "IAS_KEYBOARD")
-        self.log.logging("IAS_ACE", "Debug", f"IAS ACE Command: {command} ({cmd_name}) is_ias_keyboard={is_ias_keyboard}")
+        self.log.logging("IAS_ACE", "Debug", f"IAS ACE Command: {command} ({cmd_name}) is_ias_keyboard={is_ias_keyboard}", nwkid)
 
         arm_code = payload[:2]
         arm_desc = ARM_COMMANDS.get(arm_code, "Unknown")
@@ -222,7 +222,7 @@ def handle_ias_ace_command(self, Devices, nwkid, ep, sqn, model_name, command, p
         MajDomoDevice(self, Devices, nwkid, ep, "0006", "01")
 
     elif cmd_name == "Get Panel Status":
-        self.log.logging("IAS_ACE", "Debug", f"IAS ACE Get Panel Status {command} - {payload}")
+        self.log.logging("IAS_ACE", "Debug", f"IAS ACE Get Panel Status {command} - {payload}", nwkid)
         get_panel_status_response(self, Devices, nwkid, ep, sqn)
 
     else:
@@ -230,7 +230,7 @@ def handle_ias_ace_command(self, Devices, nwkid, ep, sqn, model_name, command, p
 
 
 def handle_arm_command(self, Devices, nwkid, ep, sqn, arm_code, arm_desc, payload, is_ias_keyboard):
-    self.log.logging("IAS_ACE", "Debug", f"_handle_arm_command: Payload: {payload} Code: {arm_code} Desc: {arm_desc} {is_ias_keyboard}")
+    self.log.logging("IAS_ACE", "Debug", f"_handle_arm_command: Payload: {payload} Code: {arm_code} Desc: {arm_desc} {is_ias_keyboard}", nwkid)
 
     if arm_desc in ARM_COMMAND_DISPATCH:
         cluster, value, notif_code = ARM_COMMAND_DISPATCH[arm_desc]
@@ -246,7 +246,7 @@ def get_panel_status_response(self, Devices, nwkid, ep, sqn):
     if panel_status_code is None:
         # We assume that we do not have a status and waiting for the processing of the arm command
         # So we do not respond anything
-        self.log.logging("IAS_ACE", "Debug", f"get_panel_status_response: {nwkid}/{ep} - No status available yet. we do not respond.")
+        self.log.logging("IAS_ACE", "Debug", f"get_panel_status_response: {nwkid}/{ep} - No status available yet. we do not respond.", nwkid)
         return
 
     panel_status = f"{panel_status_code:02x}"
@@ -255,20 +255,20 @@ def get_panel_status_response(self, Devices, nwkid, ep, sqn):
     alarm_status = "00"
     
     payload = panel_status + seconds_remaining + audible_notification + alarm_status
-    self.log.logging("IAS_ACE", "Debug", f"get_panel_status_response: {nwkid}/{ep} Panel Status={panel_status} Payload={payload}")
+    self.log.logging("IAS_ACE", "Debug", f"get_panel_status_response: {nwkid}/{ep} Panel Status={panel_status} Payload={payload}", nwkid)
     zcl_raw_get_panel_status_response( self, "01", ep, nwkid, sqn, payload )
 
 
 def send_panel_status_change(self, nwkid, ep, sqn, panel_status_code, alarm_status="00"):
     """Send IAS ACE Panel Status Change Notification."""
-    self.log.logging("IAS_ACE", "Debug", f"send_panel_status_change: {nwkid}/{ep} - {panel_status_code}")
+    self.log.logging("IAS_ACE", "Debug", f"send_panel_status_change: {nwkid}/{ep} - {panel_status_code}", nwkid)
     
     panel_status = panel_status_code
     seconds_remaining = get_remaining_time(self, nwkid)
     audible_notification = "03"
     payload = panel_status + seconds_remaining + audible_notification + alarm_status
 
-    self.log.logging("IAS_ACE", "Debug", f"send_panel_status_change: {nwkid}/{ep} Panel Status={panel_status} Payload={payload}")
+    self.log.logging("IAS_ACE", "Debug", f"send_panel_status_change: {nwkid}/{ep} Panel Status={panel_status} Payload={payload}", nwkid)
     zcl_raw_panel_status_change( self, "01", ep, nwkid, sqn, payload, )
 
 
@@ -276,7 +276,7 @@ def handle_ias_keyboard_arm(self, Devices, nwkid, ep, sqn, arm_code, arm_desc, p
     """
     Handle IAS keypad 'Arm' commands with PIN code input.
     """
-    self.log.logging("IAS_ACE", "Debug", f"handle_ias_keyboard_arm: {arm_code} {arm_desc} Payload: {payload}")
+    self.log.logging("IAS_ACE", "Debug", f"handle_ias_keyboard_arm: {arm_code} {arm_desc} Payload: {payload}", nwkid)
     
     EXIT_DELAY = 0xff  # Max / 255 seconds - The delay will be handled via the 
     exit_delay = get_device_config_param(self, nwkid, "ARM_EXIT_DELAY") or EXIT_DELAY
@@ -294,7 +294,7 @@ def handle_ias_keyboard_arm(self, Devices, nwkid, ep, sqn, arm_code, arm_desc, p
         "Sqn": sqn,
     }
 
-    self.log.logging("IAS_ACE", "Debug", f"IAS Keyboard - {arm_code} {arm_desc} {payload} Decoded PIN: {decoded_code} Last: {self.ListOfDevices[nwkid]['IAS_KEYPAD']['Last']}")
+    self.log.logging("IAS_ACE", "Debug", f"IAS Keyboard - {arm_code} {arm_desc} {payload} Decoded PIN: {decoded_code} Last: {self.ListOfDevices[nwkid]['IAS_KEYPAD']['Last']}", nwkid)
 
     text_message = f"{arm_desc},{decoded_code}"
     MajDomoDevice(self, Devices, nwkid, ep, "0501", text_message)
@@ -309,7 +309,7 @@ def handle_ias_keyboard_arm(self, Devices, nwkid, ep, sqn, arm_code, arm_desc, p
 
 
 def store_panel_status(self, nwkid, arm_code):
-    self.log.logging("IAS_ACE", "Debug", f"store_panel_status: {nwkid} - {arm_code}")
+    self.log.logging("IAS_ACE", "Debug", f"store_panel_status: {nwkid} - {arm_code}", nwkid)
     if "IAS_KEYPAD" not in self.ListOfDevices[nwkid]:
         self.ListOfDevices[nwkid]["IAS_KEYPAD"] = {}
 
@@ -352,7 +352,7 @@ def decode_kepzb_110_hex_string(hex_string: str) -> str:
 
 def ias_keyboard_feedback_arm_response_all_zone_disarmed(self, nwkid, ep):
     # this should be a response to an invalid PIN code
-    self.log.logging("IAS_ACE", "Debug", f"ias_keyboard_feedback_pincode_invalid: {nwkid}/{ep}")
+    self.log.logging("IAS_ACE", "Debug", f"ias_keyboard_feedback_pincode_invalid: {nwkid}/{ep}", nwkid)
     sqn = self.ListOfDevices[nwkid].get("IAS_KEYPAD", {}).get("Last", {}).get("Sqn", "00")
     zcl_raw_arm_response(self, "01", ep, nwkid, sqn, "00")
     ias_keypad_feedback_panel_status_disarm(self, nwkid, ep)
@@ -360,7 +360,7 @@ def ias_keyboard_feedback_arm_response_all_zone_disarmed(self, nwkid, ep):
 
 def ias_keyboard_feedback_arm_response_arming_stay(self, nwkid, ep):
     # this should be a response to an invalid PIN code
-    self.log.logging("IAS_ACE", "Debug", f"ias_keyboard_feedback_arm_response_arming_stay: {nwkid}/{ep}")
+    self.log.logging("IAS_ACE", "Debug", f"ias_keyboard_feedback_arm_response_arming_stay: {nwkid}/{ep}", nwkid)
     sqn = self.ListOfDevices[nwkid].get("IAS_KEYPAD", {}).get("Last", {}).get("Sqn", "00")
     zcl_raw_arm_response(self, "01", ep, nwkid, sqn, "01")
     ias_keypad_feedback_panel_status_arming_stay(self, nwkid, ep, )
@@ -368,7 +368,7 @@ def ias_keyboard_feedback_arm_response_arming_stay(self, nwkid, ep):
 
 def ias_keyboard_feedback_arm_response_arming_night(self, nwkid, ep):
     # this should be a response to an invalid PIN code
-    self.log.logging("IAS_ACE", "Debug", f"ias_keyboard_feedback_arm_response_arming_night: {nwkid}/{ep}")
+    self.log.logging("IAS_ACE", "Debug", f"ias_keyboard_feedback_arm_response_arming_night: {nwkid}/{ep}", nwkid)
     sqn = self.ListOfDevices[nwkid].get("IAS_KEYPAD", {}).get("Last", {}).get("Sqn", "00")
     zcl_raw_arm_response(self, "01", ep, nwkid, sqn, "02")
     ias_keypad_feedback_panel_status_arming_night(self, nwkid, ep)
@@ -376,7 +376,7 @@ def ias_keyboard_feedback_arm_response_arming_night(self, nwkid, ep):
 
 def ias_keyboard_feedback_arm_response_arming_away(self, nwkid, ep):
     # this should be a response to an invalid PIN code
-    self.log.logging("IAS_ACE", "Debug", f"ias_keyboard_feedback_arm_response_arming_away: {nwkid}/{ep}")
+    self.log.logging("IAS_ACE", "Debug", f"ias_keyboard_feedback_arm_response_arming_away: {nwkid}/{ep}", nwkid)
     sqn = self.ListOfDevices[nwkid].get("IAS_KEYPAD", {}).get("Last", {}).get("Sqn", "00")
     zcl_raw_arm_response(self, "01", ep, nwkid, sqn, "03")
     ias_keypad_feedback_panel_status_arming_away(self, nwkid, ep)
@@ -384,14 +384,14 @@ def ias_keyboard_feedback_arm_response_arming_away(self, nwkid, ep):
 
 def ias_keyboard_feedback_arm_response_invalid_code(self, nwkid, ep):
     # this should be a response to an invalid PIN code
-    self.log.logging("IAS_ACE", "Debug", f"ias_keyboard_feedback_arm_response_invalid_code: {nwkid}/{ep}")
+    self.log.logging("IAS_ACE", "Debug", f"ias_keyboard_feedback_arm_response_invalid_code: {nwkid}/{ep}", nwkid)
     sqn = self.ListOfDevices[nwkid].get("IAS_KEYPAD", {}).get("Last", {}).get("Sqn", "00")
     zcl_raw_arm_response(self, "01", ep, nwkid, sqn, "04")
 
 
 def ias_keyboard_feedback_not_ready(self, nwkid, ep):
     # this should be a response to an invalid PIN code
-    self.log.logging("IAS_ACE", "Debug", f"ias_keyboard_feedback_not_ready: {nwkid}/{ep}")
+    self.log.logging("IAS_ACE", "Debug", f"ias_keyboard_feedback_not_ready: {nwkid}/{ep}", nwkid)
     sqn = self.ListOfDevices[nwkid].get("IAS_KEYPAD", {}).get("Last", {}).get("Sqn", "00")
     zcl_raw_arm_response(self, "01", ep, nwkid, sqn, "05")
     ias_keypad_panel_status_not_ready(self, nwkid, ep)
@@ -400,7 +400,7 @@ def ias_keyboard_feedback_not_ready(self, nwkid, ep):
 def ias_keypad_feedback_panel_status_disarm(self, nwkid, ep):
     # Led Green 3s Fix
     # Code 0x00
-    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_feedback_panel_status_disarm: {nwkid}/{ep}")
+    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_feedback_panel_status_disarm: {nwkid}/{ep}", nwkid)
     store_panel_status(self, nwkid, "00")
     send_panel_status_change(self, nwkid, ep, get_and_inc_ZCL_SQN(self, nwkid), "00")
 
@@ -408,7 +408,7 @@ def ias_keypad_feedback_panel_status_disarm(self, nwkid, ep):
 def ias_keypad_feedback_panel_status_arming_stay(self, nwkid, ep, ):
     # Led Rouge Fix
     # Code 0x08
-    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_feedback_panel_status_arming_stay: {nwkid}/{ep}")
+    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_feedback_panel_status_arming_stay: {nwkid}/{ep}", nwkid)
     store_panel_status(self, nwkid, "01")
     send_panel_status_change(self, nwkid, ep, get_and_inc_ZCL_SQN(self, nwkid), "01")
 
@@ -416,7 +416,7 @@ def ias_keypad_feedback_panel_status_arming_stay(self, nwkid, ep, ):
 def ias_keypad_feedback_panel_status_arming_night(self, nwkid, ep):
     # Led Rouge Fix
     # Code 0x09
-    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_feedback_panel_status_arming_night: {nwkid}/{ep}")
+    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_feedback_panel_status_arming_night: {nwkid}/{ep}", nwkid)
     store_panel_status(self, nwkid, "02")
     send_panel_status_change(self, nwkid, ep, get_and_inc_ZCL_SQN(self, nwkid), "02")
 
@@ -424,7 +424,7 @@ def ias_keypad_feedback_panel_status_arming_night(self, nwkid, ep):
 def ias_keypad_feedback_panel_status_arming_away(self, nwkid, ep):
     # Led Rouge Fix
     # Code 0x0a
-    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_feedback_panel_status_arming_away: {nwkid}/{ep}")
+    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_feedback_panel_status_arming_away: {nwkid}/{ep}", nwkid)
     store_panel_status(self, nwkid, "03")
     send_panel_status_change(self, nwkid, ep, get_and_inc_ZCL_SQN(self, nwkid), "03")
 
@@ -432,7 +432,7 @@ def ias_keypad_feedback_panel_status_arming_away(self, nwkid, ep):
 def ias_keypad_panel_status_exit_delay(self, nwkid, ep):    
     # Exit Delay / grace period = exit delay
     # Code 0x04
-    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_panel_status_exit_delay: {nwkid}/{ep}")
+    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_panel_status_exit_delay: {nwkid}/{ep}", nwkid)
     store_panel_status(self, nwkid, "04")
     send_panel_status_change(self, nwkid, ep, get_and_inc_ZCL_SQN(self, nwkid), "04")
 
@@ -440,7 +440,7 @@ def ias_keypad_panel_status_exit_delay(self, nwkid, ep):
 def ias_keypad_panel_status_entry_delay(self, nwkid, ep):    
     # Entry Delay / Alarm detected, grace period = entry delay
     # Code 0x05
-    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_panel_status_entry_delay: {nwkid}/{ep}")
+    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_panel_status_entry_delay: {nwkid}/{ep}", nwkid)
     store_panel_status(self, nwkid, "05")
     send_panel_status_change(self, nwkid, ep, get_and_inc_ZCL_SQN(self, nwkid), "05")
 
@@ -448,7 +448,7 @@ def ias_keypad_panel_status_entry_delay(self, nwkid, ep):
 def ias_keypad_panel_status_not_ready(self, nwkid, ep):
     # Led Blinking  / Led 2 Yellow
     # Code 0x06
-    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_panel_status_not_ready: {nwkid}/{ep}")
+    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_panel_status_not_ready: {nwkid}/{ep}", nwkid)
     store_panel_status(self, nwkid, "06")
     send_panel_status_change(self, nwkid, ep, get_and_inc_ZCL_SQN(self, nwkid), "06")
 
@@ -456,7 +456,7 @@ def ias_keypad_panel_status_not_ready(self, nwkid, ep):
 def ias_keypad_panel_status_in_alarm(self, nwkid, ep):
     # Alarm detected
     # Code 0x07
-    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_panel_status_in_alarm: {nwkid}/{ep}")
+    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_panel_status_in_alarm: {nwkid}/{ep}", nwkid)
     store_panel_status(self, nwkid, "07")
     send_panel_status_change(self, nwkid, ep, get_and_inc_ZCL_SQN(self, nwkid), "07", alarm_status="01")
 
@@ -464,7 +464,7 @@ def ias_keypad_panel_status_in_alarm(self, nwkid, ep):
 def ias_keypad_panel_status_armed_night(self, nwkid, ep):    
     # Led Rouge Fix
     # Code 0x02
-    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_panel_status_armed_night: {nwkid}/{ep}")
+    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_panel_status_armed_night: {nwkid}/{ep}", nwkid)
     store_panel_status(self, nwkid, "09")
     send_panel_status_change(self, nwkid, ep, get_and_inc_ZCL_SQN(self, nwkid), "09")
 
@@ -472,7 +472,7 @@ def ias_keypad_panel_status_armed_night(self, nwkid, ep):
 def ias_keypad_panel_status_armed_home(self, nwkid, ep):    
     # Led Rouge Fix
     # Code 0x01
-    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_panel_status_armed_home: {nwkid}/{ep}")
+    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_panel_status_armed_home: {nwkid}/{ep}", nwkid)
     store_panel_status(self, nwkid, "08")
     send_panel_status_change(self, nwkid, ep, get_and_inc_ZCL_SQN(self, nwkid), "08")
 
@@ -480,6 +480,6 @@ def ias_keypad_panel_status_armed_home(self, nwkid, ep):
 def ias_keypad_panel_status_armed_all_zones(self, nwkid, ep):    
     # Led Rouge Fix
     # Code 0x03
-    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_panel_status_armed_all_zones: {nwkid}/{ep}")
+    self.log.logging("IAS_ACE", "Debug", f"ias_keypad_panel_status_armed_all_zones: {nwkid}/{ep}", nwkid)
     store_panel_status(self, nwkid, "0a")
     send_panel_status_change(self, nwkid, ep, get_and_inc_ZCL_SQN(self, nwkid), "0a")

@@ -84,7 +84,7 @@ def remap_device_nwkid(self, new_NwkId: str, IEEE: str, old_NwkId: str) -> bool:
 
     if new_NwkId == "0000" or old_NwkId == "0000":
         self.log.logging("PluginTools", "Log", "remap_device_nwkid - Looks like we have an IEEE matching a Coordinator nwkid , this is not possible by definition New: %s Old: %s IEEE: %s !!!" % (
-            new_NwkId, old_NwkId, IEEE))
+            new_NwkId, old_NwkId, IEEE), new_NwkId)
         return False
     
     self.ListOfDevices[new_NwkId] = dict(self.ListOfDevices[old_NwkId])
@@ -96,7 +96,7 @@ def remap_device_nwkid(self, new_NwkId: str, IEEE: str, old_NwkId: str) -> bool:
     # MostLikely exitsingKey(the old NetworkID) is not needed any more
     if drop_stale_nwkid(self, old_NwkId) is None:
         self.log.logging("PluginTools", "Error", "remap_device_nwkid - something went wrong in the reconnect New NwkId: %s Old NwkId: %s IEEE: %s" % (
-            new_NwkId, old_NwkId, IEEE))
+            new_NwkId, old_NwkId, IEEE), new_NwkId)
 
     if self.groupmgt:
         # We should check if this belongs to a group
@@ -107,7 +107,7 @@ def remap_device_nwkid(self, new_NwkId: str, IEEE: str, old_NwkId: str) -> bool:
         self.ListOfDevices[new_NwkId]["Status"] = "inDB"
         self.ListOfDevices[new_NwkId]["Heartbeat"] = "0"
         self.log.logging("PluginTools", "Status", "remap_device_nwkid - Update Status from %s to 'inDB' for NetworkID : %s" % (
-            self.ListOfDevices[new_NwkId]["PreviousStatus"], new_NwkId))
+            self.ListOfDevices[new_NwkId]["PreviousStatus"], new_NwkId), new_NwkId)
 
     # We will also reset ReadAttributes
     if self.pluginconf.pluginConf["enableReadAttributes"]:
@@ -118,7 +118,7 @@ def remap_device_nwkid(self, new_NwkId: str, IEEE: str, old_NwkId: str) -> bool:
         self.ListOfDevices[new_NwkId]["Heartbeat"] = "0"
 
     request_flush_plugin_listofdevices(self)
-    self.log.logging("PluginTools", "Status", "NetworkID: %s replaces %s for object: %s" % (new_NwkId, old_NwkId, IEEE))
+    self.log.logging("PluginTools", "Status", "NetworkID: %s replaces %s for object: %s" % (new_NwkId, old_NwkId, IEEE), new_NwkId)
     return True
 
 
@@ -170,7 +170,7 @@ def unregister_domoticz_widget(self, Devices, IEEE: str, Unit: int) -> bool:
             del device["ClusterType"][widget_id]
             self.log.logging("PluginTools", "Log",
                 "unregister_domoticz_widget - removed widget %s from global ClusterType: %s"
-                % (widget_id, device["ClusterType"]))
+                % (widget_id, device["ClusterType"]), nwkid)
 
     # Current: per-endpoint ClusterType
     else:
@@ -180,7 +180,7 @@ def unregister_domoticz_widget(self, Devices, IEEE: str, Unit: int) -> bool:
                 del ct[widget_id]
                 self.log.logging("PluginTools", "Log",
                     "unregister_domoticz_widget - removed widget %s from Ep %s ClusterType: %s"
-                    % (widget_id, ep, ct))
+                    % (widget_id, ep, ct), nwkid)
 
     # Check if any widget bindings remain across all ClusterTypes
     def _has_bindings() -> bool:
@@ -200,7 +200,7 @@ def unregister_domoticz_widget(self, Devices, IEEE: str, Unit: int) -> bool:
         Devices, "Device fully removed %s with IEEE: %s" % (widget_name, IEEE)
     )
     self.log.logging("PluginTools", "Status",
-        "Device %s with IEEE: %s fully removed from the system." % (widget_name, IEEE))
+        "Device %s with IEEE: %s fully removed from the system." % (widget_name, IEEE), nwkid)
     return True
 
 
@@ -234,7 +234,7 @@ def reconcile_ieee_nwkid(self, nwkid: str, ieee: str) -> None:
     old_nwkid = self.IEEE2NWK[ieee]
     self.log.logging("PluginTools", "Log",
         "reconcile_ieee_nwkid - NWK ID changed for IEEE %s: %s → %s"
-        % (ieee, old_nwkid, nwkid))
+        % (ieee, old_nwkid, nwkid), nwkid)
     remap_device_nwkid(self, nwkid, ieee, old_nwkid)
 
 def try_to_reconnect_via_neighbours(self, old_nwkid):
@@ -266,7 +266,7 @@ def try_to_reconnect_via_neighbours(self, old_nwkid):
                     new_nwkid = x
                     if new_nwkid != old_nwkid:
                         remap_device_nwkid(self, new_nwkid, ieee, old_nwkid)
-                        self.log.logging("PluginTools", "Log", "try_to_reconnect_via_neighbours found %s as replacement of %s" % (new_nwkid, old_nwkid))
+                        self.log.logging("PluginTools", "Log", "try_to_reconnect_via_neighbours found %s as replacement of %s" % (new_nwkid, old_nwkid), new_nwkid)
                     return new_nwkid
 
 
@@ -325,7 +325,7 @@ def loggingMessages(
     self.log.logging(
         "PluginTools", "Log",
         "Device activity for | %4s | %16s | %4s | %16s | %3d | 0x%02s |"
-        % (msgtype, zdevname, sAddr, ieee, lqi_int, sqn_str)
+        % (msgtype, zdevname, sAddr, ieee, lqi_int, sqn_str), sAddr
     )
     
 

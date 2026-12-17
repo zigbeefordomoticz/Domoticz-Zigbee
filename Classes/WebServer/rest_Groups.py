@@ -60,11 +60,11 @@ def rest_zGroup_lst_avlble_dev(self, verb, data, parameters):
             continue
 
         if not _is_ikea_round_remote_or_battery_enabled_or_main_powered(self, nwkid):
-            self.logging("Debug", "rest_zGroup_lst_avlble_dev - %s not a Main Powered device." % nwkid)
+            self.logging("Debug", "rest_zGroup_lst_avlble_dev - %s not a Main Powered device." % nwkid, nwkid)
             continue
 
         if not is_ready_for_widget_infos(self, nwkid):
-            self.logging("Debug", "rest_zGroup_lst_avlble_dev - %s not all infos available skiping." % nwkid)
+            self.logging("Debug", "rest_zGroup_lst_avlble_dev - %s not all infos available skiping." % nwkid, nwkid)
             continue
         
         device_entry = self.ListOfDevices[nwkid]

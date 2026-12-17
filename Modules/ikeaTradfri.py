@@ -134,7 +134,7 @@ def ikea_remote_control_8085(self, Devices, MsgSrcAddr, MsgEP, MsgClusterId, Msg
     # --- Unknown or unhandled case ---
     self.log.logging(
         "Ikea", "Log",
-        f"ikea_remote_control_8085 - Addr: {MsgSrcAddr}, Ep: {MsgEP}, Cluster: {MsgClusterId}, Cmd: {MsgCmd}, Unknown: {unknown_}"
+        f"ikea_remote_control_8085 - Addr: {MsgSrcAddr}, Ep: {MsgEP}, Cluster: {MsgClusterId}, Cmd: {MsgCmd}, Unknown: {unknown_}", MsgSrcAddr
     )
 
     cluster["0000"] = f"Cmd: {MsgCmd}, {unknown_}"
@@ -159,7 +159,7 @@ def ikea_remote_control_80A7( self, Devices, MsgSrcAddr, MsgEP, MsgClusterId, Ms
     if MsgClusterId == "0005" and MsgDirection not in TYPE_DIRECTIONS:
         # Might be in the case of Release Left or Right
         self.log.logging( "Ikea", "Log", "Decode80A7 - Addr: %s, Ep: %s, Cluster: %s, Cmd: %s, Direction: %s, Unknown_ %s" % (
-            MsgSrcAddr, MsgEP, MsgClusterId, MsgCmd, MsgDirection, unkown_), )
+            MsgSrcAddr, MsgEP, MsgClusterId, MsgCmd, MsgDirection, unkown_), MsgSrcAddr, )
         self.ListOfDevices[MsgSrcAddr]["Ep"][MsgEP][MsgClusterId]["0000"] = "Cmd: %s, Direction: %s, %s" % ( MsgCmd, MsgDirection, unkown_, )
 
     elif MsgClusterId == "0005" and MsgCmd in TYPE_ACTIONS:
@@ -300,14 +300,14 @@ def ikea_remote_control_8095(self, Devices, MsgSrcAddr, MsgEP, MsgClusterId, Msg
 
     # --- Sanity checks --------------------------------------------------------
     if not MsgSrcAddr or MsgSrcAddr not in self.ListOfDevices:
-        self.log.logging("Ikea", "Error", f"Invalid or unknown source address: {MsgSrcAddr}")
+        self.log.logging("Ikea", "Error", f"Invalid or unknown source address: {MsgSrcAddr}", MsgSrcAddr)
         return
 
     device = self.ListOfDevices.get(MsgSrcAddr, {})
     ep_data = device.get("Ep", {}).get(MsgEP)
 
     if ep_data is None:
-        self.log.logging("Ikea", "Error", f"Missing endpoint {MsgEP} for device {MsgSrcAddr}")
+        self.log.logging("Ikea", "Error", f"Missing endpoint {MsgEP} for device {MsgSrcAddr}", MsgSrcAddr)
         return
 
     if ep_data.get("0005", {}).get("0000") == "long":
@@ -331,7 +331,7 @@ def ikea_remote_control_8095(self, Devices, MsgSrcAddr, MsgEP, MsgClusterId, Msg
         self.log.logging(
             "Ikea", "Log",
             f"Decode8095 - Addr: {MsgSrcAddr}, Ep: {MsgEP}, Cluster: {MsgClusterId}, "
-            f"Cmd: {MsgCmd}, Unknown: {unknown_}"
+            f"Cmd: {MsgCmd}, Unknown: {unknown_}", MsgSrcAddr
         )
 
         ep_data.setdefault(MsgClusterId, {})["0000"] = f"Cmd: {MsgCmd}, {unknown_}"
@@ -356,16 +356,16 @@ def ikea_remote_switch_8085(self, Devices, MsgSrcAddr, MsgEP, MsgClusterId, MsgC
 
     # --- Validate presence of device and endpoint ----------------------------
     if not MsgSrcAddr or MsgSrcAddr not in self.ListOfDevices:
-        self.log.logging("Ikea", "Error", f"Unknown source address: {MsgSrcAddr}")
+        self.log.logging("Ikea", "Error", f"Unknown source address: {MsgSrcAddr}", MsgSrcAddr)
         return
 
     device = self.ListOfDevices.get(MsgSrcAddr, {})
     ep_data = device.get("Ep", {}).get(MsgEP)
     if ep_data is None:
-        self.log.logging("Ikea", "Error", f"Missing endpoint {MsgEP} for device {MsgSrcAddr}")
+        self.log.logging("Ikea", "Error", f"Missing endpoint {MsgEP} for device {MsgSrcAddr}", MsgSrcAddr)
         return
 
-    self.log.logging("Ikea", "Debug", f"ikea_remote_switch_8085 - Cluster: {MsgClusterId}, Cmd: {MsgCmd}")
+    self.log.logging("Ikea", "Debug", f"ikea_remote_switch_8085 - Cluster: {MsgClusterId}, Cmd: {MsgCmd}", MsgSrcAddr)
 
     if MsgClusterId == "0008":  # Level Control Cluster
         if MsgCmd == "05":      # Push Up
@@ -376,10 +376,10 @@ def ikea_remote_switch_8085(self, Devices, MsgSrcAddr, MsgEP, MsgClusterId, MsgC
             MajDomoDevice(self, Devices, MsgSrcAddr, MsgEP, "0006", "04")
         else:
             self.log.logging("Ikea", "Log",
-                             f"Unhandled command in Cluster 0008: {MsgCmd} (Addr: {MsgSrcAddr}, Ep: {MsgEP})")
+                             f"Unhandled command in Cluster 0008: {MsgCmd} (Addr: {MsgSrcAddr}, Ep: {MsgEP})", MsgSrcAddr)
     else:
         self.log.logging("Ikea", "Log",
-                         f"Unhandled cluster: {MsgClusterId} (Cmd: {MsgCmd}, Addr: {MsgSrcAddr}, Ep: {MsgEP})")
+                         f"Unhandled cluster: {MsgClusterId} (Cmd: {MsgCmd}, Addr: {MsgSrcAddr}, Ep: {MsgEP})", MsgSrcAddr)
 
     ep_data.setdefault(MsgClusterId, {})["0000"] = MsgCmd
 
@@ -404,16 +404,16 @@ def ikea_remote_switch_8095(self, Devices, MsgSrcAddr, MsgEP, MsgClusterId, MsgC
     # --- Validate existence of device and endpoint ---------------------------
     device = self.ListOfDevices.get(MsgSrcAddr)
     if not device:
-        self.log.logging("Ikea", "Error", f"Unknown source address: {MsgSrcAddr}")
+        self.log.logging("Ikea", "Error", f"Unknown source address: {MsgSrcAddr}", MsgSrcAddr)
         return
 
     ep_data = device.get("Ep", {}).get(MsgEP)
     if ep_data is None:
-        self.log.logging("Ikea", "Error", f"Missing endpoint {MsgEP} for device {MsgSrcAddr}")
+        self.log.logging("Ikea", "Error", f"Missing endpoint {MsgEP} for device {MsgSrcAddr}", MsgSrcAddr)
         return
 
     MajDomoDevice(self, Devices, MsgSrcAddr, MsgEP, "0006", MsgCmd)
-    self.log.logging("Ikea", "Debug", f"ikea_remote_switch_8095 - Sent command {MsgCmd} from {MsgSrcAddr}/{MsgEP}")
+    self.log.logging("Ikea", "Debug", f"ikea_remote_switch_8095 - Sent command {MsgCmd} from {MsgSrcAddr}/{MsgEP}", MsgSrcAddr)
 
     ep_data.setdefault(MsgClusterId, {})["0000"] = f"Cmd: {MsgCmd}, {unknown_}"
 
@@ -504,7 +504,7 @@ def ikea_motion_sensor_8095(self, Devices, MsgSrcAddr,MsgEP, MsgClusterId, MsgCm
         self.log.logging(
             "Ikea",
             "Log",
-            "Decode8095 - Addr: %s, Ep: %s, Cluster: %s, Cmd: %s, Unknown: %s " % ( MsgSrcAddr, MsgEP, MsgClusterId, MsgCmd, unknown_),
+            "Decode8095 - Addr: %s, Ep: %s, Cluster: %s, Cmd: %s, Unknown: %s " % ( MsgSrcAddr, MsgEP, MsgClusterId, MsgCmd, unknown_), MsgSrcAddr,
         )
     self.ListOfDevices[MsgSrcAddr]["Ep"][MsgEP][MsgClusterId]["0000"] = "Cmd: %s, %s" % (MsgCmd, unknown_)
 
@@ -522,39 +522,39 @@ def ikea_air_purifier_mode( self, NwkId, Ep, mode ):
 
 def ikea_air_purifier_cluster(self, Devices, NwkId, Ep, ClusterId, AttributeId, Data):
     
-    self.log.logging( "Ikea", "Log", "ikea_air_purifier_cluster %s/%s %s %s %s" % ( NwkId, Ep, ClusterId, AttributeId, Data), )
+    self.log.logging( "Ikea", "Log", "ikea_air_purifier_cluster %s/%s %s %s %s" % ( NwkId, Ep, ClusterId, AttributeId, Data), NwkId, )
 
     if ClusterId != "fc7d":
         return
     
     if AttributeId == "0001":
         # Replace Filter
-        self.log.logging( "Ikea", "Log", " -- Replace Filter: %s" % ( Data), )
+        self.log.logging( "Ikea", "Log", " -- Replace Filter: %s" % ( Data), NwkId, )
         # Let send Alarm with 100% usage
         if int(Data,16) == 0x01:
             MajDomoDevice(self, Devices, NwkId, Ep, "0009", 100)
         
     elif AttributeId == "0002":
         # Filter Life time
-        self.log.logging( "Ikea", "Log", " -- Filter Life time: %s" % ( Data), )
+        self.log.logging( "Ikea", "Log", " -- Filter Life time: %s" % ( Data), NwkId, )
         
     elif AttributeId == "0003":
         # Led Indication
-        self.log.logging( "Ikea", "Log", " --  Led Indication: %s" % ( Data), )
+        self.log.logging( "Ikea", "Log", " --  Led Indication: %s" % ( Data), NwkId, )
         
     elif AttributeId == "0004":
         # PM25
         value = int( Data, 16)
         if value != 0xffff:
-            self.log.logging( "Ikea", "Log", " --  PM25: %s --> %s" % ( Data, value), )
+            self.log.logging( "Ikea", "Log", " --  PM25: %s --> %s" % ( Data, value), NwkId, )
             MajDomoDevice(self, Devices, NwkId, Ep, "042a", value)
         
     elif AttributeId == "0005":
         # Locked
-        self.log.logging( "Ikea", "Log", " --  Locked: %s" % ( Data), )
+        self.log.logging( "Ikea", "Log", " --  Locked: %s" % ( Data), NwkId, )
         
     elif AttributeId == "0006":
-        self.log.logging( "Ikea", "Log", " --  Mode: %s" % ( Data), )
+        self.log.logging( "Ikea", "Log", " --  Mode: %s" % ( Data), NwkId, )
         mode = int( Data, 16 )
         if mode == 0:
             # Switch Off
@@ -570,7 +570,7 @@ def ikea_air_purifier_cluster(self, Devices, NwkId, Ep, ClusterId, AttributeId, 
         # Fan Speed should vary from 1 to 50
         fan_speed = convert_fan_speed_into_level( int(Data,16)  )
         
-        self.log.logging( "Ikea", "Log", " --  Fan Speed: %s => %s" % ( Data, fan_speed), )
+        self.log.logging( "Ikea", "Log", " --  Fan Speed: %s => %s" % ( Data, fan_speed), NwkId, )
         MajDomoDevice(self, Devices, NwkId, Ep, "0202", fan_speed, Attribute_="0007", ) 
 
     elif AttributeId == "0008":
@@ -581,7 +581,7 @@ def ikea_air_purifier_cluster(self, Devices, NwkId, Ep, ClusterId, AttributeId, 
             lifetime = int(lifetime,16)
             percentage = 100 * runtime // lifetime
             MajDomoDevice(self, Devices, NwkId, Ep, "0009", int(percentage))
-        self.log.logging( "Ikea", "Log", " --  Filter runtime: %s / %s" % ( runtime, lifetime), )
+        self.log.logging( "Ikea", "Log", " --  Filter runtime: %s / %s" % ( runtime, lifetime), NwkId, )
     
 
 def convert_fan_speed_into_level( fan_speed ):

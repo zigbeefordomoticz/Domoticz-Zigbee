@@ -64,13 +64,13 @@ def updSQN(self, key, newSQN):
     """Update the sequence number (SQN) for the given device key in the ListOfDevices."""
 
     # Log function entry with important details
-    self.log.logging('Input', 'Debug', f'Entering updSQN with key={key} newSQN={newSQN}')
+    self.log.logging('Input', 'Debug', f'Entering updSQN with key={key} newSQN={newSQN}', key)
 
     # Safely retrieve the device entry using .get() and update the SQN if the key exists and newSQN is valid
     device = self.ListOfDevices.get(key)
     if device and newSQN:
         # Log the updated sequence number for traceability
-        self.log.logging('Input', 'Debug', f'Updated SQN for device {key} from {device.get("SQN", "")} to {newSQN}')
+        self.log.logging('Input', 'Debug', f'Updated SQN for device {key} from {device.get("SQN", "")} to {newSQN}', key)
         device["SQN"] = newSQN
 
 
@@ -78,14 +78,14 @@ def is_duplicate_sqn(self, MsgDataShAddr, MsgDataSQN):
     """Check if the message sequence number (SQN) is a duplicate."""
 
     # Log function entry with key information
-    self.log.logging('Input', 'Debug', f'Checking duplicate SQN for device {MsgDataShAddr} with SQN {MsgDataSQN}')
+    self.log.logging('Input', 'Debug', f'Checking duplicate SQN for device {MsgDataShAddr} with SQN {MsgDataSQN}', MsgDataShAddr)
 
     # Safely retrieve the device from ListOfDevices
     device = self.ListOfDevices.get(MsgDataShAddr)
 
     # If device exists and has an SQN, check if it's a duplicate
     if device and 'SQN' in device and MsgDataSQN == device['SQN']:
-        self.log.logging('Input', 'Debug', f'SQN {MsgDataSQN} is a duplicate for device {MsgDataShAddr}')
+        self.log.logging('Input', 'Debug', f'SQN {MsgDataSQN} is a duplicate for device {MsgDataShAddr}', MsgDataShAddr)
         return True
     return False
 
@@ -221,21 +221,21 @@ def getAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID):
     """
     device = self.ListOfDevices.get(MsgSrcAddr)
     if device is None:
-        self.log.logging("PluginTools", "Debug", f"getAttributeValue - Unknown {MsgSrcAddr}")
+        self.log.logging("PluginTools", "Debug", f"getAttributeValue - Unknown {MsgSrcAddr}", MsgSrcAddr)
         return None
 
     ep = device.get("Ep", {}).get(MsgSrcEp)
     if ep is None:
-        self.log.logging("PluginTools", "Debug", f"getAttributeValue - Unknown {MsgSrcAddr}/{MsgSrcEp}")
+        self.log.logging("PluginTools", "Debug", f"getAttributeValue - Unknown {MsgSrcAddr}/{MsgSrcEp}", MsgSrcAddr)
         return None
 
     cluster = ep.get(MsgClusterId)
     if not isinstance(cluster, dict):
-        self.log.logging("PluginTools", "Debug", f"getAttributeValue - Not dict {MsgSrcAddr}/{MsgSrcEp} {MsgClusterId}")
+        self.log.logging("PluginTools", "Debug", f"getAttributeValue - Not dict {MsgSrcAddr}/{MsgSrcEp} {MsgClusterId}", MsgSrcAddr)
         return None
 
     if MsgAttrID not in cluster:
-        self.log.logging("PluginTools", "Debug", f"getAttributeValue - Unknown {MsgSrcAddr}/{MsgSrcEp} {MsgClusterId} {MsgAttrID}")
+        self.log.logging("PluginTools", "Debug", f"getAttributeValue - Unknown {MsgSrcAddr}/{MsgSrcEp} {MsgClusterId} {MsgAttrID}", MsgSrcAddr)
         return None
 
     return cluster[MsgAttrID]

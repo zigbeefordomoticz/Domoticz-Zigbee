@@ -76,7 +76,7 @@ def scan_attribute_reponse(self, Devices, MsgSQN, i_sqn, MsgSrcAddr, MsgSrcEp, M
                 idx += size
         else:
             self.log.logging( "Input", "Debug", "scan_attribute_reponse - %s idx: %s Read Attribute Response: [%s:%s] status: %s -> %s" % (
-                msgtype, idx, MsgSrcAddr, MsgSrcEp, MsgAttStatus, MsgData[idx:]), )
+                msgtype, idx, MsgSrcAddr, MsgSrcEp, MsgAttStatus, MsgData[idx:]), MsgSrcAddr, )
 
             # If the frame is coming from firmware we get only one attribute at a time, with some dumy datas
             if len(MsgData[idx:]) == 6:

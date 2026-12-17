@@ -58,11 +58,11 @@ def pollingLumiPower(self, key):
 def xiaomi_leave(self, NWKID):
 
     if self.permitTojoin["Duration"] != 255:
-        self.log.logging("Lumi", "Log", "------> switch zigate in pairing mode")
+        self.log.logging("Lumi", "Log", "------> switch zigate in pairing mode", NWKID)
         ZigatePermitToJoin(self, (1 * 60))
 
     # sending a Leave Request to device, so the device will send a leave
-    self.log.logging("Lumi", "Log", "------> Sending a leave to Xiaomi battery devive: %s" % (NWKID))
+    self.log.logging("Lumi", "Log", "------> Sending a leave to Xiaomi battery devive: %s" % (NWKID), NWKID)
     leaveRequest(self, IEEE=self.ListOfDevices[NWKID]["IEEE"], Rejoin=True)
 
 
@@ -378,7 +378,7 @@ def lumiReadRawAPS(self, Devices, srcNWKID, srcEp, ClusterID, dstNWKID, dstEP, M
                 "Lumi",
                 "Debug",
                 "lumiReadRawAPS - Nwkid: %s/%s Cluster: %s, Command: %s Payload: %s"
-                % (srcNWKID, srcEp, ClusterID, cmd, data),
+                % (srcNWKID, srcEp, ClusterID, cmd, data), srcNWKID,
             )
 
 
@@ -583,15 +583,15 @@ def readXiaomiClusterv2(
             dtype = MsgClusterData[idx + 2 : idx + 4]
             infos = XIAOMI_TAGS[(TagXiaomi, dtype)]
 
-            self.log.logging( "Lumi", "Log", "Infos: %s Tag: %s Dtype: %s" % (infos, TagXiaomi, dtype))
+            self.log.logging( "Lumi", "Log", "Infos: %s Tag: %s Dtype: %s" % (infos, TagXiaomi, dtype), MsgSrcAddr)
             if dtype not in SIZE_DATA_TYPE:
-                self.log.logging( "Lumi", "Log", "Unknown DType: %s for Tage: %s" % (dtype, TagXiaomi))
+                self.log.logging( "Lumi", "Log", "Unknown DType: %s for Tage: %s" % (dtype, TagXiaomi), MsgSrcAddr)
                 continue
 
             nbByteToRead = 2 * SIZE_DATA_TYPE[dtype]
             svalue = MsgClusterData[idx + 4 : idx + 4 + nbByteToRead]
 
-            self.log.logging( "Lumi", "Log", "----- svalue: %s" % (svalue))
+            self.log.logging( "Lumi", "Log", "----- svalue: %s" % (svalue), MsgSrcAddr)
 
             if dtype == "10":
                 value = svalue
@@ -653,7 +653,7 @@ def lumi_lock(self, Devices, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, MsgC
     if lumilockData in LUMI_LOCK_KEY:
         lumilockData += MsgClusterData[4:6]
 
-    self.log.logging( "Lumi", "Debug", "lumi_private_cluster - %s/%s  LUMI LOCK %s lumilockData: %s" % (MsgSrcAddr, MsgSrcEp, MsgClusterData, lumilockData), )
+    self.log.logging( "Lumi", "Debug", "lumi_private_cluster - %s/%s  LUMI LOCK %s lumilockData: %s" % (MsgSrcAddr, MsgSrcEp, MsgClusterData, lumilockData), MsgSrcAddr, )
     MajDomoDevice(self, Devices, MsgSrcAddr, MsgSrcEp, "LumiLock", lumilockData)
 
     checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, MsgClusterData)
@@ -769,7 +769,7 @@ def lumi_private_cluster(self, Devices, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgA
             store_lumi_attribute(self, MsgSrcAddr, "Presence", sPresence)
             self.log.logging( "Lumi", "Debug", "lumi_private_cluster - %s/%s Saddr: %s Presence %s/%s" % (MsgClusterId, MsgAttrID, MsgSrcAddr, sPresence, MsgClusterData), MsgSrcAddr, )
             if int(sPresence,16) in _PRESENCE:
-                self.log.logging( "Lumi", "Debug", "%s/%s RTCZCGQ11LM (lumi.motion.ac01) presence : %s" %(MsgSrcAddr, MsgSrcEp,_PRESENCE[ int(sPresence,16) ]) )
+                self.log.logging( "Lumi", "Debug", "%s/%s RTCZCGQ11LM (lumi.motion.ac01) presence : %s" %(MsgSrcAddr, MsgSrcEp,_PRESENCE[ int(sPresence,16) ]), MsgSrcAddr )
                 MajDomoDevice(self, Devices, MsgSrcAddr, MsgSrcEp, "0406", sPresence)
 
         if sSensibility != "":
@@ -781,14 +781,14 @@ def lumi_private_cluster(self, Devices, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgA
             store_lumi_attribute(self, MsgSrcAddr, "MonitoringMode", sMonitoringMode)
             self.log.logging( "Lumi", "Debug", "lumi_private_cluster - %s/%s Saddr: %s MonitoringMode %s/%s" % (MsgClusterId, MsgAttrID, MsgSrcAddr, sMonitoringMode, MsgClusterData), MsgSrcAddr, )
             if int(sMonitoringMode,16) in _MONITORING_MODE:
-                self.log.logging( "Lumi", "Debug", "%s/%s RTCZCGQ11LM (lumi.motion.ac01) Monitoring mode : %s" %(MsgSrcAddr, MsgSrcEp,_MONITORING_MODE[ int(sMonitoringMode,16) ]) )
+                self.log.logging( "Lumi", "Debug", "%s/%s RTCZCGQ11LM (lumi.motion.ac01) Monitoring mode : %s" %(MsgSrcAddr, MsgSrcEp,_MONITORING_MODE[ int(sMonitoringMode,16) ]), MsgSrcAddr )
 
         if sApproachDistance!= "": 
             _APPROCHING_DISTANCE = {0: 'Far', 1: 'Medium', 2: 'Near'}
             store_lumi_attribute(self, MsgSrcAddr, "ApprochingDistance", sApproachDistance)
             self.log.logging( "Lumi", "Debug", "lumi_private_cluster - %s/%s Saddr: %s ApprochingDistance %s/%s" % (MsgClusterId, MsgAttrID, MsgSrcAddr, sApproachDistance, MsgClusterData), MsgSrcAddr, )
             if int(sApproachDistance,16) in _APPROCHING_DISTANCE:
-                self.log.logging( "Lumi", "Debug", "%s/%s RTCZCGQ11LM (lumi.motion.ac01) Approaching distance : %s" %(MsgSrcAddr, MsgSrcEp,_APPROCHING_DISTANCE[ int(sApproachDistance,16) ]) )
+                self.log.logging( "Lumi", "Debug", "%s/%s RTCZCGQ11LM (lumi.motion.ac01) Approaching distance : %s" %(MsgSrcAddr, MsgSrcEp,_APPROCHING_DISTANCE[ int(sApproachDistance,16) ]), MsgSrcAddr )
 
     if self.ListOfDevices[MsgSrcAddr]["Model"] == "lumi.curtain.acn002":
         sBatteryLvl = retreive4Tag("6521", MsgClusterData)
@@ -828,7 +828,7 @@ def lumi_private_cluster(self, Devices, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgA
         consumption = round( (( consumption * multiplier ) / divisor ), 3)
         
         self.log.logging( "Lumi", "Debug", "lumi_private_cluster - %s/%s Saddr: %s sConsumption %s Consumption %s Multiplier: %s Divisor: %s" % (
-            MsgClusterId, MsgAttrID, MsgSrcAddr, sConsumption, consumption, multiplier, divisor ), )
+            MsgClusterId, MsgAttrID, MsgSrcAddr, sConsumption, consumption, multiplier, divisor ), MsgSrcAddr, )
         store_lumi_attribute(self, MsgSrcAddr, "Consumption", consumption)
         
         EPforPower = get_xiaomi_metering_ep( self, MsgSrcAddr, MsgSrcEp, model )
@@ -845,7 +845,7 @@ def lumi_private_cluster(self, Devices, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgA
         voltage = round( (( voltage * multiplier ) / divisor ), 3)
         
         self.log.logging( "Lumi", "Debug", "lumi_private_cluster - %s/%s Saddr: %s Voltage %s multiplier %s divisor %s" % (
-            MsgClusterId, MsgAttrID, MsgSrcAddr, voltage, multiplier, divisor ) )
+            MsgClusterId, MsgAttrID, MsgSrcAddr, voltage, multiplier, divisor ), MsgSrcAddr )
         checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, "0001", "0000", voltage)
         store_lumi_attribute(self, MsgSrcAddr, "Voltage", voltage)
         # Update Voltage ( cluster 0001 )
@@ -863,7 +863,7 @@ def lumi_private_cluster(self, Devices, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgA
         current = round( (( current * multiplier ) / divisor ), 3 )
 
         self.log.logging( "Lumi", "Debug", "lumi_private_cluster - %s/%s Saddr: %s Courant %s %s multiplier %s divisor %s" % (
-            MsgClusterId, MsgAttrID, MsgSrcAddr, sCurrent, current, multiplier, divisor ) )
+            MsgClusterId, MsgAttrID, MsgSrcAddr, sCurrent, current, multiplier, divisor ), MsgSrcAddr )
 
         store_lumi_attribute(self, MsgSrcAddr, "Current", current)
         MajDomoDevice(self, Devices, MsgSrcAddr, MsgSrcEp, "0b04", current, Attribute_="0508" )
@@ -883,7 +883,7 @@ def lumi_private_cluster(self, Devices, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgA
             self.log.logging( "Lumi", "Eror", "lumi_private_cluster - %s/%s Saddr: %s sPower %s Power %s (Overflow)" % (MsgClusterId, MsgAttrID, MsgSrcAddr, sPower, power), )
             return
         self.log.logging( "Lumi", "Debug", "lumi_private_cluster - %s/%s Saddr: %s sPower %s Power %s multiplier %s divisor %s" % (
-            MsgClusterId, MsgAttrID, MsgSrcAddr, sPower, power, multiplier, divisor ) )
+            MsgClusterId, MsgAttrID, MsgSrcAddr, sPower, power, multiplier, divisor ), MsgSrcAddr )
 
         store_lumi_attribute(self, MsgSrcAddr, "Power", power)
         

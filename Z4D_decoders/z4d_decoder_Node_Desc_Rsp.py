@@ -14,7 +14,7 @@ def Decode8042(self, Devices, MsgData, MsgLQI):
         max_buffer = MsgData[28:30]
         bit_field = MsgData[30:34]
     if status != '00':
-        self.log.logging('Input', 'Debug', 'Decode8042 - Reception of Node Descriptor for %s with status %s' % (addr, status))
+        self.log.logging('Input', 'Debug', 'Decode8042 - Reception of Node Descriptor for %s with status %s' % (addr, status), addr)
         return
     
     self.log.logging('Input', 'Debug', 'Decode8042 - Reception Node Descriptor for: ' + addr + ' SEQ: ' + sequence + ' Status: ' + status + ' manufacturer:' + manufacturer + ' mac_capability: ' + str(mac_capability) + ' bit_field: ' + str(bit_field), addr)
@@ -22,7 +22,7 @@ def Decode8042(self, Devices, MsgData, MsgLQI):
         self.ListOfDevices[addr] = {}
         self.ListOfDevices[addr]['Ep'] = {}
     if addr not in self.ListOfDevices:
-        self.log.logging('Input', 'Log', 'Decode8042 receives a message from a non existing device %s' % addr)
+        self.log.logging('Input', 'Log', 'Decode8042 receives a message from a non existing device %s' % addr, addr)
         return
     
     updLQI(self, addr, MsgLQI)
@@ -68,7 +68,7 @@ def Decode8042(self, Devices, MsgData, MsgLQI):
     self.log.logging('Input', 'Debug', 'Decode8042 - Device type  = ' + str(DeviceType), addr)
     bit_fieldL = int(bit_field[2:4], 16)
     bit_fieldH = int(bit_field[:2], 16)
-    self.log.logging('Input', 'Debug', 'Decode8042 - bit_fieldL  = %s bit_fieldH = %s' % (bit_fieldL, bit_fieldH))
+    self.log.logging('Input', 'Debug', 'Decode8042 - bit_fieldL  = %s bit_fieldH = %s' % (bit_fieldL, bit_fieldH), addr)
     LogicalType = bit_fieldL & 15
     
     if LogicalType == 0:

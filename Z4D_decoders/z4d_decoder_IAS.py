@@ -22,7 +22,7 @@ from Modules.tools import (get_device_config_param,
 
 
 def Decode0400(self, Devices, MsgData, MsgLQI):
-    self.log.logging('Input', 'Debug', 'Decode0400 - message: %s' % MsgData)
+    self.log.logging('Input', 'Debug', 'Decode0400 - message: %s' % MsgData, MsgData[2:6])
     if len(MsgData) != 14:
         return
     
@@ -32,7 +32,7 @@ def Decode0400(self, Devices, MsgData, MsgLQI):
     EnrollResponseCode = MsgData[10:12]
     ZoneId = MsgData[12:14]
     
-    self.log.logging('Input', 'Log', 'Decode0400 - Source Address: %s Source Ep: %s EnrollmentResponseCode: %s ZoneId: %s' % (SrcAddress, SrcEndPoint, EnrollResponseCode, ZoneId))
+    self.log.logging('Input', 'Log', 'Decode0400 - Source Address: %s Source Ep: %s EnrollmentResponseCode: %s ZoneId: %s' % (SrcAddress, SrcEndPoint, EnrollResponseCode, ZoneId), MsgData[2:6])
     if self.iaszonemgt:
         self.iaszonemgt.IAS_zone_enroll_request_response(SrcAddress, SrcEndPoint, EnrollResponseCode, ZoneId)
         
@@ -46,7 +46,7 @@ def Decode8046(self, Devices, MsgData, MsgLQI):
     updSQN(self, MsgDataShAddr, MsgDataSQN)
     updLQI(self, MsgDataShAddr, MsgLQI)
     
-    self.log.logging('Input', 'Debug', 'Decode8046 - Match Descriptor response: SQN: %s Status: %s Nwkid: %s Lenght: %s List: %s' % (MsgDataSQN, MsgDataStatus, MsgDataShAddr, MsgDataLenList, MsgDataMatchList))
+    self.log.logging('Input', 'Debug', 'Decode8046 - Match Descriptor response: SQN: %s Status: %s Nwkid: %s Lenght: %s List: %s' % (MsgDataSQN, MsgDataStatus, MsgDataShAddr, MsgDataLenList, MsgDataMatchList), MsgDataShAddr)
     if not self.iaszonemgt:
         return
 
@@ -69,18 +69,18 @@ def Decode8400(self, Devices, MsgData, MsgLQI):
     manufacturercode = MsgData[6:10]
     nwkid = MsgData[10:14]
     ep = MsgData[14:16]
-    self.log.logging('Input', 'Debug', 'Decode8400 - IAS Zone Enroll Request NwkId: %s/%s Sqn: %s ZoneType: %s Manuf: %s' % (nwkid, ep, sqn, zonetype, manufacturercode))
+    self.log.logging('Input', 'Debug', 'Decode8400 - IAS Zone Enroll Request NwkId: %s/%s Sqn: %s ZoneType: %s Manuf: %s' % (nwkid, ep, sqn, zonetype, manufacturercode), nwkid)
     if self.iaszonemgt:
         self.iaszonemgt.IAS_zone_enroll_request(nwkid, ep, zonetype, sqn)
     
 def Decode8401(self, Devices, MsgData, MsgLQI):
-    self.log.logging('Input', 'Debug', 'Decode8401 - Reception Zone status change notification: ' + MsgData)
+    self.log.logging('Input', 'Debug', 'Decode8401 - Reception Zone status change notification: ' + MsgData, MsgData[10:14] if MsgData[8:10] == '02' else None)
 
     zone_status_fields =_extract_zone_status_info(self, MsgData)
     MsgSQN, MsgEp, MsgClusterId, MsgSrcAddrMode, MsgSrcAddr, MsgZoneStatus, MsgExtStatus, MsgZoneID, MsgDelay = zone_status_fields
     if zone_status_fields is None:
         error_message = f'Decode8401 - Reception Zone status change notification but incorrect Address Mode: {MsgSrcAddrMode} with MsgData {MsgData}'
-        self.log.logging('Input', 'Error', error_message)
+        self.log.logging('Input', 'Error', error_message, MsgSrcAddr)
         return
 
     ias_dic = self.ListOfDevices[MsgSrcAddr].setdefault('Ep', {}).setdefault(MsgEp, {}).setdefault(MsgClusterId, {})
@@ -89,7 +89,7 @@ def Decode8401(self, Devices, MsgData, MsgLQI):
     lastSeenUpdate(self, Devices, NwkId=MsgSrcAddr)
 
     if MsgSrcAddr not in self.ListOfDevices:
-        self.log.logging('Input', 'Error', 'Decode8401 - unknown IAS device %s from plugin' % MsgSrcAddr)
+        self.log.logging('Input', 'Error', 'Decode8401 - unknown IAS device %s from plugin' % MsgSrcAddr, MsgSrcAddr)
         if not zigpy_plugin_sanity_check(self, MsgSrcAddr):
             handle_unknow_device(self, MsgSrcAddr)
         return
@@ -120,7 +120,7 @@ def Decode8401(self, Devices, MsgData, MsgLQI):
     heiman_door_bell_button = get_deviceconf_parameter_value(self, Model, "HeimanDoorBellButton", return_default=False)
     tamper_disable = get_deviceconf_parameter_value(self, Model, "DisableTamper", return_default=False)
 
-    self.log.logging('Input', 'Debug', 'HeimanDoorBellButton = %s' % heiman_door_bell_button)
+    self.log.logging('Input', 'Debug', 'HeimanDoorBellButton = %s' % heiman_door_bell_button, MsgSrcAddr)
 
     if heiman_door_bell_button:
         self.log.logging('Input', 'Debug',f"Decode8401 HeimanDoorBellButton: {MsgSrcAddr} {MsgZoneStatus}", MsgSrcAddr)
@@ -128,13 +128,13 @@ def Decode8401(self, Devices, MsgData, MsgLQI):
         return
 
     self.log.logging('Input', 'Debug', 'IAS zone status change %s/%s %s alarm1: %s alarm2: %s tamper: %s' % (
-        MsgSrcAddr, MsgEp, Model, alarm1, alarm2, tamper))
+        MsgSrcAddr, MsgEp, Model, alarm1, alarm2, tamper), MsgSrcAddr)
 
     motion_via_IAS_alarm = get_device_config_param(self, MsgSrcAddr, 'MotionViaIASAlarm1')
-    self.log.logging('Input', 'Debug', 'MotionViaIASAlarm1 = %s' % motion_via_IAS_alarm)
+    self.log.logging('Input', 'Debug', 'MotionViaIASAlarm1 = %s' % motion_via_IAS_alarm, MsgSrcAddr)
 
     ias_alarm1_2_merged = get_deviceconf_parameter_value(self, Model, 'IASAlarmMerge', return_default=None)
-    self.log.logging('Input', 'Debug', 'IASAlarmMerge = %s' % ias_alarm1_2_merged)
+    self.log.logging('Input', 'Debug', 'IASAlarmMerge = %s' % ias_alarm1_2_merged, MsgSrcAddr)
 
     if Model == "LDSENK08":
         _ldsenk08_zone_status_change( self, Devices, MsgSrcAddr, MsgEp, MsgClusterId, MsgZoneStatus)
@@ -142,13 +142,13 @@ def Decode8401(self, Devices, MsgData, MsgLQI):
         return
 
     elif ias_alarm1_2_merged:
-        self.log.logging('Input', 'Debug', 'IASAlarmMerge alarm1 %s alarm2 %s' % (alarm1, alarm2))
+        self.log.logging('Input', 'Debug', 'IASAlarmMerge alarm1 %s alarm2 %s' % (alarm1, alarm2), MsgSrcAddr)
         combined_alarm = alarm2 << 1 | alarm1
-        self.log.logging('Input', 'Debug', 'IASAlarmMerge combined value = %02d' % combined_alarm)
+        self.log.logging('Input', 'Debug', 'IASAlarmMerge combined value = %02d' % combined_alarm, MsgSrcAddr)
         MajDomoDevice(self, Devices, MsgSrcAddr, MsgEp, '0006', '%02d' % combined_alarm)
 
     elif motion_via_IAS_alarm is not None and motion_via_IAS_alarm == 1:
-        self.log.logging('Input', 'Debug', 'Motion detected sending to MajDomo %s/%s %s' % (MsgSrcAddr, MsgEp, alarm1 or alarm2))
+        self.log.logging('Input', 'Debug', 'Motion detected sending to MajDomo %s/%s %s' % (MsgSrcAddr, MsgEp, alarm1 or alarm2), MsgSrcAddr)
         MajDomoDevice(self, Devices, MsgSrcAddr, MsgEp, '0406', '%02d' % (alarm1 or alarm2))
 
     elif Model in ('lumi.sensor_magnet', 'lumi.sensor_magnet.aq2', 'lumi.sensor_magnet.acn001', 'lumi.magnet.acn001'):
@@ -182,7 +182,7 @@ def _ldsenk08_zone_status_change( self, Devices, MsgSrcAddr, MsgEp, MsgClusterId
     batter_low = (zoneStatus & (1 << 3)) > 0
 
     self.log.logging('Input', 'Log', '_ldsenk08_zone_status_change %s/%s door_contact: %s vibration: %s tamper_bit: %s' % (
-        MsgSrcAddr, MsgEp, door_contact, vibration, tamper_bit))
+        MsgSrcAddr, MsgEp, door_contact, vibration, tamper_bit), MsgSrcAddr)
 
     # Door sensor (alarm1)
     MajDomoDevice(self, Devices, MsgSrcAddr, MsgEp, MsgClusterId, '%02d' % door_contact )
@@ -211,7 +211,7 @@ def _heiman_door_bell_ef_3(self, Devices, MsgSrcAddr, MsgEp, MsgZoneStatus):
     ring_status_mapping = {
         "8": ('0006', '01'),  # Ring
     }
-    self.log.logging('Input', 'Debug', '_heiman_door_bell_ef_3 %s/%s %s' % (MsgSrcAddr, MsgEp, MsgZoneStatus))
+    self.log.logging('Input', 'Debug', '_heiman_door_bell_ef_3 %s/%s %s' % (MsgSrcAddr, MsgEp, MsgZoneStatus), MsgSrcAddr)
 
     # Check and update zone status
     if MsgZoneStatus[3] in tamper_status_mapping:

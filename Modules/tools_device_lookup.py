@@ -71,7 +71,7 @@ def DeviceExist(self, Devices, lookupNwkId, lookupIEEE=""):
             # We are in situation where we found the device in ListOfDevices but not in IEEE2NWK.
             # this is not expected
             self.log.logging("PluginTools", "Error", "DeviceExist - Found %s some inconsistency Inputs: %s %s instead of %s" % (
-                found, lookupNwkId, lookupIEEE, ieee_from_nwkid))
+                found, lookupNwkId, lookupIEEE, ieee_from_nwkid), lookupNwkId)
             return found
 
         # We found IEEE, let's get the Short Address
@@ -88,7 +88,7 @@ def DeviceExist(self, Devices, lookupNwkId, lookupIEEE=""):
             # Let's cleanup
             del self.IEEE2NWK[lookupIEEE]
             self.log.logging("PluginTools", "Error", "DeviceExist - Found inconsistency ! Not Device %s not found, while looking for %s (%s)" % (
-                existing_nwkid, lookupIEEE, lookupNwkId))
+                existing_nwkid, lookupIEEE, lookupNwkId), lookupNwkId)
             return False
 
         if 'Status' not in self.ListOfDevices[ existing_nwkid ]:
@@ -101,7 +101,7 @@ def DeviceExist(self, Devices, lookupNwkId, lookupIEEE=""):
             # Delete the all Data Structure
             del self.ListOfDevices[ existing_nwkid ]
             self.log.logging("PluginTools", "Error", "DeviceExist - Found inconsistency ! Not 'Status' attribute for Device %s, while looking for %s (%s)" % (
-                existing_nwkid, lookupIEEE, lookupNwkId))
+                existing_nwkid, lookupIEEE, lookupNwkId), lookupNwkId)
             return False
 
         if self.ListOfDevices[existing_nwkid]["Status"] in ("004d", "0045", "0043", "8045", "8043", "UNKNOWN", "UNKNOW", ):
@@ -115,7 +115,7 @@ def DeviceExist(self, Devices, lookupNwkId, lookupIEEE=""):
             # Delete the all Data Structure
             del self.ListOfDevices[existing_nwkid]
             self.log.logging("PluginTools", "Status", "DeviceExist - Device %s changed its ShortId: from %s to %s during provisioning. Restarting !" % (
-                lookupIEEE, existing_nwkid, lookupNwkId))
+                lookupIEEE, existing_nwkid, lookupNwkId), lookupNwkId)
             return False
 
         # At that stage, we have found an entry for the IEEE, but doesn't match
@@ -157,13 +157,13 @@ def lookupForIEEE(self, nwkid, reconnect=False):
             if old_NwkId not in self.ListOfDevices:
                 del self.IEEE2NWK[ieee]
                 self.log.logging("PluginTools", "Error", "lookupForIEEE found an inconsitency %s not existing but pointed by %s, cleanup" % (
-                    old_NwkId, ieee) )
+                    old_NwkId, ieee), nwkid )
                 continue
 
             if reconnect:
                 remap_device_nwkid(self, nwkid, ieee, old_NwkId)
                 self.log.logging("PluginTools", "Status", "lookupForIEEE found a matching IEEE: %s in the Router Neighbours %s with Nwkid: %s (old Nwkid was %s)" %(
-                    ieee, key, nwkid, old_NwkId))
+                    ieee, key, nwkid, old_NwkId), nwkid)
             return ieee
     return None
 

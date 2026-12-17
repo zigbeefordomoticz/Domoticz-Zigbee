@@ -578,7 +578,7 @@ class OTAManagement(object):
 
 
     def ota_upgrade_end_request(self, MsgData):
-        logging(self, "Debug", "Decode8503 - Request Firmware Completed %s/%s" % (MsgData, len(MsgData)))
+        logging(self, "Debug", "Decode8503 - Request Firmware Completed %s/%s" % (MsgData, len(MsgData)), MsgData[10:14])
 
         MsgSQN = MsgData[:2]
         MsgEP = MsgData[2:4]

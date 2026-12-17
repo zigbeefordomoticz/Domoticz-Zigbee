@@ -63,8 +63,8 @@ class NetworkMap:
     def update_firmware(self, firmwareversion):
         self.FirmwareVersion = firmwareversion
 
-    def logging(self, logType, message):
-        self.log.logging("NetworkMap", logType, message)
+    def logging(self, logType, message, nwkid=None, context=None):
+        self.log.logging("NetworkMap", logType, message, nwkid, context)
 
     def NetworkMapPhase(self):
         return self._NetworkMapPhase
@@ -185,11 +185,11 @@ def _initNeighboursTableEntry(self, nwkid):
     # Start discovering a new Router
     # Makes sure nwkid is known as a Router.
     if nwkid not in self.ListOfDevices or not is_a_router(self, nwkid):
-        self.logging("Debug", "Found %s in a Neighbour table tag as a router, but is not" % nwkid)
+        self.logging("Debug", "Found %s in a Neighbour table tag as a router, but is not" % nwkid, nwkid)
         return
 
     start_new_table_scan(self, nwkid, "Neighbours")
-    self.logging("Debug", "_initNeighboursTableEntry - %s" % nwkid)
+    self.logging("Debug", "_initNeighboursTableEntry - %s" % nwkid, nwkid)
     self.Neighbours[nwkid] = {"Status": "ScanRequired", "TableMaxSize": 0, "TableCurSize": 0, "Neighbours": {}}
 
     # New router, let's trigger Routing Table and Associated Devices
@@ -244,21 +244,21 @@ def finish_scan(self):
     self.logging( "Status", "%6s %6s %9s %11s %6s %4s %7s %7s" % ("Node", "Node", "Relation", "Type", "Deepth", "LQI", "Rx-Idle", "PmtJoin"), )
 
     for nwkid in self.Neighbours:
-        self.logging("Debug", "Network Topology report -- %s" %nwkid)
+        self.logging("Debug", "Network Topology report -- %s" %nwkid, nwkid)
         # We will keep 3 versions of Neighbours
         if nwkid not in self.ListOfDevices:
-            self.logging("Error", "finish_scan - %s not found in list Of Devices." % nwkid)
-            self.logging("Debug", "Network Topology report -- %s not found" %nwkid)
+            self.logging("Error", "finish_scan - %s not found in list Of Devices." % nwkid, nwkid)
+            self.logging("Debug", "Network Topology report -- %s not found" %nwkid, nwkid)
             continue
 
         if self.Neighbours[nwkid]["Status"] == "NotReachable":
-            self.logging( "Status", "%6s %6s %9s %11s %6s %4s %7s %7s NotReachable" % (nwkid, "-", "-", "-", "-", "-", "-", "-") )
-            self.logging("Debug", "Network Topology report -- %s not reachable" %nwkid)
+            self.logging( "Status", "%6s %6s %9s %11s %6s %4s %7s %7s NotReachable" % (nwkid, "-", "-", "-", "-", "-", "-", "-"), nwkid )
+            self.logging("Debug", "Network Topology report -- %s not reachable" %nwkid, nwkid)
             continue
 
         if self.Neighbours[nwkid]["Status"] == "TimedOut":
-            self.logging( "Status", "%6s %6s %9s %11s %6s %4s %7s %7s TimedOut" % (nwkid, "-", "-", "-", "-", "-", "-", "-") )
-            self.logging("Debug", "Network Topology report -- %s Timeout" %nwkid)
+            self.logging( "Status", "%6s %6s %9s %11s %6s %4s %7s %7s TimedOut" % (nwkid, "-", "-", "-", "-", "-", "-", "-"), nwkid )
+            self.logging("Debug", "Network Topology report -- %s Timeout" %nwkid, nwkid)
             continue
 
         element = {}
@@ -276,7 +276,7 @@ def finish_scan(self):
                     int(self.Neighbours[nwkid]["Neighbours"][child]["_lnkqty"], 16),
                     self.Neighbours[nwkid]["Neighbours"][child]["_rxonwhenidl"],
                     self.Neighbours[nwkid]["Neighbours"][child]["_permitjnt"],
-                ),
+                ), nwkid,
             )
             element[child]["_relationshp"] = self.Neighbours[nwkid]["Neighbours"][child]["_relationshp"]
             element[child]["_devicetype"] = self.Neighbours[nwkid]["Neighbours"][child]["_devicetype"]
@@ -339,12 +339,12 @@ def prettyPrintNeighbours(self):
                 self.Neighbours[nwkid]["TableCurSize"],
                 self.Neighbours[nwkid]["TableMaxSize"],
                 self.Neighbours[nwkid]["Status"],
-            ),
+            ), nwkid,
         )
         for entry in self.Neighbours[nwkid]["Neighbours"]:
             self.logging(
                 "Debug",
-                "---> Neighbour %s ( %s )" % (entry, self.Neighbours[nwkid]["Neighbours"][entry]["_relationshp"]),
+                "---> Neighbour %s ( %s )" % (entry, self.Neighbours[nwkid]["Neighbours"][entry]["_relationshp"]), nwkid,
             )
     self.logging("Debug", "")
 
@@ -367,7 +367,7 @@ def LQIreq(self, nwkid="0000"):
         <Start Index: uint8_t>
     """
 
-    self.logging("Debug", "LQIreq - nwkid: %s" % nwkid)
+    self.logging("Debug", "LQIreq - nwkid: %s" % nwkid, nwkid)
 
     if nwkid not in self.Neighbours:
         _initNeighboursTableEntry(self, nwkid)
@@ -377,7 +377,7 @@ def LQIreq(self, nwkid="0000"):
         return
 
     if not is_a_router(self, nwkid):
-        self.logging("Debug", "Skiping %s as it's not a Router nor Coordinator, removing the entry" % nwkid)
+        self.logging("Debug", "Skiping %s as it's not a Router nor Coordinator, removing the entry" % nwkid, nwkid)
         if nwkid in self.Neighbours:
             del self.Neighbours[nwkid]
         return
@@ -388,7 +388,7 @@ def LQIreq(self, nwkid="0000"):
     self.LQIreqInProgress.append(nwkid)
     datas = "%s%02X" % (nwkid, index)
 
-    self.logging("Debug", "LQIreq - from: %s start at index: %s" % (nwkid, index))
+    self.logging("Debug", "LQIreq - from: %s start at index: %s" % (nwkid, index), nwkid)
     if self.Neighbours[nwkid]["Status"] == "ScanRequired":
         self.Neighbours[nwkid]["Status"] = "WaitResponse"
 
@@ -401,11 +401,11 @@ def LQIreq(self, nwkid="0000"):
         and "Health" in self.ListOfDevices[nwkid]
         and self.ListOfDevices[nwkid]["Health"] in ( "Not Reachable", "Disabled", )
     ):
-        self.logging("Debug", "LQIreq - skiping device %s which is Not Reachable or Disabled" % nwkid)
+        self.logging("Debug", "LQIreq - skiping device %s which is Not Reachable or Disabled" % nwkid, nwkid)
         self.Neighbours[nwkid]["Status"] = "NotReachable"
         return
 
-    self.logging("Debug", "zdp_nwk_lqi_request %s" % datas)
+    self.logging("Debug", "zdp_nwk_lqi_request %s" % datas, nwkid)
     zdp_nwk_lqi_request( self, nwkid, "%02x" %index)
     #self.ControllerLink.sendData("004E", datas)
 
@@ -419,7 +419,7 @@ def LQIresp_decoding(self, MsgData):
         NwkIdSource = self.LQIreqInProgress.pop()
 
     if len(MsgData) < 10:
-        self.logging("Error", "LQIresp_decoding - Incomplete message: %s (%s)" %(MsgData, len(MsgData)))
+        self.logging("Error", "LQIresp_decoding - Incomplete message: %s (%s)" %(MsgData, len(MsgData)), NwkIdSource)
         return
 
     SQN = MsgData[:2]
@@ -429,18 +429,18 @@ def LQIresp_decoding(self, MsgData):
     StartIndex = int(MsgData[8:10], 16)
     ListOfEntries = MsgData[10 : 10 + 42 * NeighbourTableListCount]
 
-    self.logging("Debug", "--- Entries: %s" % (ListOfEntries))
+    self.logging("Debug", "--- Entries: %s" % (ListOfEntries), NwkIdSource)
 
     if len(MsgData) == (10 + 42 * NeighbourTableListCount + 4):
         # Firmware 3.1a and aboce
         NwkIdSource = MsgData[10 + 42 * NeighbourTableListCount:]
-    self.logging("Debug", "LQIresp - MsgSrc: %s" % NwkIdSource)
+    self.logging("Debug", "LQIresp - MsgSrc: %s" % NwkIdSource, NwkIdSource)
 
     if NwkIdSource is None:
         return
 
     if Status != "00":
-        self.logging("Debug", ("LQI:LQIresp - Status: %s for %s Sqn:%s (raw data: %s)" % (Status, MsgData[len(MsgData) - 4 :], SQN, MsgData)))
+        self.logging("Debug", ("LQI:LQIresp - Status: %s for %s Sqn:%s (raw data: %s)" % (Status, MsgData[len(MsgData) - 4 :], SQN, MsgData)), NwkIdSource)
 
         return
 
@@ -448,14 +448,14 @@ def LQIresp_decoding(self, MsgData):
         self.logging(
             "Error",
             "LQI:LQIresp - missmatch. Expecting %s entries and found %s"
-            % (NeighbourTableListCount, len(ListOfEntries) // 42),
+            % (NeighbourTableListCount, len(ListOfEntries) // 42), NwkIdSource,
         )
 
-    self.logging("Debug", "self.LQIreqInProgress = %s" % len(self.LQIreqInProgress))
+    self.logging("Debug", "self.LQIreqInProgress = %s" % len(self.LQIreqInProgress), NwkIdSource)
     self.logging(
         "Debug",
         "LQIresp - %s Status: %s, NeighbourTableEntries: %s, StartIndex: %s, NeighbourTableListCount: %s"
-        % (NwkIdSource, Status, NeighbourTableEntries, StartIndex, NeighbourTableListCount),
+        % (NwkIdSource, Status, NeighbourTableEntries, StartIndex, NeighbourTableListCount), NwkIdSource,
     )
 
     if NwkIdSource not in self.Neighbours:
@@ -468,13 +468,13 @@ def LQIresp_decoding(self, MsgData):
 
     if not NeighbourTableListCount and not NeighbourTableEntries:
         # No element in that list
-        self.logging("Debug", "LQIresp -  No element in that list ")
+        self.logging("Debug", "LQIresp -  No element in that list ", NwkIdSource)
         self.Neighbours[NwkIdSource]["Status"] = "Completed"
         return
 
     self.logging(
         "Debug",
-        "mgtLQIresp - We have received %3s entries out of %3s" % (NeighbourTableListCount, NeighbourTableEntries),
+        "mgtLQIresp - We have received %3s entries out of %3s" % (NeighbourTableListCount, NeighbourTableEntries), NwkIdSource,
     )
     if (StartIndex + NeighbourTableListCount) == NeighbourTableEntries:
         self.Neighbours[NwkIdSource]["TableCurSize"] = StartIndex + NeighbourTableListCount
@@ -484,7 +484,7 @@ def LQIresp_decoding(self, MsgData):
         self.Neighbours[NwkIdSource]["TableCurSize"] = StartIndex + NeighbourTableListCount
 
     # Decoding the Table
-    self.logging("Debug", "mgtLQIresp - ListOfEntries: %s" % len(ListOfEntries))
+    self.logging("Debug", "mgtLQIresp - ListOfEntries: %s" % len(ListOfEntries), NwkIdSource)
     n = 0
     while n < ((NeighbourTableListCount * 42)) and len(ListOfEntries[n:]) >= 42:
         self.logging("Debug2", "--- -- Entry[%s] %s" % (n // 42, ListOfEntries[n : n + 42]))
@@ -504,7 +504,7 @@ def LQIresp_decoding(self, MsgData):
         if int(_ieee, 16) in {0x00, 0xFFFFFFFFFFFFFFFF}:
             self.logging(
                 "Debug",
-                "Network Topology ignoring invalid neighbor: %s (%s)" %( _ieee, ListOfEntries[n : n + 42])
+                "Network Topology ignoring invalid neighbor: %s (%s)" %( _ieee, ListOfEntries[n : n + 42]), NwkIdSource
             )
             continue
 
@@ -572,11 +572,11 @@ def LQIresp_decoding(self, MsgData):
             and _devicetype in ("Router",)
             and _relationshp in ("Parent", "Child", "Sibling")
         ):
-            self.logging("Debug", "===========> Adding %s in scanner queue" % _nwkid)
+            self.logging("Debug", "===========> Adding %s in scanner queue" % _nwkid, NwkIdSource)
             _initNeighboursTableEntry(self, _nwkid)
 
         if _nwkid in self.Neighbours[NwkIdSource]["Neighbours"] and _relationshp not in ("Parent", "Child"):
-            self.logging("Debug", "LQI:LQIresp - %s already in Neighbours Table for %s" % (_nwkid, NwkIdSource))
+            self.logging("Debug", "LQI:LQIresp - %s already in Neighbours Table for %s" % (_nwkid, NwkIdSource), NwkIdSource)
             # Let's check the infos
             self.logging(
                 "Debug2",

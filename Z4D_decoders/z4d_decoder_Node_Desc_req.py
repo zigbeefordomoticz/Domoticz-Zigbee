@@ -10,7 +10,7 @@ def _le16(value):
 
 
 def Decode0042(self, Devices, MsgData, MsgLQI):
-    self.log.logging('Input', 'Debug', 'Decode0042 - Node_Desc_req: %s' % MsgData)
+    self.log.logging('Input', 'Debug', 'Decode0042 - Node_Desc_req: %s' % MsgData, MsgData[2:6])
     sqn = MsgData[:2]
     srcNwkId = MsgData[2:6]
     srcEp = MsgData[6:8]
@@ -37,7 +37,7 @@ def Decode0042(self, Devices, MsgData, MsgLQI):
         controllerManufacturerCode = self.ListOfDevices['0000']['Manufacturer']
         if not isinstance(controllerManufacturerCode, str) or not re.fullmatch('[0-9a-fA-F]{4}', controllerManufacturerCode):
             controllerManufacturerCode = '0000'
-        self.log.logging('Input', 'Debug', 'Decode0042 - %s/%s requested manuf code -responding with Manufacturer: %s' % (srcNwkId, srcEp, controllerManufacturerCode))
+        self.log.logging('Input', 'Debug', 'Decode0042 - %s/%s requested manuf code -responding with Manufacturer: %s' % (srcNwkId, srcEp, controllerManufacturerCode), srcNwkId)
         manuf_code16 = _le16(controllerManufacturerCode)
         max_in_size16 = _le16(self.ListOfDevices['0000']['Max Rx'])
         max_out_size16 = _le16(self.ListOfDevices['0000']['Max Tx'])
@@ -52,5 +52,5 @@ def Decode0042(self, Devices, MsgData, MsgLQI):
         payload = sqn + status + _le16(nwkid)
         payload += bitfield16 + mac_capa8 + manuf_code16 + max_buf_size8 + max_in_size16 + server_mask16 + max_out_size16
         payload += descriptor_capability8
-    self.log.logging('Input', 'Debug', 'Decode0042 - response payload: %s' % payload)
+    self.log.logging('Input', 'Debug', 'Decode0042 - response payload: %s' % payload, srcNwkId)
     raw_APS_request(self, srcNwkId, '00', Cluster, '0000', payload, zigate_ep='00', zigpyzqn=sqn)

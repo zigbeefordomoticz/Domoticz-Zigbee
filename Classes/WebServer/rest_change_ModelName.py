@@ -49,7 +49,7 @@ def rest_change_model_name(self, verb, data, parameters):
     nwkid = data["NWKID"]
     new_model = data["Model"]
     if nwkid not in self.ListOfDevices:
-        self.logging( "Error", "rest_change_model_name - Unknown device %s " % nwkid)
+        self.logging( "Error", "rest_change_model_name - Unknown device %s " % nwkid, nwkid)
         return _response
     old_model = self.ListOfDevices[ nwkid ]["Model"] if "Model" in self.ListOfDevices[ nwkid ] else ""
     _response["Data"] = {"NwkId %s set Model from: %s to %s, widgets will be re-created on the next heartbeat" % (nwkid, old_model, new_model)}

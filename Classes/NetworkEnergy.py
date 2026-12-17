@@ -56,8 +56,8 @@ class NetworkEnergy:
         self.nwkidInQueue = []
         self.ticks = 0
 
-    def logging(self, logType, message):
-        self.log.logging("NetworkEnergy", logType, message)
+    def logging(self, logType, message, nwkid=None, context=None):
+        self.log.logging("NetworkEnergy", logType, message, nwkid, context)
 
     def _initNwkEnrgy(self, root=None, target=None, channels=0):
         def isRouter(nwkid):
@@ -95,9 +95,9 @@ class NetworkEnergy:
                         if nwkid == r:
                             continue
                         if "Health" in self.ListOfDevices[nwkid]:
-                            self.logging("Debug", "_initNwkEnrgy %s - >%s<" % (nwkid, self.ListOfDevices[nwkid]["Health"]))
+                            self.logging("Debug", "_initNwkEnrgy %s - >%s<" % (nwkid, self.ListOfDevices[nwkid]["Health"]), nwkid)
                             if self.ListOfDevices[nwkid]["Health"] == "Not Reachable":
-                                self.logging("Log", "_initNwkEnrgy - skiping device %s which is Not Reachable" % nwkid)
+                                self.logging("Log", "_initNwkEnrgy - skiping device %s which is Not Reachable" % nwkid, nwkid)
                                 continue
                         if not isRouter(nwkid):
                             continue
@@ -120,7 +120,7 @@ class NetworkEnergy:
 
     def _initNwkEnrgyRecord(self, root, nwkid, channels):
 
-        self.logging("Debug", "_initNwkEnrgyRecord %s <-> %s" % (root, nwkid))
+        self.logging("Debug", "_initNwkEnrgyRecord %s <-> %s" % (root, nwkid), nwkid)
 
         if nwkid not in self.EnergyLevel[root]:
             self.EnergyLevel[root][nwkid] = {}
