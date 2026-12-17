@@ -267,6 +267,22 @@ class ZigpyTransport(object):
         return self.app.get_device_ieee( nwkid )
 
 
+    def get_radio_identity(self):
+        """Return what the radio says about itself, as attributes of the coordinator record.
+
+        zigpy is the common interface: every radio library fills state.node_info. How precise
+        it is depends on the library (bellows gives the board, zigpy-znp the chip family only).
+        None for a value the radio did not give.
+        """
+        node_info = getattr(getattr(self.app, "state", None), "node_info", None)
+        return {
+            "Radio Type": self._radiomodule,
+            "Radio Manufacturer": getattr(node_info, "manufacturer", None),
+            "Radio Board Name": getattr(node_info, "model", None),
+            "Radio Firmware Version": getattr(node_info, "version", None),
+        }
+
+
     # TO be cleaned . This is to make the plugin working
     def update_ZiGate_HW_Version(self, version):
         return
