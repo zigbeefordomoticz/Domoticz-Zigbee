@@ -69,6 +69,7 @@ LOG_FILE = "PluginZigbee_"
 LOG_MAX_ERRORS_PER_SESSION = 20
 LOG_MAX_SESSIONS = 5
 LOG_RETENTION_SECONDS = 7 * 24 * 3600  # 7 days
+BROADCAST_NWKIDS = ("fffb", "fffc", "fffd", "ffff")  # Not a device: low power routers, routers, rx on when idle, all
 JSON_SAFE_MAX_DEPTH = 12  # Recursion guard for json_safe(); device entries are far shallower
 
 # What an error says about its device. Named one by one: a device entry also holds what must not
@@ -444,7 +445,7 @@ def enqueue_logging( self, thread_id, module, logType, message, nwkid, context )
             str(module),
             str(logType),
             str(message),
-            str(nwkid),
+            str(nwkid) if nwkid else None,
             context,
         ]
 
@@ -455,7 +456,7 @@ def enqueue_logging( self, thread_id, module, logType, message, nwkid, context )
 def _logging_warning(self, thread_name, message, module, nwkid):
 
     if self.pluginconf.pluginConf["logThreadName"]:
-        message = "[%17s] " %thread_name + "[%17s] " %module + "[%s]" %nwkid + message
+        message = "[%17s] " %thread_name + "[%17s] " %module + "[%s]" % (nwkid or "") + message
 
     if self.pluginconf.pluginConf["enablePluginLogging"]:
         # Log to plugin log file
@@ -466,7 +467,7 @@ def _logging_warning(self, thread_name, message, module, nwkid):
 
 def _logging_status(self, thread_name, message, module, nwkid):
     if self.pluginconf.pluginConf["logThreadName"]:
-        message = "[%17s] " %thread_name + "[%17s] " %module + "[%s]" %nwkid + message
+        message = "[%17s] " %thread_name + "[%17s] " %module + "[%s]" % (nwkid or "") + message
 
     if self.pluginconf.pluginConf["enablePluginLogging"]:
         # Log to plugin log file
@@ -478,7 +479,7 @@ def _logging_status(self, thread_name, message, module, nwkid):
 
 def _logging_to_plugin_log(self, thread_name, message, module, nwkid):
     if self.pluginconf.pluginConf["logThreadName"]:
-        message = "[%17s] " % thread_name + "[%17s] " % module + "[%s]" % nwkid + message
+        message = "[%17s] " % thread_name + "[%17s] " % module + "[%s]" % (nwkid or "") + message
 
     if self.pluginconf.pluginConf["enablePluginLogging"]:
         # Log to plugin log file
@@ -489,18 +490,24 @@ def _logging_to_plugin_log(self, thread_name, message, module, nwkid):
 
 
 def _debug_logging_filtering(self, thread_name, message, module, nwkid):
+    """
+    Write a Debug line, unless MatchingNwkId limits the log to other devices.
 
-    if nwkid is None:
-        # No nwkid, Log strait to plugin log if module is in debug list
+    A line without a device (no nwkid, or a broadcast address) cannot be matched: it is written too,
+    as its module is enabled, unless MatchingNwkIdStrict asks for the selected devices only.
+    """
+    selected = [item.strip() for item in self.pluginconf.pluginConf["MatchingNwkId"].lower().split(",")]
+    nwkid = nwkid.lower() if nwkid else None
+
+    if "ffff" in selected:
+        to_be_written = True
+    elif nwkid is None or nwkid in BROADCAST_NWKIDS:
+        to_be_written = not self.pluginconf.pluginConf["MatchingNwkIdStrict"]
+    else:
+        to_be_written = nwkid in selected
+
+    if to_be_written:
         _logging_to_plugin_log(self, thread_name, message, module, nwkid)
-
-    elif nwkid:
-        # Debug mode, filtering on nwkid against the WebUI filetring
-        nwkid = nwkid.lower()
-        _debugMatchId = self.pluginconf.pluginConf["MatchingNwkId"].lower().strip().split(",")
-
-        if ("ffff" in _debugMatchId) or (nwkid in _debugMatchId) or (nwkid == "ffff"):
-            _logging_to_plugin_log(self, thread_name, message, module, nwkid)
 
 
 def loggingDirector(self, thread_name, logType, message, module, nwkid):
