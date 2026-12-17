@@ -297,7 +297,7 @@ def loggingMessages(
     LQI: str | None = None,
     SQN: str | None = None,
 ) -> None:
-    """Log a formatted device activity line, gated by enableStructuredDeviceTrace and debugMatchId.
+    """Log a formatted device activity line, gated by enableStructuredDeviceTrace and MatchingNwkId.
 
     Requires at least one of sAddr or ieee to identify the device.
     LQI and SQN are expected as hex strings (e.g. '0x1F', '42').
@@ -311,8 +311,8 @@ def loggingMessages(
     if ieee is None and sAddr in self.ListOfDevices:
         ieee = self.ListOfDevices[sAddr].get("IEEE", "") if sAddr in self.ListOfDevices else ""
 
-    _debug_match = self.pluginconf.pluginConf["MatchingNwkId"].lower()
-    if _debug_match not in ("ffff", sAddr):
+    selected = [item.strip() for item in self.pluginconf.pluginConf["MatchingNwkId"].lower().split(",")]
+    if "ffff" not in selected and sAddr not in selected:
         return
 
     zdevname = ""

@@ -880,7 +880,8 @@ def lumi_private_cluster(self, Devices, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgA
         power = struct.unpack("f", struct.pack(">I", int(sPower, 16)))[0]
         power = round( (( power * multiplier ) / divisor ), 3)
         if power > 0x7FFFFFFFFFFFFFFF:
-            self.log.logging( "Lumi", "Eror", "lumi_private_cluster - %s/%s Saddr: %s sPower %s Power %s (Overflow)" % (MsgClusterId, MsgAttrID, MsgSrcAddr, sPower, power), )
+            self.log.logging( "Lumi", "Error", "lumi_private_cluster - %s/%s Saddr: %s sPower %s Power %s (Overflow)" % (MsgClusterId, MsgAttrID, MsgSrcAddr, sPower, power), MsgSrcAddr,
+                {"Error code": "LUMI-POWER-01", "Cluster": MsgClusterId, "Attribute": MsgAttrID, "sPower": sPower, "Power": power, "Multiplier": multiplier, "Divisor": divisor}, )
             return
         self.log.logging( "Lumi", "Debug", "lumi_private_cluster - %s/%s Saddr: %s sPower %s Power %s multiplier %s divisor %s" % (
             MsgClusterId, MsgAttrID, MsgSrcAddr, sPower, power, multiplier, divisor ) )

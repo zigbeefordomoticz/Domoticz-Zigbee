@@ -248,7 +248,7 @@ def zigate_raw_APS_request( self, targetaddr, dest_ep, cluster, profileId, paylo
         "Debug",
         "zigate_raw_APS_request - ackIsDisabled: %s Addr: %s Ep: %s Cluster: %s ProfileId: %s Payload: %s"
         % (ackIsDisabled, targetaddr, dest_ep, cluster, profileId, payload),
-        dest_ep,
+        targetaddr,
     )
 
     # In case of Firmware < 31e 0x0530 is always on noack even if address mode 0x02 is used.
