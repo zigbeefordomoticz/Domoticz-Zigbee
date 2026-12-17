@@ -115,17 +115,24 @@ SNIPPET = textwrap.dedent(
         # The two answers to one 0x25 request, the first one holding the only slot of the device
         async def send(self, function, *args, **kwargs):
             sent.append(function)
-            await real_sleep(0.01)
+            running.set()
+            await release.wait()
             return 0x00
 
-        real_sleep = asyncio.sleep
+        def request(function, no_ack):
+            return asyncio.ensure_future(zigpySend.transport_request(
+                transport, function, app.devices[0], 0x0104, 0xEF00, 1, 1, 1, b"", ack_is_disable=no_ack))
+
+        running, release = asyncio.Event(), asyncio.Event()
         zigpySend._send_request = send
         zigpySend.check_transport_readiness = lambda self: True
-        meter = app.devices[0]
-        await asyncio.gather(*(
-            zigpySend.transport_request(transport, function, meter, 0x0104, 0xEF00, 1, 1, 1, b"", ack_is_disable=no_ack)
-            for function, no_ack in (("default_response", True), ("gateway_status", False))
-        ))
+        first = request("default_response", True)
+        await running.wait()  # before Python 3.12 the slot is taken one loop turn later
+        second = request("gateway_status", False)
+        while not transport._currently_waiting_requests_list[str(METER)]:
+            await asyncio.sleep(0)
+        release.set()
+        await asyncio.gather(first, second)
 
     receive()
     not_reachable = list(transport._currently_not_reachable)
