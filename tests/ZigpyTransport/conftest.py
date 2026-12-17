@@ -358,6 +358,8 @@ def make_transport(loop=None):
     transport._currently_waiting_requests_list     = {}
     transport._currently_not_reachable             = []
     transport._not_reachable_dropped = {}
+    transport._last_send_failure = {}
+    transport._last_hops = {}
 
     # ----- plugin config -----
     transport.pluginconf = MagicMock()
