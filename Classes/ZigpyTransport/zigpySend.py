@@ -687,11 +687,22 @@ def handle_transport_result(self, Function, Cluster, sequence, result, ack_is_di
     push_APS_ACK_NACKto_plugin(self, _nwkid, Cluster, sequence, result, lqi)
 
     if result == 0x00:
-        if _ieee in self._currently_not_reachable:
-            self._currently_not_reachable.remove(_ieee)
-        report_reachable_again(self, _ieee, _nwkid)
+        mark_reachable(self, _ieee, _nwkid)
     elif _ieee not in self._currently_not_reachable:
         self._currently_not_reachable.append(_ieee)
+
+
+def mark_reachable(self, ieee, nwkid):
+    """
+    A device acknowledged a request or sent a frame: stop dropping the requests queued for it.
+
+    The acknowledgement alone is not enough. A device whose frames each ask for a ZCL Default
+    Response, sent without APS ACK, and for an answer always has the answer queued behind the
+    Default Response: the answer is dropped each time, so no acknowledgement ever comes.
+    """
+    if ieee in self._currently_not_reachable:
+        self._currently_not_reachable.remove(ieee)
+    report_reachable_again(self, ieee, nwkid)
 
 
 def report_dropped_request(self, ieee, nwkid, function, cluster, sequence):
@@ -720,7 +731,7 @@ def report_dropped_request(self, ieee, nwkid, function, cluster, sequence):
 
 
 def report_reachable_again(self, ieee, nwkid):
-    """A device found not reachable acknowledged a request again: log how many requests were dropped meanwhile."""
+    """A device found not reachable answers or sends again: log how many requests were dropped meanwhile."""
     dropped = self._not_reachable_dropped.pop(ieee, 0)
     if dropped:
         self.log.logging(
