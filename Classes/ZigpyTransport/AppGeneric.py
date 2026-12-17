@@ -198,6 +198,7 @@ from Classes.ZigpyTransport.plugin_encoders import (
     build_plugin_8047_frame_content, build_plugin_8048_frame_content)
 from Classes.ZigpyTransport.supervisor import zigpy_heartbeat_activity
 from Classes.ZigpyTransport.Transport import ZigpyTransport
+from Classes.ZigpyTransport.zigpySend import mark_reachable
 from Modules.maskKeys import mask_keys
 
 LOGGER = logging.getLogger(__name__)
@@ -1421,6 +1422,28 @@ def _refresh_device_rssi(self, packet):
 
 
 # ---------------------------------------------------------------------------
+# Helper: a device that sends a frame is reachable
+# ---------------------------------------------------------------------------
+def _sender_is_reachable(self, packet):
+    """
+    Clear the "not reachable" mark of the device that sent the packet.
+
+    The mark makes transport_request() drop the requests queued for the device (see
+    is_skipped_as_not_reachable()). It is read and written in the zigpy loop only,
+    where packet_received() runs as well.
+    """
+    transport = getattr(self, 'zigpy_running_ref', None)
+    if transport is None or not transport._currently_not_reachable or packet.src.addr_mode != zigpy_t.AddrMode.NWK:
+        return
+
+    try:
+        dev = super(type(self), self).get_device(None, packet.src.address)
+    except KeyError:
+        return
+    mark_reachable(transport, str(dev.ieee), packet.src.address.serialize()[::-1].hex())
+
+
+# ---------------------------------------------------------------------------
 # Helper: Green Power frames only zigpy must see
 # ---------------------------------------------------------------------------
 def _is_green_power_for_zigpy_only(packet):
@@ -1521,7 +1544,9 @@ def packet_received(self, packet: zigpy_t.ZigbeePacket) -> None:
     # The plugin works with NWK addresses only
     packet = _with_nwk_source(self, packet)
 
-            
+    # Before the frame is queued: the answers of the plugin must not be dropped
+    _sender_is_reachable(self, packet)
+
     sender = packet.src.address.serialize()[::-1].hex()
     addr_mode = int(packet.src.addr_mode) if packet.src.addr_mode is not None else None
     profile = int(packet.profile_id) if packet.profile_id is not None else None
