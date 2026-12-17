@@ -22,11 +22,11 @@ def Decode8048(self, Devices, MsgData, MsgLQI):
     if self.ListOfDevices[sAddr]['Status'] == 'Removed':
         if sAddr in self.ListOfDevices:
             del self.ListOfDevices[sAddr]
-            self.log.logging('Input', 'Status', 'Removing Device entry %s from plugin Db' % sAddr)
+            self.log.logging('Input', 'Status', 'Removing Device entry %s from plugin Db' % sAddr, sAddr)
             
         if MsgExtAddress in self.IEEE2NWK:
             del self.IEEE2NWK[MsgExtAddress]
-            self.log.logging('Input', 'Status', 'Removing Device entry %s from plugin IEEE2NWK' % MsgExtAddress)
+            self.log.logging('Input', 'Status', 'Removing Device entry %s from plugin IEEE2NWK' % MsgExtAddress, sAddr)
  
     elif self.ListOfDevices[sAddr]['Status'] == 'inDB':
         self.ListOfDevices[sAddr]['Status'] = 'Leave'
@@ -36,7 +36,7 @@ def Decode8048(self, Devices, MsgData, MsgLQI):
         if MsgExtAddress in self.IEEE2NWK:
             del self.IEEE2NWK[MsgExtAddress]
         del self.ListOfDevices[sAddr]
-        self.log.logging('Input', 'Log', 'Removing this not completly provisioned device due to a leave ( %s , %s )' % (sAddr, MsgExtAddress))
+        self.log.logging('Input', 'Log', 'Removing this not completly provisioned device due to a leave ( %s , %s )' % (sAddr, MsgExtAddress), sAddr)
 
     elif self.ListOfDevices[sAddr]['Status'] == 'Leave':
         # Already handled by an earlier indication. EZSP can report one Leave
@@ -51,11 +51,11 @@ def Decode8048(self, Devices, MsgData, MsgLQI):
     if sAddr in self.ListOfDevices and 'ZDeviceName' in self.ListOfDevices[sAddr]:
         zdevname = self.ListOfDevices[sAddr]['ZDeviceName']
 
-    self.log.logging('Input', 'Status', '%s (%s/%s) sent a Leave indication and will be outside of the network. LQI: %s' % (zdevname, sAddr, MsgExtAddress, int(MsgLQI, 16)))
+    self.log.logging('Input', 'Status', '%s (%s/%s) sent a Leave indication and will be outside of the network. LQI: %s' % (zdevname, sAddr, MsgExtAddress, int(MsgLQI, 16)), sAddr)
  
     device_reset(self, sAddr)
  
-    self.log.logging('Input', 'Status', '%s (%s/%s) cleanup key plugin data informations' % (zdevname, sAddr, MsgExtAddress))
+    self.log.logging('Input', 'Status', '%s (%s/%s) cleanup key plugin data informations' % (zdevname, sAddr, MsgExtAddress), sAddr)
     self.log.logging('Input', 'Debug', 'Leave indication from IEEE: %s , Status: %s ' % (MsgExtAddress, MsgDataStatus), sAddr)
  
     updLQI(self, sAddr, MsgLQI)

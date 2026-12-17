@@ -62,7 +62,7 @@ def results():
                 self.log = MagicMock()
                 self.errors = []
                 self.widget_creation_requests = {}
-            def logging(self, level, message):
+            def logging(self, level, message, nwkid=None, context=None):
                 if level == "Error":
                     self.errors.append(message)
 

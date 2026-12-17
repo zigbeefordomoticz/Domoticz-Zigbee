@@ -86,7 +86,7 @@ def results():
                 self.pluginconf = PluginConf()
                 self.ListOfDevices = devices
                 self.errors = []
-            def logging(self, level, message):
+            def logging(self, level, message, nwkid=None, context=None):
                 if level == "Error":
                     self.errors.append(message)
 

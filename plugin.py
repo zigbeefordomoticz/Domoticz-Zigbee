@@ -817,7 +817,7 @@ class BasePlugin:
         if DeviceID in self.IEEE2NWK:
             NwkId = self.IEEE2NWK[DeviceID]
 
-            self.log.logging("Plugin", "Status", f"Removing Device {DeviceID} {device_name} in progress")
+            self.log.logging("Plugin", "Status", f"Removing Device {DeviceID} {device_name} in progress", NwkId)
             fullyremoved = unregister_domoticz_widget(self, Devices, DeviceID, Unit)
 
             # We might have to remove also the Device from Groups
@@ -830,7 +830,7 @@ class BasePlugin:
 
                 # for a remove in case device didn't send the leave
                 zigate_remove_device(self, str(self.ControllerIEEE), str(DeviceID) )
-                self.log.logging("Plugin", "Status", f"Request device {device_name} -> {DeviceID} to be removed from coordinator")
+                self.log.logging("Plugin", "Status", f"Request device {device_name} -> {DeviceID} to be removed from coordinator", NwkId)
 
             self.log.logging("Plugin", "Debug", f"ListOfDevices :After REMOVE {self.ListOfDevices}")
   
@@ -952,7 +952,7 @@ class BasePlugin:
 
 
     def zigpy_get_device(self, ieee=None, nwkid=None):
-        self.log.logging("TransportZigpy", "Debug", f"zigpy_get_device({ieee}, {nwkid})")
+        self.log.logging("TransportZigpy", "Debug", f"zigpy_get_device({ieee}, {nwkid})", nwkid)
 
         orig_ieee, orig_nwkid = ieee, nwkid
 
@@ -960,7 +960,7 @@ class BasePlugin:
             lookupForIEEE(self, nwkid, reconnect=True)
 
         if nwkid and self.ListOfDevices.get(nwkid, {}).get("Status") == "Leave":
-            self.log.logging("TransportZigpy", "Debug", f"zigpy_get_device({ieee}, {nwkid}) device in Leave status, treating as not found")
+            self.log.logging("TransportZigpy", "Debug", f"zigpy_get_device({ieee}, {nwkid}) device in Leave status, treating as not found", nwkid)
             return None
 
         if ieee_val := self.ListOfDevices.get(nwkid, {}).get("IEEE"):
@@ -968,11 +968,11 @@ class BasePlugin:
         elif nwkid_val := self.IEEE2NWK.get(ieee):
             nwkid = nwkid_val
         else:
-            self.log.logging("TransportZigpy", "Debug", f"zigpy_get_device({orig_ieee}({type(orig_ieee).__name__}), {orig_nwkid}({type(orig_nwkid).__name__})) NOT FOUND")
+            self.log.logging("TransportZigpy", "Debug", f"zigpy_get_device({orig_ieee}({type(orig_ieee).__name__}), {orig_nwkid}({type(orig_nwkid).__name__})) NOT FOUND", orig_nwkid)
             return None
 
         result = int(nwkid, 16), int(ieee, 16)
-        self.log.logging("TransportZigpy", "Debug", f"zigpy_get_device({orig_ieee}, {orig_nwkid}) returns {result[0]:04x} {result[1]:016x}")
+        self.log.logging("TransportZigpy", "Debug", f"zigpy_get_device({orig_ieee}, {orig_nwkid}) returns {result[0]:04x} {result[1]:016x}", nwkid)
         return result
 
 
@@ -1001,7 +1001,7 @@ class BasePlugin:
                 self.log.logging( "Command", "Log", "onCommand - Not yet ready, plugin not fully started, we drop the command")
             return
 
-        self.log.logging( "Command", "Debug", "onCommand - unit: %s, command: %s, level: %s, color: %s" % (Unit, Command, Level, Color) )
+        self.log.logging( "Command", "Debug", "onCommand - unit: %s, command: %s, level: %s, color: %s" % (Unit, Command, Level, Color), self.IEEE2NWK.get(DeviceID, DeviceID))
 
         # Let's check if this is End Node, or Group related.
         if DeviceID in self.IEEE2NWK:

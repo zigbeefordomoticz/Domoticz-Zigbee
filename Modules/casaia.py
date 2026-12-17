@@ -337,7 +337,7 @@ def casaia_AC211_check_irPairing(self, NwkId):
 
     if "Model" in self.ListOfDevices[NwkId]:
         if self.ListOfDevices[NwkId]["Model"] in ("AC211", "AC221", "CAC221"):
-            self.log.logging("CasaIA", "Debug", "casaia_check_irPairing - %s Send IR Pairing code" % NwkId)
+            self.log.logging("CasaIA", "Debug", "casaia_check_irPairing - %s Send IR Pairing code" % NwkId, NwkId)
 
             casaia_ac211_ir_pairing(self, NwkId)
             AC211_ReadPairingCodeRequest(self, NwkId)
@@ -355,7 +355,7 @@ def casaia_AC211_check_irPairing(self, NwkId):
 
 def restart_plugin_reset_ModuleIRCode(self, nwkid=None):
 
-    self.log.logging("CasaIA", "Debug", "casaia_check_irPairing %s " % nwkid)
+    self.log.logging("CasaIA", "Debug", "casaia_check_irPairing %s " % nwkid, nwkid)
     list_of_device_to_reset = (
         [
             nwkid,
@@ -370,7 +370,7 @@ def restart_plugin_reset_ModuleIRCode(self, nwkid=None):
             continue
         if DEVICE_ID not in self.ListOfDevices[x]["CASA.IA"]:
             continue
-        self.log.logging("CasaIA", "Log", "casaia_check_irPairing reseting %s " % x)
+        self.log.logging("CasaIA", "Log", "casaia_check_irPairing reseting %s " % x, nwkid)
         if "ModuleIRCode" in self.ListOfDevices[x]["CASA.IA"][DEVICE_ID]:
             self.ListOfDevices[x]["CASA.IA"][DEVICE_ID]["ModuleIRCode"] = "0000"
 
@@ -832,7 +832,7 @@ def get_ffac_endpoint(self, NwkId):
 
 
 def store_casaia_attribute(self, NwkId, Attribute, Value, device_id=None):
-    self.log.logging("CasaIA", "Debug", "store_casaia_attribute %s %s %s %s" % (NwkId, Attribute, Value, device_id))
+    self.log.logging("CasaIA", "Debug", "store_casaia_attribute %s %s %s %s" % (NwkId, Attribute, Value, device_id), NwkId)
     if "CASA.IA" not in self.ListOfDevices[NwkId]:
         self.ListOfDevices[NwkId]["CASA.IA"] = {}
     if device_id:

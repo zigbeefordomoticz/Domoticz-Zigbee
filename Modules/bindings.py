@@ -33,7 +33,7 @@ def bindGroup(self, ieee, ep, cluster, groupid):
         self.log.logging(
             "Binding",
             "Debug",
-            "bindGroup - Unknown nwkid: %s from ieee: %s, ep: %s, cluster: %s, groupId: %s" % (nwkid, ieee, ep, cluster, groupid),
+            "bindGroup - Unknown nwkid: %s from ieee: %s, ep: %s, cluster: %s, groupId: %s" % (nwkid, ieee, ep, cluster, groupid), nwkid,
         )
         return
 
@@ -41,7 +41,7 @@ def bindGroup(self, ieee, ep, cluster, groupid):
         self.log.logging(
             "Binding",
             "Debug",
-            "bindGroup - Cannot bind Coordinator from ieee: %s, ep: %s, cluster: %s, groupId: %s" % (ieee, ep, cluster, groupid),
+            "bindGroup - Cannot bind Coordinator from ieee: %s, ep: %s, cluster: %s, groupId: %s" % (ieee, ep, cluster, groupid), nwkid,
         )
         # we have to bind the ZiGate to a group
         return
@@ -74,7 +74,7 @@ def unbindGroup(self, ieee, ep, cluster, groupid):
         self.log.logging(
             "Binding",
             "Debug",
-            "unbindGroup - Unknown nwkid: %s from ieee: %s, ep: %s, cluster: %s, groupId: %s" % (nwkid, ieee, ep, cluster, groupid),
+            "unbindGroup - Unknown nwkid: %s from ieee: %s, ep: %s, cluster: %s, groupId: %s" % (nwkid, ieee, ep, cluster, groupid), nwkid,
         )
         return
 
@@ -83,7 +83,7 @@ def unbindGroup(self, ieee, ep, cluster, groupid):
         self.log.logging(
             "Binding",
             "Debug",
-            "unbindGroup - Cannot unbind Coordinator from ieee: %s, ep: %s, cluster: %s, groupId: %s" % (ieee, ep, cluster, groupid),
+            "unbindGroup - Cannot unbind Coordinator from ieee: %s, ep: %s, cluster: %s, groupId: %s" % (ieee, ep, cluster, groupid), nwkid,
         )
         return
 
@@ -334,7 +334,7 @@ def webBind(self, sourceIeee, sourceEp, destIeee, destEp, Cluster):
             "Binding",
             "Error",
             "---> unknown sourceEp: %s for sourceNwkid: %s" % (sourceEp, sourceNwkid),
-            None,
+            sourceNwkid,
             {"Error code": "BINDINGS-WEBBIND-03", "sourceEp": sourceEp, "sourceNwkid": sourceNwkid},
         )
         return
@@ -349,7 +349,7 @@ def webBind(self, sourceIeee, sourceEp, destIeee, destEp, Cluster):
             "Binding",
             "Error",
             "---> Cluster %s not find in %s --> %s" % (Cluster, sourceNwkid, self.ListOfDevices[sourceNwkid]["Ep"][sourceEp].keys()),
-            None,
+            sourceNwkid,
             {"Error code": "BINDINGS-WEBBIND-04", "sourceEp": sourceEp, "sourceNwkid": sourceNwkid, "Cluster": Cluster},
         )
         return
@@ -365,7 +365,7 @@ def webBind(self, sourceIeee, sourceEp, destIeee, destEp, Cluster):
             "Binding",
             "Error",
             "---> unknown destEp: %s for destNwkid: %s" % (destEp, destNwkid),
-            None,
+            destNwkid,
             {"Error code": "BINDINGS-WEBBIND-05", "sourceEp": sourceEp, "sourceNwkid": sourceNwkid, "destEp": destEp},
         )
         return

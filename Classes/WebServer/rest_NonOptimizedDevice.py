@@ -50,14 +50,14 @@ def non_optmize_device_configuration(self, verb, data, parameters):
 
 
 def construct_configuration_file(self, Nwkid):
-    self.logging("Debug", f"construct_configuration_file {Nwkid}")
+    self.logging("Debug", f"construct_configuration_file {Nwkid}", Nwkid)
     
     if Nwkid not in self.ListOfDevices:
-        self.logging("Error", f"rest_non_optimized_device_configuration - unknow device {Nwkid}")
+        self.logging("Error", f"rest_non_optimized_device_configuration - unknow device {Nwkid}", Nwkid)
         return {}
     
     model_name = self.ListOfDevices[ Nwkid ]["Model"] if "Model" in self.ListOfDevices[ Nwkid ] and self.ListOfDevices[ Nwkid ]["Model"] not in ( '', {}) else ""
-    self.logging("Debug", f"construct_configuration_file model_name {model_name}")
+    self.logging("Debug", f"construct_configuration_file model_name {model_name}", Nwkid)
     device = self.ListOfDevices[ Nwkid ]
     
     return {

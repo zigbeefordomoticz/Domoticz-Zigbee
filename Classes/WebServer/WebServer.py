@@ -1662,9 +1662,9 @@ class WebServer(object):
             _response["Data"] = json.dumps(_battEnv, sort_keys=True)
         return _response
       
-    def logging(self, logType, message):
+    def logging(self, logType, message, nwkid=None, context=None):
         if self.log:
-            self.log.logging("WebServer", logType, message)
+            self.log.logging("WebServer", logType, message, nwkid, context)
 
 def dummy_zdevice_name():
     
@@ -1683,7 +1683,7 @@ def validateJSON(self, jsonData, nwkid=None):
         if nwkid is not None:
             device_name = get_device_nickname(self, NwkId=nwkid)
             error_message = "validateJSON - Device: {}/{} - {}".format(device_name, nwkid, error_message)
-        self.logging("Error", error_message)
+        self.logging("Error", error_message, nwkid)
         return {}
     
 def decode_device_param(self, nwkid, param):
@@ -1714,7 +1714,7 @@ def decode_device_param(self, nwkid, param):
 
     _device_name = get_device_nickname(self, NwkId=nwkid)
     self.logging("Error", "When updating Device Management, Device: %s/%s got a wrong Parameter syntax for >%s< (%s) - %s.\n Make sure to use JSON syntax" % (
-        _device_name, nwkid, param, type(param), json_error))
+        _device_name, nwkid, param, type(param), json_error), nwkid)
     return None
 
 
