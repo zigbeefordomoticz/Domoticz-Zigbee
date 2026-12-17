@@ -38,6 +38,7 @@
 
 
 import struct
+import time
 
 from Modules.basicOutputs import raw_APS_request
 
@@ -47,7 +48,60 @@ from Modules.basicOutputs import raw_APS_request
 # - 2 short polls every 0,5 seconds,
 # - moreover we check-in every 5 minutes.
 
+from Modules.tools import get_and_inc_ZCL_SQN, get_device_config_param
 from Modules.zigateConsts import LEGRAND_REMOTES
+
+# While the device is being paired (interview, then one fast-poll period after its provisioning:
+# binds, Configure Reporting, reads), a Check-in is answered with a long fast poll and no stop.
+# The period, in seconds, is the device Param "PairingFastPollTimeout", else the plugin setting
+# of the same name, else this default (0x0FC0 quarter-seconds = 1008 s, about 17 minutes).
+# 0 disables it: Check-ins during pairing are then answered as after pairing.
+PAIRING_FAST_POLL_PARAMETER = "PairingFastPollTimeout"
+PAIRING_FAST_POLL_DEFAULT = 0x0FC0 // 4  # seconds
+PAIRING_FAST_POLL_MAX = 0xFFFF // 4  # seconds: the Fast Poll Timeout is a uint16 in quarter-seconds
+
+# After pairing, a Check-in is answered as ZHA does (PollControlClusterHandler): fast poll for 2 s,
+# set the long poll interval to 6 s, then Fast Poll Stop. Times in quarter-seconds.
+CHECKIN_FAST_POLL_TIMEOUT = 2 * 4
+CHECKIN_LONG_POLL_INTERVAL = 6 * 4
+
+# Manufacturer codes whose long poll interval is left as is (ZHA: IKEA)
+LONG_POLL_SKIP_MANUFACTURERS = ("117c",)
+
+
+def _fast_poll_seconds(value):
+    """A usable fast-poll period in seconds, or None."""
+    if isinstance(value, bool):
+        return None
+    try:
+        seconds = int(float(value))
+    except (TypeError, ValueError):
+        return None
+    return seconds if 0 <= seconds <= PAIRING_FAST_POLL_MAX else None
+
+
+def pairing_fast_poll_seconds(self, nwkid):
+    """Fast-poll period while pairing: device Param, else plugin setting, else the default."""
+    for source, value in (
+        ("device", get_device_config_param(self, nwkid, PAIRING_FAST_POLL_PARAMETER)),
+        ("plugin", self.pluginconf.pluginConf.get(PAIRING_FAST_POLL_PARAMETER)),
+    ):
+        if value is None:
+            continue
+        seconds = _fast_poll_seconds(value)
+        if seconds is not None:
+            return seconds
+        self.log.logging("PollControl", "Log", "%s %s %s: %r is not a number of seconds between 0 and %s, ignored" % (
+            nwkid, source, PAIRING_FAST_POLL_PARAMETER, value, PAIRING_FAST_POLL_MAX), nwkid)
+    return PAIRING_FAST_POLL_DEFAULT
+
+
+def is_pairing_window(self, nwkid, window):
+    device = self.ListOfDevices.get(nwkid, {})
+    if device.get("PairingInProgress"):
+        return True
+    pairing_time = device.get("PairingTime")
+    return isinstance(pairing_time, (int, float)) and (time.time() - pairing_time) <= window
 
 
 def receive_poll_cluster(self, srcnwkid, srcep, cluster, dstnwkid, dstep, Sqn, ManufacturerCode, Command, Data):
@@ -61,18 +115,23 @@ def receive_poll_cluster(self, srcnwkid, srcep, cluster, dstnwkid, dstep, Sqn, M
         model = self.ListOfDevices[srcnwkid]["Model"]
 
     self.log.logging( "PollControl", "Debug", "receive_poll_cluster %s/%s %s %s %s" % (srcnwkid, srcep, cluster, Command, Data))
-    if Command == "00":  # We receive a Poll Checking Command
+    if Command != "00":  # Only the Check-in command is handled
+        return
 
-        poll_checkin_response_command(self, Sqn, srcnwkid, srcep, ContinueFastPoll=True, DurationFastPoll=0xFC0)
-
+    pairing_fast_poll = pairing_fast_poll_seconds(self, srcnwkid)
+    if pairing_fast_poll and is_pairing_window(self, srcnwkid, pairing_fast_poll):
+        # Keep the device reachable while the plugin provisions it
+        poll_checkin_response_command(self, Sqn, srcnwkid, srcep, ContinueFastPoll=True, DurationFastPoll=pairing_fast_poll * 4)
         if model in LEGRAND_REMOTES:
-            Sqn = "%02x" % (int(Sqn, 16) + 1)
-            poll_fast_poll_stop(self, Sqn, srcnwkid, srcep)  # Stop Fast poll
+            poll_fast_poll_stop(self, get_and_inc_ZCL_SQN(self, srcnwkid), srcnwkid, srcep)
+        return
 
-        # Sqn = '%02x' %(int(Sqn,16) + 1)
-        # poll_set_long_poll_interval( self, Sqn, srcnwkid, srcep, NewLongPollInterval = 0x14)
-        # Sqn = '%02x' %(int(Sqn,16) + 1)
-        # poll_set_short_poll_interval( self, Sqn, srcnwkid, srcep, NewShortPollInterval = 0x2)
+    # After pairing: a short fast poll, the long poll interval, then stop fast polling so the
+    # device goes back to sleep instead of keeping its radio on.
+    poll_checkin_response_command(self, Sqn, srcnwkid, srcep, ContinueFastPoll=True, DurationFastPoll=CHECKIN_FAST_POLL_TIMEOUT)
+    if manuf not in LONG_POLL_SKIP_MANUFACTURERS and model not in LEGRAND_REMOTES:
+        poll_set_long_poll_interval(self, get_and_inc_ZCL_SQN(self, srcnwkid), srcnwkid, srcep, NewLongPollInterval=CHECKIN_LONG_POLL_INTERVAL)
+    poll_fast_poll_stop(self, get_and_inc_ZCL_SQN(self, srcnwkid), srcnwkid, srcep)
 
 
 def poll_checkin_command(self, Sqn, snwkid, ep):
@@ -100,10 +159,10 @@ def poll_checkin_command(self, Sqn, snwkid, ep):
     return
 
 
-def poll_checkin_response_command(self, Sqn, nwkid, ep, ContinueFastPoll=True, DurationFastPoll=0xFC0):
+def poll_checkin_response_command(self, Sqn, nwkid, ep, ContinueFastPoll=True, DurationFastPoll=PAIRING_FAST_POLL_DEFAULT * 4):
 
     # Poll Control: Check-in Response
-    # 0 quarterseconds ( 0xFC0 => 1 minute of Fast Polling)
+    # DurationFastPoll is in quarter-seconds (0xFC0 => 1008 s of Fast Polling); 0 => the device's own FastPollTimeout
 
     self.log.logging( "PollControl", "Debug", "poll_checkin_response_command %s/%s %s %s" % (nwkid, ep, ContinueFastPoll, DurationFastPoll))
 
@@ -143,7 +202,7 @@ def poll_set_long_poll_interval(self, Sqn, nwkid, ep, NewLongPollInterval=0x14):
     self.log.logging( "PollControl", "Debug", "poll_set_long_poll_interval %s/%s %s" % (nwkid, ep, NewLongPollInterval))
     cmd = "02"
 
-    NewLongPollInterval = "%08x" % (struct.unpack(">L", struct.pack("L", int("%08x" % NewLongPollInterval, 16)))[0])
+    NewLongPollInterval = struct.pack("<L", NewLongPollInterval).hex()  # uint32, little-endian
 
     if nwkid not in self.ListOfDevices:
         self.log.logging( "PollControl", "Error", " - nwkid: %s do not exist" % nwkid)

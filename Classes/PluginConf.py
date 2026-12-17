@@ -118,6 +118,7 @@ SETTINGS = {
             "ZiGateConfigureReporting": { "type": "bool","default": 1,"current": None,"restart": 0,"hidden": False,"Advanced": True,"ZigpyRadio": "", "Group": "ManufacturerModes", },
             "bindingDelay": { "type": "float","default": 0.75,"current": None,"restart": 0,"hidden": False,"Advanced": True, "Group": "PairingPace", "Unit": "s", "Min": 0, "Max": 5, "Step": 0.05, },
             "pairingCommandsDelay": { "type": "float","default": 0.0,"current": None,"restart": 0,"hidden": False,"Advanced": True, "Group": "PairingPace", "Unit": "s", "Min": 0, "Max": 5, "Step": 0.05, },
+            "PairingFastPollTimeout": { "type": "int", "default": 1008, "current": None, "restart": 0, "hidden": False, "Advanced": True, "Group": "PairingPace", "Unit": "s", "Min": 0, "Max": 16383, "Step": 1, },
         },
     },
     "WebInterface": {
