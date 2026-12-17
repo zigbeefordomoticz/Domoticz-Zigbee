@@ -202,7 +202,7 @@ def handle_ias_ace_command(self, Devices, nwkid, ep, sqn, model_name, command, p
     self.log.logging("IAS_ACE", "Debug", f"IAS ACE Command: {command} ({cmd_name}) Payload: {payload}")
 
     if not cmd_name:
-        self.log.logging("IAS_ACE", "Warn", f"Unknown IAS ACE command: {command} - {payload}")
+        self.log.logging("IAS_ACE", "Warning", f"Unknown IAS ACE command from {nwkid}/{ep}: {command}", nwkid)
         return
 
     if cmd_name == "Arm":
@@ -226,7 +226,8 @@ def handle_ias_ace_command(self, Devices, nwkid, ep, sqn, model_name, command, p
         get_panel_status_response(self, Devices, nwkid, ep, sqn)
 
     else:
-        self.log.logging("IAS_ACE", "Warn", f"Unhandled IAS ACE command: {cmd_name} ({command}) Payload: {payload}")
+        # Without the payload: the one of a Bypass holds the arm code
+        self.log.logging("IAS_ACE", "Warning", f"Unhandled IAS ACE command from {nwkid}/{ep}: {cmd_name} ({command})", nwkid)
 
 
 def handle_arm_command(self, Devices, nwkid, ep, sqn, arm_code, arm_desc, payload, is_ias_keyboard):

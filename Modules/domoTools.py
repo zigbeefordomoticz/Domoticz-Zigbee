@@ -405,11 +405,11 @@ def GetType(self, Addr, Ep):
                     Type = str(Type)
                 else:
                     self.log.logging(
-                        "WidgetLevel3", "Debug" "GetType - Found EpEmpty Type in DeviceConf for %s/%s" % (Addr, Ep), Addr
+                        "WidgetLevel3", "Debug", "GetType - Found EpEmpty Type in DeviceConf for %s/%s" % (Addr, Ep), Addr
                     )
             else:
                 self.log.logging(
-                    "WidgetLevel3", "Debug" "GetType - EpType not found in DeviceConf for %s/%s" % (Addr, Ep), Addr
+                    "WidgetLevel3", "Debug", "GetType - EpType not found in DeviceConf for %s/%s" % (Addr, Ep), Addr
                 )
         else:
             Type = self.DeviceConf[_Model]["Type"]

@@ -714,7 +714,7 @@ def disable_firmware_default_response(self, mode="00"):
     # Available as of Firmware 31e, it's allow to disable the disable the Default Response, and leave it to the plugin to send if needed.
 
     if mode not in ("00", "01"):
-        self.log.logging("BasicOutput", "Error", "disable_firmware_default_response unknown mode: %s", mode)
+        self.log.logging("BasicOutput", "Error", "disable_firmware_default_response unknown mode: %s" % mode)
         return
     zigate_firmware_default_response(self, mode)
     #sendZigateCmd(self, "0003", mode)

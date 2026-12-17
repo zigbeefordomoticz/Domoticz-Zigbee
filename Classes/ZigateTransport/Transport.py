@@ -236,7 +236,7 @@ class ZigateTransport(object):
                 self._connection = None
                 time.sleep(1.0)
         else:
-            self.loggilogging_transportng_send("Error", "---> Connection state: %s" % self._connection.Connected())
+            self.logging_transport("Error", "---> Connection state: %s" % self._connection.Connected())
             if self._connection.Connected():
                 self.logging_transport("Error", "--->Connection still exist !!! Need to shutdown")
                 self.close_cie_connection()
