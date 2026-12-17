@@ -199,7 +199,7 @@ from Classes.ZigpyTransport.plugin_encoders import (
     build_plugin_8047_frame_content, build_plugin_8048_frame_content)
 from Classes.ZigpyTransport.supervisor import zigpy_heartbeat_activity
 from Classes.ZigpyTransport.Transport import ZigpyTransport
-from Classes.ZigpyTransport.zigpySend import mark_reachable
+from Classes.ZigpyTransport.zigpySend import clear_not_reachable
 from Modules.maskKeys import mask_keys
 
 LOGGER = logging.getLogger(__name__)
@@ -1464,7 +1464,8 @@ def _sender_is_reachable(self, packet):
 
     The mark makes transport_request() drop the requests queued for the device (see
     is_skipped_as_not_reachable()). It is read and written in the zigpy loop only,
-    where packet_received() runs as well.
+    where packet_received() runs as well. Nothing is logged: a device that is heard may still
+    not receive, only an acknowledgement tells (see mark_reachable()).
     """
     transport = getattr(self, 'zigpy_running_ref', None)
     if transport is None or not transport._currently_not_reachable or packet.src.addr_mode != zigpy_t.AddrMode.NWK:
@@ -1474,7 +1475,7 @@ def _sender_is_reachable(self, packet):
         dev = super(type(self), self).get_device(None, packet.src.address)
     except KeyError:
         return
-    mark_reachable(transport, str(dev.ieee), packet.src.address.serialize()[::-1].hex())
+    clear_not_reachable(transport, str(dev.ieee))
 
 
 # ---------------------------------------------------------------------------

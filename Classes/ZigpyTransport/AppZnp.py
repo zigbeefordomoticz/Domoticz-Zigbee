@@ -195,6 +195,19 @@ class App_znp(zigpy_znp.zigbee.application.ControllerApplication):
         return Classes.ZigpyTransport.AppGeneric.packet_received(self,packet)
 
 
+    async def on_af_message(self, msg) -> None:
+        """
+        Note the router the frame came through, before zigpy-znp drops it.
+
+        Z-Stack gives the MAC source of each frame, the only sign of the parent of a device
+        that sends no route record. A broadcast is left out: any neighbour can relay it.
+        """
+        transport = getattr(self, "zigpy_running_ref", None)
+        if transport is not None and not msg.WasBroadcast:
+            transport._last_hops["%04x" % msg.SrcAddr] = "%04x" % msg.MacSrcAddr
+        await super().on_af_message(msg)
+
+
     async def set_zigpy_tx_power(self, power):
         self.log.logging("TransportZigpy", "Debug", "set_tx_power %s" %power)
         await self.set_tx_power(dbm=power)

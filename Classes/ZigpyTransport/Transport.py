@@ -74,7 +74,9 @@ class ZigpyTransport(object):
         self._concurrent_requests_semaphores_list = {}
         self._currently_waiting_requests_list = {}  
         self._currently_not_reachable = []
-        self._not_reachable_dropped = {}  # IEEE: requests dropped since the device was found not reachable
+        self._not_reachable_dropped = {}  # IEEE: requests dropped since the last one acknowledged
+        self._last_send_failure = {}  # IEEE: why the last failed send failed, for the log
+        self._last_hops = {}  # nwkid: router the last frame of the device came through, for the log (ZNP only)
 
         # Requests not sent since the radio link went down, 0 when the link is up
         self._radio_down_requests = 0

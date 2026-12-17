@@ -142,6 +142,7 @@ SNIPPET = textwrap.dedent(
         "meter": str(METER) in not_reachable,
         "other": str(OTHER) in not_reachable,
         "sent": sent,
+        "dropped": transport._not_reachable_dropped.get(str(METER)),
         "log": [m for level, m in logs if level == "Log"],
     }))
     """
@@ -164,8 +165,11 @@ def test_frame_of_a_not_reachable_device_clears_its_mark(case):
     assert outcome["sent"] == ["default_response", "gateway_status"]
 
 
-def test_number_of_dropped_requests_is_logged():
-    assert any("answers again: 3789 request(s)" in line for line in run("zcl")["log"])
+def test_a_frame_is_not_logged_as_an_acknowledgement():
+    # The device is heard, which does not tell that it receives: the count stays for the next ACK
+    outcome = run("zcl")
+    assert outcome["log"] == []
+    assert outcome["dropped"] == 3789
 
 
 def test_other_devices_keep_their_mark():
