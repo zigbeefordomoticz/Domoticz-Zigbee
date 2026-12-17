@@ -1,4 +1,4 @@
-import{$n as Y,An as Qe,Br as oL,Dn as Pu,Et as $,Hr as qJ,Jn as Wl,Jt as Fv,Ln as TD,Mn as RD,Ot as $u,Pn as S1,Pt as BR,Wn as VJ,Wt as Dd,Xn as X_,bn as Mv,br as hi,c as l,cn as JA,en as Gn,er as YD,ii as xC,jn as Qu,o as c,oi as xv,rn as He,rr as Yee,sn as ID,tr as YE,un as KD,ur as aL,vr as fy,wr as iL}from"./main-QLFB6GZY.js";var V=(n,d)=>d.role;function W(n,d){if(n&1&&(KD(0,`
+import{$n as Y,An as Qe,Br as oL,Dn as Pu,Et as $,Hr as qJ,Jn as Wl,Jt as Fv,Ln as TD,Mn as RD,Ot as $u,Pn as S1,Pt as BR,Wn as VJ,Wt as Dd,Xn as X_,bn as Mv,br as hi,c as l,cn as JA,en as Gn,er as YD,ii as xC,jn as Qu,o as c,oi as xv,rn as He,rr as Yee,sn as ID,tr as YE,un as KD,ur as aL,vr as fy,wr as iL}from"./main-TH7SUHVK.js";var V=(n,d)=>d.role;function W(n,d){if(n&1&&(KD(0,`
         `),Qu(1,`li`,5),iL(2,`translate`),KD(3,`
       `)),n&2){let r=d.$implicit,a=RD();xC(),xv(`innerHTML`,aL(2,1,r,a.links),BR)}}function G(n,d){if(n&1&&(KD(0,`
         `),Pu(1,`li`),KD(2),iL(3,`translate`),Mv(),KD(4,`
