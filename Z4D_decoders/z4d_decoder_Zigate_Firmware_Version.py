@@ -51,9 +51,9 @@ def _store_radio_identity(self):
     """Keep the identity reported by the radio in the coordinator record, next to 'Model'.
 
     'Model' is a family label taken from FIRMWARE_BRANCH ("Elelabs, ELR02x"), these are the
-    values of the radio itself ("Elelabs", "ELR023"). As for 'Model', they are set at each start
-    of the radio and not loaded from the database: a value not given is removed, so that nothing
-    is left from a previous coordinator.
+    values of the radio itself ("Elelabs", "ELR023"). They are set at each start of the radio. A
+    record loaded from the Domoticz database comes with the values of the previous start: a value
+    not given is removed, so that nothing is left from a previous coordinator.
     """
     if self.ControllerLink is None:
         return
