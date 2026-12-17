@@ -353,9 +353,11 @@ async def zigpy_request(
             f"tx_options={tx_options}, priority={priority}\n"
             f"  Exception={e}\n  Traceback:\n{traceback.format_exc()}"
         )
+        self._last_send_failure[str(device.ieee)] = "timeout"
         return (asyncio.TimeoutError, f"ZCL FAILURE: {e}")
 
     except zigpy.exceptions.DeliveryError as e:
+        self._last_send_failure[str(device.ieee)] = _send_failure_reason(e)
         self.log.logging(
             "TransportZigpy", "Debug",
             f"zigpy_request: Error sending packet\n"
@@ -369,6 +371,7 @@ async def zigpy_request(
         return (zigpy.exceptions.DeliveryError, f"ZCL FAILURE: {e}")
 
     except Exception as e:
+        self._last_send_failure[str(device.ieee)] = _send_failure_reason(e)
         self.log.logging(
             "TransportZigpy", _log_level_of_send_failure(self, app, e, nwkid),
             f"zigpy_request: Error sending packet\n"
@@ -383,6 +386,17 @@ async def zigpy_request(
 
     _radio_is_back(self)
     return (zigpy.zcl.foundation.Status.SUCCESS, "")
+
+
+def _send_failure_reason(exception):
+    """
+    Why a send failed, in a few words: the status given by the radio when there is one.
+
+    It tells a device that does not answer (APS_NO_ACK on ZNP) from one the coordinator has no
+    route to (NWK_NO_ROUTE).
+    """
+    status = getattr(exception, "status", None)
+    return getattr(status, "name", None) or str(exception) or type(exception).__name__
 
 
 def _radio_is_down(app, exception):
@@ -600,7 +614,8 @@ async def transport_request(
 
     async with _limit_concurrency(self, destination, sequence):
         if is_skipped_as_not_reachable(self, _ieee, _nwkid, sequence, pairing):
-            report_dropped_request(self, _ieee, _nwkid, Function, Cluster, sequence)
+            report_dropped_request(self, _ieee, _nwkid, Function, Cluster, sequence,
+                                   relays=getattr(destination, "relays", None))
             if _is_keep_alive(Profile, Cluster):
                 _log_keep_alive(self, _nwkid, f"{_ieee} skipped, device not reachable")
             return None
@@ -694,31 +709,65 @@ def handle_transport_result(self, Function, Cluster, sequence, result, ack_is_di
 
 def mark_reachable(self, ieee, nwkid):
     """
+    A device acknowledged a request: stop dropping the requests queued for it, and log how many were.
+    """
+    clear_not_reachable(self, ieee)
+    report_reachable_again(self, ieee, nwkid)
+
+
+def clear_not_reachable(self, ieee):
+    """
     A device acknowledged a request or sent a frame: stop dropping the requests queued for it.
 
     The acknowledgement alone is not enough. A device whose frames each ask for a ZCL Default
     Response, sent without APS ACK, and for an answer always has the answer queued behind the
     Default Response: the answer is dropped each time, so no acknowledgement ever comes.
+
+    A frame does not tell that the device receives. With no route to it, each of its frames is
+    followed by a failed send: the count of dropped requests is kept until an acknowledgement,
+    so that the failure is logged once and not after each frame.
     """
     if ieee in self._currently_not_reachable:
         self._currently_not_reachable.remove(ieee)
-    report_reachable_again(self, ieee, nwkid)
 
 
-def report_dropped_request(self, ieee, nwkid, function, cluster, sequence):
+def _path_from_device(self, nwkid, relays):
+    """
+    The path the frames of the device take to the coordinator, as far as it is known.
+
+    It is not the next hop of a request: the coordinator uses its own routing table, and the two
+    paths often differ. The last hop comes from the last frame (ZNP only), the relays from the
+    last route record, device side first.
+    """
+    last_hop = self._last_hops.get(nwkid)
+    if last_hop is None:
+        heard = "last hop unknown"
+    elif last_hop == nwkid:
+        heard = "last heard directly"
+    else:
+        heard = f"last heard through {last_hop}"
+
+    if relays is None:
+        return f"{heard}, no route record"
+    return f"{heard}, route record: {' > '.join('%04x' % relay for relay in relays) or 'direct'}"
+
+
+def report_dropped_request(self, ieee, nwkid, function, cluster, sequence, relays=None):
     """
     A request queued for a device found not reachable is dropped.
 
-    The first one of a burst is logged, the next ones only in Debug: report_reachable_again()
-    gives their number once the device answers.
+    The first one is logged, with the reason of the failure, the next ones only in Debug:
+    report_reachable_again() gives their number once the device acknowledges a request.
     """
     dropped = self._not_reachable_dropped.get(ieee, 0) + 1
     self._not_reachable_dropped[ieee] = dropped
     if dropped == 1:
         self.log.logging(
             "TransportZigpy", "Log",
-            f"Device {nwkid} ({ieee}) did not acknowledge a request: the requests queued for it are dropped "
-            f"until it answers again. First one: {function} cluster 0x{cluster:04x} sequence {sequence}",
+            f"Device {nwkid} ({ieee}) did not acknowledge a request "
+            f"({self._last_send_failure.get(ieee, 'reason unknown')}): the requests queued for it are dropped "
+            f"until it answers again. First one: {function} cluster 0x{cluster:04x} sequence {sequence}. "
+            f"From the device: {_path_from_device(self, nwkid, relays)}",
             nwkid,
         )
         return
@@ -731,12 +780,12 @@ def report_dropped_request(self, ieee, nwkid, function, cluster, sequence):
 
 
 def report_reachable_again(self, ieee, nwkid):
-    """A device found not reachable answers or sends again: log how many requests were dropped meanwhile."""
+    """A device found not reachable acknowledged a request again: log how many requests were dropped meanwhile."""
     dropped = self._not_reachable_dropped.pop(ieee, 0)
     if dropped:
         self.log.logging(
             "TransportZigpy", "Log",
-            f"Device {nwkid} ({ieee}) answers again: {dropped} request(s) were dropped while it was not reachable",
+            f"Device {nwkid} ({ieee}) acknowledges requests again: {dropped} request(s) were dropped meanwhile",
             nwkid,
         )
 
