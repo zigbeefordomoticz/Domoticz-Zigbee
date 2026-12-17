@@ -5,6 +5,7 @@ The logging rules of Group Management, checked on the source:
 
 - every Error passes a context, with a code declared in GRP_ERROR_CODES;
 - the codes are "GRP" + 4 digits, each declared once and used once;
+- the context of an Error says whether its id is a group or a device;
 - a log line of a function that receives a group passes an id, so that
   MatchingNwkId can filter on the group.
 
@@ -103,6 +104,23 @@ class TestErrorCodes:
         ]
 
         assert missing == []
+
+    @pytest.mark.parametrize("path", GROUP_SOURCES, ids=lambda path: path.name)
+    def test_the_context_says_what_the_id_is(self, path):
+        """The logger adds the record of the device with that id, unless it is the GroupId of the context."""
+        unnamed = []
+        for _, node in logging_calls(ast.parse(path.read_text())):
+            if not (isinstance(node.args[0], ast.Constant) and node.args[0].value == "Error"):
+                continue
+            about, context = node.args[2:4]
+            if isinstance(about, ast.Constant) and about.value is None:
+                continue
+            named = {key.value: ast.unparse(value) for key, value in zip(context.keys, context.values)}
+            key = "GroupId" if "GroupId" in named else "NwkId"
+            if named.get(key) != ast.unparse(about):
+                unnamed.append((node.lineno, ast.unparse(about), named))
+
+        assert unnamed == []
 
 
 class TestGroupIdInLogs:

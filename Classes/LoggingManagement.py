@@ -667,6 +667,14 @@ def device_infos(device):
     return json_safe(infos)
 
 
+def _is_group_id(nwkid, context):
+    """
+    Is the id the one of a group? Groups and devices share the same 4 hex digits: only the
+    caller knows, and an error about a group names it as the GroupId of its context.
+    """
+    return isinstance(context, Mapping) and nwkid is not None and context.get("GroupId") == nwkid
+
+
 def loggingBuildContext(self, thread_name, module, message, nwkid, context=None):
 
     _txt = self.PluginHealth.get("Txt", "Not Started")
@@ -681,7 +689,7 @@ def loggingBuildContext(self, thread_name, module, message, nwkid, context=None)
         "message": message,
     }
 
-    device = self.ListOfDevices.get(nwkid)
+    device = None if _is_group_id(nwkid, context) else self.ListOfDevices.get(nwkid)
     if isinstance(device, Mapping):
         _context["DeviceInfos"] = device_infos(device)
 
