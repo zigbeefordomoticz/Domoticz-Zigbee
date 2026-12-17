@@ -18,10 +18,13 @@ dispatches to the appropriate handler.  Special commands that affect
 the supervisor lifecycle (RESTART-ZIGPY-STACK, RESET-RADIO-COMMUNICATION)
 are also handled here.
 
-Public entry point: worker_loop(self)
+Public entry points:
+  worker_loop(self)          run on the zigpy event loop
+  wake_worker_loop(self)     called from any thread, once a command is in the queue
 """
 
 import asyncio
+import contextlib
 import json
 import queue
 import time
@@ -38,6 +41,10 @@ from Classes.ZigpyTransport.tools import handle_thread_error
 from Classes.ZigpyTransport.zigpySend import (log_exception, process_raw_command,
                                                properyly_display_data)
 
+# Seconds. The worker is woken up when a command is queued; this is how often it checks
+# the queue by itself, for what is queued without a wake-up (STOP) and for zigpy_running.
+QUEUE_CHECK_INTERVAL = 0.250
+
 
 # ---------------------------------------------------------------------------
 # Worker loop
@@ -51,6 +58,7 @@ async def worker_loop(self):
     and handles exceptions. Exits on "STOP" command or cancellation.
     """
     self.log.logging("TransportZigpy", "Debug", "worker_loop - ZigyTransport: worker_loop start.")
+    self._command_queued = asyncio.Event()
 
     try:
         while self.zigpy_running:
@@ -106,21 +114,39 @@ async def process_incoming_command(self, command_to_send):
         handle_thread_error(self, e, data)
 
 
+def wake_worker_loop(self):
+    """
+    Tell the worker loop that a command is in the writer_queue. Called from any thread.
+
+    Without it the command waits for the next check of the queue. This matters for the
+    Default Responses: Tuya devices send a report again after 200 ms without one.
+    """
+    if self.zigpy_loop is None or self._command_queued is None:
+        return
+
+    # RuntimeError: the loop is closed, there is no worker to wake up
+    with contextlib.suppress(RuntimeError):
+        self.zigpy_loop.call_soon_threadsafe(self._command_queued.set)
+
+
 async def get_next_command(self):
     """
     Asynchronously retrieves the next command from the writer_queue.
 
-    Polls at 100 ms intervals when empty; returns None if zigpy_running
-    is False or on any unexpected error.
+    When the queue is empty, waits for wake_worker_loop(), QUEUE_CHECK_INTERVAL at most.
+    Returns None if zigpy_running is False or on any unexpected error.
     """
     while True:
+        # Before looking at the queue: a command queued from here on sets it again
+        self._command_queued.clear()
         try:
             return self.writer_queue.get_nowait()
 
         except queue.Empty:
             if not self.zigpy_running:
                 return None
-            await asyncio.sleep(0.250)
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(self._command_queued.wait(), timeout=QUEUE_CHECK_INTERVAL)
 
         except Exception as e:
             self.log.logging("TransportZigpy", "Log", f"Error in get_next_command: {e}")
