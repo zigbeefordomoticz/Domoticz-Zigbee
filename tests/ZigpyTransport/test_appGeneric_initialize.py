@@ -165,7 +165,8 @@ HARNESS = textwrap.dedent(
         FakeApp.TX_POWER_LEFT_AT_0DBM_REPAIR = sc["repair_dbm"]
 
     if sc.get("green_power") and not sc.get("real_preload"):
-        AG._preload_devices_from_plugin_db = lambda self: self.calls.append("preload")
+        AG._preload_devices_from_plugin_db = lambda self: self.calls.append(
+            "preload:%s" % getattr(self, "devices_preloaded", False))
 
     app = FakeApp()
     if sc.get("real_preload"):
@@ -191,6 +192,7 @@ HARNESS = textwrap.dedent(
         except Exception as e:
             result["error"] = type(e).__name__
     result["calls"] = app.calls
+    result["devices_preloaded"] = getattr(app, "devices_preloaded", False)
     result["network_tx_power"] = app.state.network_info.tx_power if app.state.network_info is not None else None
     result["increments"] = app.increments
     result["logs"] = app.log.records
@@ -474,7 +476,7 @@ class TestGreenPowerListener:
         result = _run(green_power=True)
         assert result["error"] is None
         calls = result["calls"]
-        assert calls.index("preload") < calls.index("get_all_gp_devices") < calls.index("green_power.startup:0")
+        assert calls.index("preload:False") < calls.index("get_all_gp_devices") < calls.index("green_power.startup:0")
         assert _errors(result) == []
 
     def test_retry_with_a_restored_device_in_the_table(self):
@@ -487,3 +489,16 @@ class TestGreenPowerListener:
     def test_not_registered_without_green_power(self):
         result = _run()
         assert not any(c.startswith("add_listener") for c in result["calls"])
+
+
+# ─── Unknown devices are looked up once the plugin's devices are in the table ─
+
+class TestDevicesPreloaded:
+
+    def test_set_once_the_preload_is_done(self):
+        result = _run(green_power=True)
+        assert "preload:False" in result["calls"]
+        assert result["devices_preloaded"] is True
+
+    def test_not_set_when_the_network_does_not_start(self):
+        assert _run(network_formed=False, auto_form=False)["devices_preloaded"] is False

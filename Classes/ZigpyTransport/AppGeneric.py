@@ -43,7 +43,8 @@ The functions here override the following ControllerApplication methods:
     get_device()                — adds plugin DB fallback on zigpy cache miss
     handle_join()               — adds NWK sync and invalid IEEE filtering
     handle_leave()              — adds plugin 0x8048 frame delivery
-    handle_relays()             — adds debug logging
+    handle_relays()             — ignores unknown devices before the pre-load
+    _discover_unknown_device()  — no discovery before the pre-load
     permit_gp()                 — Green Power commissioning only when enabled
     packet_received()           — full routing override for plugin frame delivery
 
@@ -407,6 +408,7 @@ async def initialize(self, *, auto_form: bool = False, force_form: bool = False)
 
     # Preload devices from plugin DB before registering specific endpoints, so that the plugin device list is available during endpoint registration if needed (e.g. for deConz group membership restoration)
     _preload_devices_from_plugin_db(self)
+    self.devices_preloaded = True
 
     # Plugin only: Green Power devices from the plugin store, then green_power.startup()
     await restore_green_power_devices(self)
@@ -1240,7 +1242,10 @@ def handle_relays(self, nwk, relays) -> None:
     Handle receipt of a source-routing relay list for a device.
 
     Overrides ControllerApplication.handle_relays() with logging, then
-    delegates to the upstream implementation unchanged.
+    delegates to the upstream implementation. Until the plugin's devices are
+    pre-loaded, the relays of a device not in zigpy's table are ignored:
+    Z-Stack sends them as soon as the network is up, and upstream would report
+    each device as unknown. The next relay list of the device is taken.
 
     Args:
         nwk:    The 16-bit NWK address of the device whose relay list was
@@ -1248,7 +1253,36 @@ def handle_relays(self, nwk, relays) -> None:
         relays: The list of NWK addresses of intermediate relay devices.
     """
     self.log.logging("TransportZigpy", "Debug","handle_relays (0x%04x %s)" %(nwk, str(relays)))
+    if not _devices_preloaded(self) and not any(dev.nwk == nwk for dev in self.devices.values()):
+        self.log.logging("TransportZigpy", "Debug", "handle_relays 0x%04x ignored, devices not pre-loaded yet" % nwk)
+        return
     super(type(self),self).handle_relays(nwk, relays)
+
+
+def _devices_preloaded(self) -> bool:
+    """True once initialize() has put the plugin's devices in zigpy's table."""
+    return getattr(self, "devices_preloaded", False)
+
+
+async def _discover_unknown_device(self, nwk) -> None:
+    """
+    Ask the network for the IEEE address of a device with an unknown NWK address.
+
+    Overrides ControllerApplication._discover_unknown_device(), which upstream
+    starts as a task for a relay list or a packet of an unknown device. Until
+    the plugin's devices are pre-loaded every device is unknown, so nothing is
+    sent. The coordinator may not be in the table either: the broadcast would
+    fail on its own lookup, and zigpy (2.4.0 on) logs a failed task as an Error
+    with its traceback, out of reach of _zigpy_loop_exception_handler()
+    (zigpyThread.py).
+
+    Args:
+        nwk: The 16-bit NWK address to resolve.
+    """
+    if not _devices_preloaded(self):
+        self.log.logging("TransportZigpy", "Debug", "discovery of 0x%04x skipped, devices not pre-loaded yet" % nwk)
+        return
+    await super(type(self),self)._discover_unknown_device(nwk)
 
 
 async def permit_gp(self, time_s: int) -> None:
