@@ -108,14 +108,14 @@ def legrandReadRawAPS(self, Devices, srcNWKID, srcEp, ClusterID, dstNWKID, dstEP
         "Legrand",
         "Debug",
         "legrandReadRawAPS - Nwkid: %s Ep: %s, Cluster: %s, dstNwkid: %s, dstEp: %s, Payload: %s"
-        % (srcNWKID, srcEp, ClusterID, dstNWKID, dstEP, MsgPayload),
+        % (srcNWKID, srcEp, ClusterID, dstNWKID, dstEP, MsgPayload), srcNWKID,
     )
     # At Device Annoucement 0x00 and 0x05 are sent by device
     default_response, GlobalCommand, Sqn, ManufacturerCode, Command, Data = retreive_cmd_payload_from_8002(MsgPayload)
     self.log.logging(
         "Legrand",
         "Debug",
-        " NwkId: %s/%s Cluster: %s Command: %s Data: %s" % (srcNWKID, srcEp, ClusterID, Command, Data),
+        " NwkId: %s/%s Cluster: %s Command: %s Data: %s" % (srcNWKID, srcEp, ClusterID, Command, Data), srcNWKID,
     )
 
     if ClusterID == "0102" and Command == "00":  # No data (Cluster 0x0102)
@@ -137,7 +137,7 @@ def legrandReadRawAPS(self, Devices, srcNWKID, srcEp, ClusterID, dstNWKID, dstEP
         # IEEE of End Device (remote  )
         _ieee = "%08x" % struct.unpack("q", struct.pack(">Q", int(Data[0:16], 16)))[0]
         leftright = Data[16:18] if len(Data) == 18 else None
-        self.log.logging("Legrand", "Debug", "---> Decoding cmd 0x09 Ieee: %s leftright: %s" % (_ieee, leftright))
+        self.log.logging("Legrand", "Debug", "---> Decoding cmd 0x09 Ieee: %s leftright: %s" % (_ieee, leftright), srcNWKID)
         assign_group_membership_to_legrand_remote(self, srcNWKID, srcEp, leftright)
 
     elif ClusterID == "fc01" and Command == "0a":
@@ -147,7 +147,7 @@ def legrandReadRawAPS(self, Devices, srcNWKID, srcEp, ClusterID, dstNWKID, dstEP
         self.log.logging(
             "Legrand",
             "Debug",
-            "---> Decoding cmd: 0x0a Group: %s, Ieee: %s Code: %s" % (LegrandGroupMemberShip, _ieee, _code),
+            "---> Decoding cmd: 0x0a Group: %s, Ieee: %s Code: %s" % (LegrandGroupMemberShip, _ieee, _code), srcNWKID,
         )
         status = "00"
         send_legrand_command(self, Sqn, srcNWKID, srcEp, ClusterID, "10", status + _code + _ieee)
@@ -191,7 +191,7 @@ def assign_group_membership_to_legrand_remote(self, NwkId, Ep, leftright=None):
     if leftright:
         cmd = "0c"
         self.log.logging(
-            "Legrand", "Debug", "assign_group_membership_to_legrand_remote %s lefright: %s" % (NwkId, leftright)
+            "Legrand", "Debug", "assign_group_membership_to_legrand_remote %s lefright: %s" % (NwkId, leftright), NwkId
         )
 
     # The membership endpoint identifies the gang; Ep below stays the endpoint the
@@ -245,7 +245,7 @@ def send_legrand_command(self, sqn, nwkid, ep, cluster_id, cmd, data):
     Handles the command processing for Legrand devices.
     """
 
-    self.log.logging("Legrand", "Debug", f"send_legrand_command Cmd: {cmd} Data: {data}")
+    self.log.logging("Legrand", "Debug", f"send_legrand_command Cmd: {cmd} Data: {data}", nwkid)
 
     if cmd == "00":
         # Read Attribute received
@@ -290,7 +290,7 @@ def _send_raw_aps_request(self, nwkid, ep, ClusterID, payload):
         ackIsDisabled=is_ack_tobe_disabled(self, nwkid),
         highpriority=True,
     )
-    self.log.logging("Legrand", "Log", f"loggingLegrand - Nwkid: {nwkid}/{ep} Cluster: {ClusterID}, Payload: {payload}")
+    self.log.logging("Legrand", "Log", f"loggingLegrand - Nwkid: {nwkid}/{ep} Cluster: {ClusterID}, Payload: {payload}", nwkid)
 
 
 def rejoin_legrand_reset(self):
@@ -362,7 +362,7 @@ def legrand_fc01(self, nwkid, command, on_off):
 
     # Validate command
     if command not in LEGRAND_COMMAND_NAME:
-        self.log.logging("Legrand", "Error", f"Unknown Legrand command {command}")
+        self.log.logging("Legrand", "Error", f"Unknown Legrand command {command}", nwkid)
         return
 
     legrand_features = get_legrand_cluster_fc01_features(self, nwkid)
@@ -508,7 +508,7 @@ def legrand_fc40(self, nwkid, Mode):
     }
 
     if Mode not in CABLE_OUTLET_MODE:
-        self.log.logging( "Legrand", "Error", " Bad Mode : %s for %s" % (Mode, nwkid))
+        self.log.logging( "Legrand", "Error", " Bad Mode : %s for %s" % (Mode, nwkid), nwkid)
         return
 
     Hattribute = "0000"
@@ -885,7 +885,7 @@ def legrand_remote_switch_8085(self, Devices, MsgSrcAddr, MsgEP, MsgClusterId, M
     elif TYPE_ACTIONS[step_mod] == "stop":
         selector = TYPE_ACTIONS[step_mod]
     else:
-        self.log.logging( "Legrand", "Error", "Decode8085 - Unknown state for %s step_mod: %s up_down: %s" % (MsgSrcAddr, step_mod, up_down))
+        self.log.logging( "Legrand", "Error", "Decode8085 - Unknown state for %s step_mod: %s up_down: %s" % (MsgSrcAddr, step_mod, up_down), MsgSrcAddr)
         return
 
     self.log.logging("Input", "Debug", "Decode8085 - Legrand selector: %s" % selector, MsgSrcAddr)

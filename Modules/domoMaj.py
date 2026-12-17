@@ -226,7 +226,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
 
         ampere1, ampere2, ampere3 = retrieve_data_from_current(self, Devices, device_id_ieee, device_unit, prev_nValue, prev_sValue, "0;0;0")
         if ampere2 == ampere3 == '65535.0':
-            self.log.logging(["Widget", "Electric"], "Debug", "------>  Something going wrong ..... ampere %s %s %s" %(ampere1, ampere2, ampere3))
+            self.log.logging(["Widget", "Electric"], "Debug", "------>  Something going wrong ..... ampere %s %s %s" %(ampere1, ampere2, ampere3), NwkId)
             ampere2 = '0.0'
             ampere3 = '0.0'
         ampere = round(float(value), 2)
@@ -420,7 +420,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
 
         elif (WidgetType == "Meter" and Attribute_ == "") or (WidgetType == "Power" and ClusterId == "000c"):  # kWh
             # We receive Instant
-            self.log.logging(["Widget","Electric"], "Debug", f"- {device_id_ieee} {device_unit} Instant Power via Attribute: '{Attribute_}' received {value}")
+            self.log.logging(["Widget","Electric"], "Debug", f"- {device_id_ieee} {device_unit} Instant Power via Attribute: '{Attribute_}' received {value}", NwkId)
             process_instant_power(self, model_name, WidgetType, Attribute_, value, Devices, device_id_ieee, device_unit, prev_nValue, prev_sValue, NwkId, Ep, BatteryLevel, SignalLevel)
 
     if ClusterType == "WaterCounter" and WidgetType == "WaterCounter":
@@ -563,7 +563,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, sValue, BatteryLevel, SignalLevel)
 
     if ClusterType == "FanControl" and WidgetType == "FanControl" and model_name in ( "Aidoo Zigbee", ):
-        self.log.logging([ "Widget" "Thermostats"], "Debug", f"FanControl Value: {value} ({type(value)})")
+        self.log.logging([ "Widget" "Thermostats"], "Debug", f"FanControl Value: {value} ({type(value)})", NwkId)
         FAN_MODE = {
             0: (0, "00"),  # Off
             1: (2, "20"),  # Low
@@ -573,7 +573,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
         }
         if value in FAN_MODE:
             nValue, sValue = FAN_MODE[value]
-            self.log.logging([ "Widget" "Thermostats"], "Debug", f"FanControl Value: {value} -> {nValue}:{sValue}")
+            self.log.logging([ "Widget" "Thermostats"], "Debug", f"FanControl Value: {value} -> {nValue}:{sValue}", NwkId)
             update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel)
         return
 
@@ -705,7 +705,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
             if "ThermoMode_2" not in SWITCH_SELECTORS:
                 return
             if value not in SWITCH_SELECTORS["ThermoMode_2"]:
-                self.log.logging("Widget", "Error", "Unknown TermoMode2 value: %s" % value)
+                self.log.logging("Widget", "Error", "Unknown TermoMode2 value: %s" % value, NwkId)
                 return
             nValue = SWITCH_SELECTORS["ThermoMode_2"][value][0]
             sValue = SWITCH_SELECTORS["ThermoMode_2"][value][1]
@@ -923,12 +923,12 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
 
         if WidgetType == "Temp":
             NewSvalue = str(round(value + adjvalue, 1))
-            self.log.logging(["Widget", "Temperature"], "Debug", "------>  Temp update: %s" % (NewSvalue))
+            self.log.logging(["Widget", "Temperature"], "Debug", "------>  Temp update: %s" % (NewSvalue), NwkId)
             update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, NewSvalue, BatteryLevel, SignalLevel)
 
         elif WidgetType == "Temp+Hum":
             NewSvalue = f"{round(value + adjvalue, 1)};{current_humi};{current_hum_stat}"
-            self.log.logging(["Widget", "Temperature", "Humidity"], "Debug", "------>  Temp+Hum update:  %s" % (NewSvalue))
+            self.log.logging(["Widget", "Temperature", "Humidity"], "Debug", "------>  Temp+Hum update:  %s" % (NewSvalue), NwkId)
             update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, NewSvalue, BatteryLevel, SignalLevel)
 
         elif WidgetType == "Temp+Hum+Baro":
@@ -950,17 +950,17 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
 
         if WidgetType == "Humi":
             NewSvalue = "%s" % humi_status
-            self.log.logging(["Widget", "Humidity"], "Debug", "------>  Humi update: %s - %s" % (value, NewSvalue))
+            self.log.logging(["Widget", "Humidity"], "Debug", "------>  Humi update: %s - %s" % (value, NewSvalue), NwkId)
             update_domoticz_widget(self, Devices, device_id_ieee, device_unit, int(value), NewSvalue, BatteryLevel, SignalLevel)
 
         elif WidgetType == "Temp+Hum":
             NewSvalue = f"{current_temp};{value};{humi_status}"
-            self.log.logging(["Widget", "Temperature", "Humidity"], "Debug", "------>  Temp+Hum update: %s" % (NewSvalue))
+            self.log.logging(["Widget", "Temperature", "Humidity"], "Debug", "------>  Temp+Hum update: %s" % (NewSvalue), NwkId)
             update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, NewSvalue, BatteryLevel, SignalLevel)
 
         elif WidgetType == "Temp+Hum+Baro":
             NewSvalue = f"{current_temp};{value};{humi_status};{current_baro};{current_baro_forecast}"
-            self.log.logging(["Widget", "Temperature", "Humidity", "Barometer"], "Debug", "------>  Temp+Hum+Baro update: %s" % (NewSvalue))
+            self.log.logging(["Widget", "Temperature", "Humidity", "Barometer"], "Debug", "------>  Temp+Hum+Baro update: %s" % (NewSvalue), NwkId)
             update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, NewSvalue, BatteryLevel, SignalLevel)
 
     if ClusterType == "Baro" and WidgetType in ("Baro", "Temp+Hum+Baro"):
@@ -981,14 +981,14 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
 
         elif WidgetType == "Temp+Hum+Baro":
             NewSvalue = f"{current_temp};{current_humi};{current_hum_stat};{baroValue};{Bar_forecast}"
-            self.log.logging(["Widget", "Temperature", "Humidity", "Barometer"], "Debug", "------>  Temp+Hum+Baro update: %s" % (NewSvalue))
+            self.log.logging(["Widget", "Temperature", "Humidity", "Barometer"], "Debug", "------>  Temp+Hum+Baro update: %s" % (NewSvalue), NwkId)
             update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, NewSvalue, BatteryLevel, SignalLevel)
 
     if "BSO-Orientation" in cluster_types and WidgetType == "BSO-Orientation":
         nValue = 1 + (round(int(value, 16) / 10))
         nValue = min(nValue, 10)
         sValue = str(nValue * 10)
-        self.log.logging("Widget", "Debug", " BSO-Orientation Angle: 0x%s/%s Converted into nValue: %s sValue: %s" % (value, int(value, 16), nValue, sValue))
+        self.log.logging("Widget", "Debug", " BSO-Orientation Angle: 0x%s/%s Converted into nValue: %s sValue: %s" % (value, int(value, 16), nValue, sValue), NwkId)
         update_domoticz_widget(self, Devices, device_id_ieee, device_unit, nValue, sValue, BatteryLevel, SignalLevel)
         return
 
@@ -1057,7 +1057,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
     if WidgetType == "KeypadFeedback":
         # do nothing, as this is only feedback frm Domoticz command
         self.log.logging("Widget", "Debug", "do nothing, as this is only feedback frm Domoticz command for %s/%s %s %s %s %s %s" %(
-            NwkId, Ep, model_name, ClusterId, ClusterType, WidgetType, value))
+            NwkId, Ep, model_name, ClusterId, ClusterType, WidgetType, value), NwkId)
         return
 
     if (
@@ -1286,12 +1286,12 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
             and self.ListOfDevices[NwkId]["Ep"][WidgetEp]["0201"]["001c"] == 0x00
         ):
             # Thermo mode is Off, let's switch off Wing and Fan
-            self.log.logging("Widget", "Debug", "------> Switch off as System Mode is Off")
+            self.log.logging("Widget", "Debug", "------> Switch off as System Mode is Off", NwkId)
             update_domoticz_widget(self, Devices, device_id_ieee, device_unit, 0, "00", BatteryLevel, SignalLevel)
 
         else:
             if WidgetType in SWITCH_SELECTORS and value in SWITCH_SELECTORS[WidgetType]:
-                self.log.logging("Widget", "Debug", "------> Auto Update %s" % str(SWITCH_SELECTORS[WidgetType][value]))
+                self.log.logging("Widget", "Debug", "------> Auto Update %s" % str(SWITCH_SELECTORS[WidgetType][value]), NwkId)
 
                 selector_values = SWITCH_SELECTORS[WidgetType][value]
 
@@ -1304,7 +1304,7 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
                 else:
                     self.log.logging("Widget", "Error", f"------> len(SWITCH_SELECTORS[{WidgetType}][{value}]) == {len(selector_values)}", NwkId)
             else:
-                self.log.logging("Widget", "Debug", f"------> Auto Update requested for NwkId: {NwkId} {ClusterType} {WidgetType} {value} not found in SWITCH_SELECTORS")
+                self.log.logging("Widget", "Debug", f"------> Auto Update requested for NwkId: {NwkId} {ClusterType} {WidgetType} {value} not found in SWITCH_SELECTORS", NwkId)
 
     if "WindowCovering" in cluster_types and WidgetType == "ShutterCalibration" and Attribute_ == "f001":
         # Shutter Calibration
@@ -2220,23 +2220,23 @@ def _retreive_instant_power(self, NwkId, Ep):
     instant_power_cluster = get_deviceconf_parameter_value(self, model_name, "InstantPowerCluster")
     instant_power_attribute = get_deviceconf_parameter_value(self, model_name, "InstantPowerAttribute")
     
-    self.log.logging("Widget", "Debug", f"_retreive_instant_power {NwkId} {model_name} {instant_power_cluster}/{instant_power_attribute}")
+    self.log.logging("Widget", "Debug", f"_retreive_instant_power {NwkId} {model_name} {instant_power_cluster}/{instant_power_attribute}", NwkId)
     if instant_power_cluster and instant_power_attribute:
         return ep_data.get( instant_power_cluster, {}).get( instant_power_attribute)
     
     # Based on legacy.
     if "0702" in ep_data and "0400" in ep_data["0702"]:
-        self.log.logging(["Widget", "Electric"], "Debug", f"_retreive_instant_power {NwkId} returning based on 0702/0400")
+        self.log.logging(["Widget", "Electric"], "Debug", f"_retreive_instant_power {NwkId} returning based on 0702/0400", NwkId)
         return round(float(ep_data["0702"]["0400"]), 2)
 
     if "0b04" not in ep_data:
         return 0
     
     if "050b" in ep_data["0b04"]:
-        self.log.logging(["Widget", "Electric"], "Debug", f"_retreive_instant_power {NwkId} returning based on 0b04/050b")
+        self.log.logging(["Widget", "Electric"], "Debug", f"_retreive_instant_power {NwkId} returning based on 0b04/050b", NwkId)
         return round(float(ep_data["0b04"]["050b"]), 2)
 
-    self.log.logging("Widget", "Debug", f"_retreive_instant_power {NwkId} {model_name} not found !!!! returning None")
+    self.log.logging("Widget", "Debug", f"_retreive_instant_power {NwkId} {model_name} not found !!!! returning None", NwkId)
     return None 
 
 

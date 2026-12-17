@@ -10,14 +10,14 @@ def Decode8141(self, Devices, MsgData, MsgLQI):
     MsgAttID = MsgData[4:8]
     MsgAttFlag = MsgData[8:10]
 
-    self.log.logging('Input', 'Log', f'Decode8141 - Attribute Discovery Extended Response - MsgComplete: {MsgComplete} AttType: {MsgAttType} Attribute: {MsgAttID} Flag: {MsgAttFlag}')
+    self.log.logging('Input', 'Log', f'Decode8141 - Attribute Discovery Extended Response - MsgComplete: {MsgComplete} AttType: {MsgAttType} Attribute: {MsgAttID} Flag: {MsgAttFlag}', MsgData[10:14])
 
     if len(MsgData) > 10:
         MsgSrcAddr = MsgData[10:14]
         MsgSrcEp = MsgData[14:16]
         MsgClusterID = MsgData[16:20]
 
-        self.log.logging('Input', 'Log', f'Decode8141 - Attribute Discovery Extended Response - MsgComplete: {MsgComplete} AttType: {MsgAttType} Attribute: {MsgAttID} Flag: {MsgAttFlag}')
+        self.log.logging('Input', 'Log', f'Decode8141 - Attribute Discovery Extended Response - MsgComplete: {MsgComplete} AttType: {MsgAttType} Attribute: {MsgAttID} Flag: {MsgAttFlag}', MsgSrcAddr)
 
         if MsgSrcAddr not in self.ListOfDevices:
             if not zigpy_plugin_sanity_check(self, MsgSrcAddr):

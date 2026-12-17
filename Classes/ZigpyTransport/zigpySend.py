@@ -86,7 +86,7 @@ def _get_destination(self, NwkId, addressmode, Profile, Cluster, sEp, dEp, seque
             destination = self.app.get_device(nwk=t.NWK(int(NwkId, 16)))
         except KeyError:
             self.log.logging("TransportZigpy", "Log",
-                             f"_get_destination unable to get destination. Nwkid {NwkId} AddrMode {addressmode}")
+                             f"_get_destination unable to get destination. Nwkid {NwkId} AddrMode {addressmode}", NwkId)
             destination = None
         return destination, "Unicast"
 
@@ -95,7 +95,7 @@ def _get_destination(self, NwkId, addressmode, Profile, Cluster, sEp, dEp, seque
         return self.app.get_device(nwk=t.NWK(int(NwkId, 16))), "Unicast"
 
     self.log.logging("TransportZigpy", "Error",
-                     f"_get_destination wrong address mode {addressmode} NwkId {NwkId}")
+                     f"_get_destination wrong address mode {addressmode} NwkId {NwkId}", NwkId)
     return None, None
 
 
@@ -124,7 +124,7 @@ async def process_raw_command(self, data, AckIsDisable=False, Sqn=None, delayAft
                      f"process_raw_command: ready to request Function: {Function} NwkId: {NwkId}/{dEp} "
                      f"Cluster: {Cluster} Seq: {sequence} Payload: {payload.hex()} "
                      f"AddrMode: {addressmode} AckIsDisable: {AckIsDisable} Sqn: {Sqn}, "
-                     f"Delay: {delay}, delayAfterSent {delayAfterSent}, Extended_TO: {extended_timeout}")
+                     f"Delay: {delay}, delayAfterSent {delayAfterSent}, Extended_TO: {extended_timeout}", NwkId)
 
     destination, transport_needs = _get_destination(self, NwkId, addressmode, Profile, Cluster,
                                                     sEp, dEp, sequence, payload)
@@ -157,12 +157,12 @@ async def process_raw_command(self, data, AckIsDisable=False, Sqn=None, delayAft
     handler = handlers.get(key)
     if handler is None:
         self.log.logging("TransportZigpy", "Error",
-                         f"process_raw_command: unhandled transport '{transport_needs}' addrmode {addressmode}")
+                         f"process_raw_command: unhandled transport '{transport_needs}' addrmode {addressmode}", NwkId)
         return
 
     result, msg = await handler()
     self.log.logging("TransportZigpy", "Debug",
-                     f"process_raw_command completed: {destination} result={result} msg={msg}")
+                     f"process_raw_command completed: {destination} result={result} msg={msg}", NwkId)
 
 
 # ---------------------------------------------------------------------------
@@ -179,7 +179,7 @@ async def send_broadcast_command(self, Profile, Cluster, sEp, dEp, sequence, pay
 async def send_multicast_command(self, NwkId, Profile, Cluster, sEp, sequence, payload):
     """Sends a multicast Zigbee command to a group via app.mrequest."""
     destination = int(NwkId, 16)
-    self.log.logging("TransportZigpy", "Debug", f"send_multicast_command Multicast: {destination}")
+    self.log.logging("TransportZigpy", "Debug", f"send_multicast_command Multicast: {destination}", NwkId)
     result, msg = await self.app.mrequest(destination, Profile, Cluster, sEp, sequence, payload)
     await asyncio.sleep(2 * WAITING_TIME_BETWEEN_REQUESTS)
     return result, msg
@@ -201,7 +201,7 @@ async def send_unicast_command(self, destination, Profile, Cluster, sEp, dEp, se
 
     self.log.logging("TransportZigpy", "Debug",
                      f"send_unicast_command Unicast destination: {destination} Profile: {Profile} "
-                     f"Cluster: {Cluster} sEp: {sEp} dEp: {dEp} Seq: {sequence} Payload: {payload_hex}")
+                     f"Cluster: {Cluster} sEp: {sEp} dEp: {dEp} Seq: {sequence} Payload: {payload_hex}", destination.nwk.serialize()[::-1].hex())
 
     try:
         task = asyncio.create_task(
@@ -212,7 +212,7 @@ async def send_unicast_command(self, destination, Profile, Cluster, sEp, dEp, se
             name=f"send_unicast_command-{Function}-{destination}-{Cluster}-{Sqn}"
         )
     except (TypeError, ValueError, RuntimeError) as e:
-        self.log.logging("TransportZigpy", "Error", f"Failed to create task: {e}")
+        self.log.logging("TransportZigpy", "Error", f"Failed to create task: {e}", destination.nwk.serialize()[::-1].hex())
         self.statistics._ackKO += 1
         return ERROR_TASK_CREATION_FAILED, str(e)
 
@@ -288,10 +288,10 @@ async def zigpy_request(
         "TransportZigpy", "Debug",
         f"zigpy_request called with: device={device}, profile={profile}, cluster={cluster}, "
         f"src_ep={src_ep}, dst_ep={dst_ep}, sequence={sequence}, data={data}, "
-        f"ack_is_disable={ack_is_disable}, use_ieee={use_ieee}, extended_timeout={extended_timeout}"
+        f"ack_is_disable={ack_is_disable}, use_ieee={use_ieee}, extended_timeout={extended_timeout}", device.nwk.serialize()[::-1].hex()
     )
     if self.app is None:
-        self.log.logging("TransportZigpy", "Log", "zigpy_request: app is None, cannot send packet")
+        self.log.logging("TransportZigpy", "Log", "zigpy_request: app is None, cannot send packet", device.nwk.serialize()[::-1].hex())
         return (zigpy.zcl.foundation.Status.FAILURE, "ZCL FAILURE: app is None")
 
     # The supervisor replaces self.app on a stack restart, which can happen during the send
@@ -351,7 +351,7 @@ async def zigpy_request(
             f"data={data.hex() if isinstance(data, (bytes, bytearray)) else data}\n"
             f"  extended_timeout={extended_timeout}, source_route={source_route}, "
             f"tx_options={tx_options}, priority={priority}\n"
-            f"  Exception={e}\n  Traceback:\n{traceback.format_exc()}"
+            f"  Exception={e}\n  Traceback:\n{traceback.format_exc()}", nwkid
         )
         return (asyncio.TimeoutError, f"ZCL FAILURE: {e}")
 
@@ -364,7 +364,7 @@ async def zigpy_request(
             f"data={data.hex() if isinstance(data, (bytes, bytearray)) else data}\n"
             f"  extended_timeout={extended_timeout}, source_route={source_route}, "
             f"tx_options={tx_options}, priority={priority}\n"
-            f"  Exception={e}\n  Traceback:\n{traceback.format_exc()}"
+            f"  Exception={e}\n  Traceback:\n{traceback.format_exc()}", nwkid
         )
         return (zigpy.exceptions.DeliveryError, f"ZCL FAILURE: {e}")
 
@@ -377,7 +377,7 @@ async def zigpy_request(
             f"data={data.hex() if isinstance(data, (bytes, bytearray)) else data}\n"
             f"  extended_timeout={extended_timeout}, source_route={source_route}, "
             f"tx_options={tx_options}, priority={priority}\n"
-            f"  Exception={e}\n  Traceback:\n{traceback.format_exc()}"
+            f"  Exception={e}\n  Traceback:\n{traceback.format_exc()}", nwkid
         )
         return (zigpy.exceptions.DeliveryError, f"ZCL FAILURE: {e}")
 
@@ -548,14 +548,14 @@ def is_skipped_as_not_reachable(self, ieee, nwkid, sequence, pairing):
         self.log.logging(
             "TransportZigpy", "Debug",
             f"transport_request: Request {sequence} sent although the device is not reachable: pairing. "
-            f"NwkId: {nwkid} IEEE: {ieee}"
+            f"NwkId: {nwkid} IEEE: {ieee}", nwkid
         )
         return False
 
     self.log.logging(
         "TransportZigpy", "Debug",
         f"transport_request: Request {sequence} skipped. Device not reachable: "
-        f"NwkId: {nwkid} IEEE: {ieee}"
+        f"NwkId: {nwkid} IEEE: {ieee}", nwkid
     )
     return True
 
@@ -591,11 +591,11 @@ async def transport_request(
         return None
 
     if Profile == 0x0000 and Cluster == 0x0005 and _ieee and _ieee[:8] in DELAY_FOR_VERY_KEY:
-        self.log.logging("TransportZigpy", "Debug", f"Delaying for key verification for {_ieee}")
+        self.log.logging("TransportZigpy", "Debug", f"Delaying for key verification for {_ieee}", _nwkid)
         delay = delay or VERIFY_KEY_DELAY
 
     if delay:
-        self.log.logging("TransportZigpy", "Debug", f"transport_request: delay for {delay} seconds")
+        self.log.logging("TransportZigpy", "Debug", f"transport_request: delay for {delay} seconds", _nwkid)
         await asyncio.sleep(delay)
 
     async with _limit_concurrency(self, destination, sequence):
@@ -636,7 +636,7 @@ async def _send_request(
     # request_priority(PacketPriority.LOW) for the same reason.
     packet_priority = t.PacketPriority.LOW if cluster == 0x0019 else t.PacketPriority.NORMAL
 
-    self.log.logging("TransportZigpy", "Debug", f"_send_request: {function} {common_log_info}")
+    self.log.logging("TransportZigpy", "Debug", f"_send_request: {function} {common_log_info}", nwkid)
     try:
         result, _ = await zigpy_request(
             self, destination, profile, cluster,
@@ -650,7 +650,7 @@ async def _send_request(
     except Exception as e:
         self.log.logging("TransportZigpy", "Log",
                          f"Warning while submitting - {function} {common_log_info} "
-                         f"Exception: '{e}' ({type(e).__name__})")
+                         f"Exception: '{e}' ({type(e).__name__})", nwkid)
         self.statistics._ackKO += 1
         handle_transport_result(self, function, cluster, sequence, 0xB6,
                                 ack_is_disable, extended_timeout, ieee, nwkid, destination.lqi)
@@ -663,12 +663,12 @@ async def _send_request(
                           self.pluginconf.pluginConf.get("DelayAfterCommandSent", 0))
     if delay_after_cmd > 0:
         self.log.logging("TransportZigpy", "Debug",
-                         f"sleeping {delay_after_cmd} as per configured!!")
+                         f"sleeping {delay_after_cmd} as per configured!!", nwkid)
         await asyncio.sleep(delay_after_cmd)
 
     handle_transport_result(self, function, cluster, sequence, result,
                             ack_is_disable, extended_timeout, ieee, nwkid, destination.lqi)
-    self.log.logging("TransportZigpy", "Debug", f"_send_request: result: {result}")
+    self.log.logging("TransportZigpy", "Debug", f"_send_request: result: {result}", nwkid)
     return result
 
 
@@ -746,7 +746,7 @@ def push_APS_ACK_NACKto_plugin(self, nwkid, Cluster, sequence, result, lqi):
     Forwards APS ACK/NACK status to the plugin via forwarder_queue (frame 0x8011).
     """
     self.log.logging("TransportZigpy", "Debug",
-                     f"push_APS_ACK_NACK to_plugin - {nwkid} - Result: {result} LQI: {lqi}")
+                     f"push_APS_ACK_NACK to_plugin - {nwkid} - Result: {result} LQI: {lqi}", nwkid)
     if nwkid == "0000":
         return
 

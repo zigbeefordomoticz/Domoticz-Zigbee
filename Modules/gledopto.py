@@ -40,4 +40,4 @@ def callbackDeviceAwake_Gledopto(self, Devices, NwkId, EndPoint, cluster):
     """
 
     self.log.logging("Gledopto", "Debug", "callbackDeviceAwake_Legrand - Nwkid: %s, EndPoint: %s cluster: %s" % (
-        NwkId, EndPoint, cluster))
+        NwkId, EndPoint, cluster), NwkId)

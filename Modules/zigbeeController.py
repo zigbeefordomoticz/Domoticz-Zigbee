@@ -18,7 +18,7 @@ from Modules.database import PLUGIN_DATABASE_RECORD_VERSION
 
 def initLODZigate(self, nwkid, ieee):
 
-    self.log.logging("Input", "Status", "Z4D initializes Zigate Data Structure %s %s" % (nwkid, ieee))
+    self.log.logging("Input", "Status", "Z4D initializes Zigate Data Structure %s %s" % (nwkid, ieee), nwkid)
     self.IEEE2NWK[ieee] = nwkid
 
     # The radio gives its version (Decode8010) before its network details: what it stored about the

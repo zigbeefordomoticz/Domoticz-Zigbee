@@ -30,7 +30,7 @@ from Modules.zigateConsts import ZIGATE_EP
 
 def tuya_sirene_registration(self, nwkid):
 
-    self.log.logging("Tuya", "Debug", "tuya_sirene_registration - Nwkid: %s" % nwkid)
+    self.log.logging("Tuya", "Debug", "tuya_sirene_registration - Nwkid: %s" % nwkid, nwkid)
 
     EPout = "01"
     payload = "11" + get_and_inc_ZCL_SQN(self, nwkid) + "10" + "002a"
@@ -81,7 +81,7 @@ def tuya_sirene_registration(self, nwkid):
 
 def tuya_siren_response(self, Devices, _ModelName, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
 
-    self.log.logging("Tuya", "Debug", "tuya_siren_response - Nwkid: %s dp: %02x data: %s" % (NwkId, dp, data))
+    self.log.logging("Tuya", "Debug", "tuya_siren_response - Nwkid: %s dp: %02x data: %s" % (NwkId, dp, data), NwkId)
     # 000a/0504/0001/00
     if dp == 0x65:  # Power Mode ( 0x00 Battery, 0x04 USB )
         if data == "00":
@@ -183,7 +183,7 @@ def tuya_siren_response(self, Devices, _ModelName, NwkId, srcEp, ClusterID, dstN
         
 def tuya_siren_alarm(self, nwkid, onoff, alarm_num=1):
 
-    self.log.logging("Tuya", "Debug", "tuya_siren_alarm - %s onoff: %s" % (nwkid, onoff))
+    self.log.logging("Tuya", "Debug", "tuya_siren_alarm - %s onoff: %s" % (nwkid, onoff), nwkid)
     duration = 5
     volume = 2
     if onoff == 0x01:
@@ -218,12 +218,12 @@ def get_alarm_attrbutes(self, nwkid, alarm_num):
 
     alarm = "Alarm%s" % alarm_num
     if alarm not in default_value:
-        self.log.logging("Tuya", "Error", "get_alarm_attrbutes - something wrong %s %s" % (alarm_num, alarm))
+        self.log.logging("Tuya", "Error", "get_alarm_attrbutes - something wrong %s %s" % (alarm_num, alarm), nwkid)
         return None
 
     default_alarm = default_value[alarm]
     if "Param" not in self.ListOfDevices[nwkid]:
-        self.log.logging("Tuya", "Error", "get_alarm_attrbutes - default value to be used - no Param in DeviceList")
+        self.log.logging("Tuya", "Error", "get_alarm_attrbutes - default value to be used - no Param in DeviceList", nwkid)
         return default_alarm
 
     if alarm not in self.ListOfDevices[nwkid]["Param"]:
@@ -231,7 +231,7 @@ def get_alarm_attrbutes(self, nwkid, alarm_num):
             "Tuya",
             "Error",
             "get_alarm_attrbutes - default value to be used - no %s in Param %s"
-            % (alarm, self.ListOfDevices[nwkid]["Param"]),
+            % (alarm, self.ListOfDevices[nwkid]["Param"]), nwkid,
         )
         return default_alarm
 
@@ -241,7 +241,7 @@ def get_alarm_attrbutes(self, nwkid, alarm_num):
             "Tuya",
             "Error",
             "get_alarm_attrbutes - default value to be used - Missing Duration, Volume or Melogy for alarm %s in Param %s - %s"
-            % (alarm, self.ListOfDevices[nwkid]["Param"], alarm_attributes),
+            % (alarm, self.ListOfDevices[nwkid]["Param"], alarm_attributes), nwkid,
         )
         return default_alarm
 
@@ -250,7 +250,7 @@ def get_alarm_attrbutes(self, nwkid, alarm_num):
             "Tuya",
             "Error",
             "get_alarm_attrbutes - default value to be used - Volume can only be 0, 1 or 2 instead of %s - %s"
-            % (alarm, alarm_attributes["Volume"]),
+            % (alarm, alarm_attributes["Volume"]), nwkid,
         )
         return default_alarm
     if alarm_attributes["Melody"] not in range(1, 16):
@@ -258,7 +258,7 @@ def get_alarm_attrbutes(self, nwkid, alarm_num):
             "Tuya",
             "Error",
             "get_alarm_attrbutes - default value to be used - Melody can only be between 1 to 15 instead of %s - %s"
-            % (alarm, self.ListOfDevices[nwkid]["Param"]),
+            % (alarm, self.ListOfDevices[nwkid]["Param"]), nwkid,
         )
         return default_alarm
 
@@ -266,7 +266,7 @@ def get_alarm_attrbutes(self, nwkid, alarm_num):
 
 
 def tuya_siren_temp_alarm(self, nwkid, onoff):
-    self.log.logging("Tuya", "Debug", "tuya_siren_temp_alarm - %s onoff: %s" % (nwkid, onoff))
+    self.log.logging("Tuya", "Debug", "tuya_siren_temp_alarm - %s onoff: %s" % (nwkid, onoff), nwkid)
     min_temp = 18
     max_temp = 30
 
@@ -297,7 +297,7 @@ def tuya_siren_temp_alarm(self, nwkid, onoff):
 
 
 def tuya_siren_humi_alarm(self, nwkid, onoff):
-    self.log.logging("Tuya", "Debug", "tuya_siren_humi_alarm - %s onoff: %s" % (nwkid, onoff))
+    self.log.logging("Tuya", "Debug", "tuya_siren_humi_alarm - %s onoff: %s" % (nwkid, onoff), nwkid)
     min_humi = 25
     max_humi = 75
 
@@ -334,7 +334,7 @@ def tuya_siren_alarm_duration(self, nwkid, duration):
     #   250s - 00 45 6702 0004 000000fa
     #   300s - 00 46 6702 0004 0000012c
 
-    self.log.logging("Tuya", "Debug", "tuya_siren_alarm_duration - %s duration: %s" % (nwkid, duration))
+    self.log.logging("Tuya", "Debug", "tuya_siren_alarm_duration - %s duration: %s" % (nwkid, duration), nwkid)
     # determine which Endpoint
     EPout = "01"
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
@@ -350,7 +350,7 @@ def tuya_siren_alarm_volume(self, nwkid, volume):
     # 0- 95db  00 3e 7404 0001 00
     # 1- 80db  00 3d 7404 0001 01
     # 2- 70db  00 3f 7404 0001 02
-    self.log.logging("Tuya", "Debug", "tuya_siren_alarm_volume - %s volume: %s" % (nwkid, volume))
+    self.log.logging("Tuya", "Debug", "tuya_siren_alarm_volume - %s volume: %s" % (nwkid, volume), nwkid)
     # determine which Endpoint
     EPout = "01"
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
@@ -366,7 +366,7 @@ def tuya_siren_alarm_melody(self, nwkid, melody):
     # 1- 00 40 6604 0001 00
     # 2- 00 41 6604 0001 01
 
-    self.log.logging("Tuya", "Debug", "tuya_siren_alarm_melody - %s onoff: %s" % (nwkid, melody))
+    self.log.logging("Tuya", "Debug", "tuya_siren_alarm_melody - %s onoff: %s" % (nwkid, melody), nwkid)
     # determine which Endpoint
     EPout = "01"
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
@@ -384,7 +384,7 @@ def tuya_siren_temp_unit(self, nwkid, unit="C"):
     # From °F to °c: 00 3a 7001 0001 01
     #                00 3c 7001 0001 01
     unit = 0x01 if unit != "F" else 0x00
-    self.log.logging("Tuya", "Debug", "tuya_siren_temp_unit - %s Unit Temp: %s" % (nwkid, unit))
+    self.log.logging("Tuya", "Debug", "tuya_siren_temp_unit - %s Unit Temp: %s" % (nwkid, unit), nwkid)
     # determine which Endpoint
     EPout = "01"
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
@@ -403,7 +403,7 @@ def tuya_siren_alarm_humidity(self, nwkid, min_humi_alarm, max_humi_alarm):
     self.log.logging(
         "Tuya",
         "Debug",
-        "tuya_siren_alarm_min_humidity - %s Min Humi: %s Max Humid: %s" % (nwkid, min_humi_alarm, max_humi_alarm),
+        "tuya_siren_alarm_min_humidity - %s Min Humi: %s Max Humid: %s" % (nwkid, min_humi_alarm, max_humi_alarm), nwkid,
     )
     # determine which Endpoint
     EPout = "01"
@@ -425,7 +425,7 @@ def tuya_siren_alarm_temp(self, nwkid, min_temp_alarm, max_temp):
     # 00 24 7101 00 01 01
     #
     self.log.logging(
-        "Tuya", "Debug", "tuya_siren_alarm_min_temp - %s Min Temp: %s Max Temp: %s" % (nwkid, min_temp_alarm, max_temp)
+        "Tuya", "Debug", "tuya_siren_alarm_min_temp - %s Min Temp: %s Max Temp: %s" % (nwkid, min_temp_alarm, max_temp), nwkid
     )
     # determine which Endpoint
     EPout = "01"
@@ -443,7 +443,7 @@ def tuya_siren_alarm_temp(self, nwkid, min_temp_alarm, max_temp):
 
 def tuya_siren2_response(self, Devices, _ModelName, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     
-    self.log.logging("Tuya", "Debug", "tuya_siren2_response - Nwkid: %s dp: %02x data: %s" % (NwkId, dp, data))
+    self.log.logging("Tuya", "Debug", "tuya_siren2_response - Nwkid: %s dp: %02x data: %s" % (NwkId, dp, data), NwkId)
     if dp == 0x05:    # Sound level
         # 000a/0504/00/01/00 Low
         # 000e/0504/00/01/02 Max
@@ -473,7 +473,7 @@ def tuya_siren2_response(self, Devices, _ModelName, NwkId, srcEp, ClusterID, dst
 def tuya_siren2_alarm_volume(self, nwkid, volume):
     # duration in second
 
-    self.log.logging("Tuya", "Debug", "tuya_siren2_alarm_volume - %s volume: %s" % (nwkid, volume))
+    self.log.logging("Tuya", "Debug", "tuya_siren2_alarm_volume - %s volume: %s" % (nwkid, volume), nwkid)
     EPout = "01"
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     cluster_frame = "11"
@@ -486,7 +486,7 @@ def tuya_siren2_alarm_volume(self, nwkid, volume):
 def tuya_siren2_alarm_duration(self, nwkid, duration):
     # duration in second
 
-    self.log.logging("Tuya", "Debug", "tuya_siren2_alarm_duration - %s duration: %s" % (nwkid, duration))
+    self.log.logging("Tuya", "Debug", "tuya_siren2_alarm_duration - %s duration: %s" % (nwkid, duration), nwkid)
     EPout = "01"
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     cluster_frame = "11"
@@ -499,7 +499,7 @@ def tuya_siren2_alarm_duration(self, nwkid, duration):
 def tuya_siren2_alarm_melody(self, nwkid, melody):
     # duration in second
 
-    self.log.logging("Tuya", "Debug", "tuya_siren2_alarm_melody - %s melody: %s" % (nwkid, melody))
+    self.log.logging("Tuya", "Debug", "tuya_siren2_alarm_melody - %s melody: %s" % (nwkid, melody), nwkid)
     EPout = "01"
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     cluster_frame = "11"
@@ -511,7 +511,7 @@ def tuya_siren2_alarm_melody(self, nwkid, melody):
 
 
 def tuya_siren2_trigger(self, nwkid, onoff):
-    self.log.logging("Tuya", "Debug", "tuya_siren2_trigger - %s onoff: %s" % (nwkid, onoff))
+    self.log.logging("Tuya", "Debug", "tuya_siren2_trigger - %s onoff: %s" % (nwkid, onoff), nwkid)
 
     # 0017/ 0d01 00 01 01
     # 0023/ 0d01 00 01 01

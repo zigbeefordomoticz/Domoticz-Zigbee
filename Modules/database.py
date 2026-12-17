@@ -273,11 +273,11 @@ def LoadDeviceList(self):
             fixing_Issue566(self, addr)
 
         if self.pluginconf.pluginConf["resetReadAttributes"]:
-            self.log.logging("Database", "Log", "ReadAttributeReq - Reset ReadAttributes data %s" % addr)
+            self.log.logging("Database", "Log", "ReadAttributeReq - Reset ReadAttributes data %s" % addr, addr)
             Modules.tools.reset_device_attribute(self, "ReadAttributes", addr)
 
         if self.pluginconf.pluginConf["resetConfigureReporting"]:
-            self.log.logging("Database", "Log", "Reset ConfigureReporting data %s" % addr)
+            self.log.logging("Database", "Log", "Reset ConfigureReporting data %s" % addr, addr)
             Modules.tools.reset_device_attribute(self, STORE_CONFIGURE_REPORTING, addr)
             Modules.tools.reset_device_attribute(self, STORE_READ_CONFIGURE_REPORTING, addr)
             
@@ -830,7 +830,7 @@ def checkListOfDevice2Devices(self, Devices):
         if nwkid in self.ListOfDevices:
             self.log.logging("Database", "Debug", f"checkListOfDevice2Devices - found a matching entry for ID {widget_idx} as DeviceID {device_id} NWK_ID {nwkid}", nwkid)
         else:
-            self.log.logging("Database", "Error", f"loadListOfDevices - {widget_name} with IEEE = {device_id} not found in the Zigate plugin Database!")
+            self.log.logging("Database", "Error", f"loadListOfDevices - {widget_name} with IEEE = {device_id} not found in the Zigate plugin Database!", nwkid)
 
 
 def saveZigateNetworkData(self, nkwdata):
@@ -1318,7 +1318,7 @@ def cleanup_table_entries( self):
             one_more_time = True
             while one_more_time:
                 one_more_time = False
-                self.log.logging("NetworkMap", "Debug", "purge processing %s %s" %( tablename, nwkid ))
+                self.log.logging("NetworkMap", "Debug", "purge processing %s %s" %( tablename, nwkid ), nwkid)
                 if tablename not in self.ListOfDevices[nwkid]:
                     continue
                 if not isinstance(self.ListOfDevices[nwkid][tablename], list):
@@ -1327,12 +1327,12 @@ def cleanup_table_entries( self):
                 idx = 0
                 while idx < len(self.ListOfDevices[nwkid][tablename]):
                     self.log.logging("NetworkMap", "Debug", "purge processing %s %s %s \n %s" %( 
-                        tablename, nwkid, idx , str(self.ListOfDevices[nwkid][tablename][ idx ])))
+                        tablename, nwkid, idx , str(self.ListOfDevices[nwkid][tablename][ idx ])), nwkid)
                     if (
                         "Time" not in self.ListOfDevices[nwkid][tablename][ idx ] 
                         or "TimeStamp" not in self.ListOfDevices[nwkid][tablename][ idx ]
                     ):
-                        self.log.logging("NetworkMap", "Debug", "purge processing %s %s %s done" %( tablename, nwkid, idx ))
+                        self.log.logging("NetworkMap", "Debug", "purge processing %s %s %s done" %( tablename, nwkid, idx ), nwkid)
                         del self.ListOfDevices[nwkid][tablename][ idx ]
                         one_more_time = True
                         break
@@ -1340,7 +1340,7 @@ def cleanup_table_entries( self):
                         isinstance(self.ListOfDevices[nwkid][tablename][idx]["Time"], int) 
                         and len(self.ListOfDevices[nwkid][tablename][idx]["Devices"]) == 0
                     ):
-                        self.log.logging("NetworkMap", "Debug", "purge processing %s %s %s done" %( tablename, nwkid, idx ))
+                        self.log.logging("NetworkMap", "Debug", "purge processing %s %s %s done" %( tablename, nwkid, idx ), nwkid)
                         del self.ListOfDevices[nwkid][tablename][ idx ]
                         one_more_time = True
                         break
@@ -1348,7 +1348,7 @@ def cleanup_table_entries( self):
                         "Time" in self.ListOfDevices[nwkid][tablename][ idx ]
                         and not isinstance(self.ListOfDevices[nwkid][tablename][ idx ]["Time"], int)
                     ):
-                        self.log.logging("NetworkMap", "Debug", "purge processing %s %s %s done" %( tablename, nwkid, idx ))
+                        self.log.logging("NetworkMap", "Debug", "purge processing %s %s %s done" %( tablename, nwkid, idx ), nwkid)
                         del self.ListOfDevices[nwkid][tablename][ idx ]
                         one_more_time = True
                         break
@@ -1431,10 +1431,10 @@ def hack_ts0601_error(self, nwkid, model, manufacturer=None):
     Logs device details to help troubleshoot TS0601 configuration
     problems.
     """
-    self.log.logging("Tuya", "Error", "This device is not correctly configured, please contact us with the here after information")
-    self.log.logging("Tuya", "Error", "    - Device        %s" %nwkid )
-    self.log.logging("Tuya", "Error", "    - Model         %s" %model )
-    self.log.logging("Tuya", "Error", "    - Manufacturer  %s" %manufacturer )
+    self.log.logging("Tuya", "Error", "This device is not correctly configured, please contact us with the here after information", nwkid)
+    self.log.logging("Tuya", "Error", "    - Device        %s" %nwkid, nwkid )
+    self.log.logging("Tuya", "Error", "    - Model         %s" %model, nwkid )
+    self.log.logging("Tuya", "Error", "    - Manufacturer  %s" %manufacturer, nwkid )
      
 
 def hack_ts0601_rename_model( self, nwkid, modelName, manufacturer_name):
@@ -1452,7 +1452,7 @@ def hack_ts0601_rename_model( self, nwkid, modelName, manufacturer_name):
     suggested_model = check_found_plugin_model( self, modelName, manufacturer_name=manufacturer_name, manufacturer_code=None, device_id=None )
     
     if self.ListOfDevices[ nwkid ][ 'Model' ] != suggested_model:
-        self.log.logging("Tuya", "Status", "Z4D adjusts Model from %s to %s" % (modelName, suggested_model))
+        self.log.logging("Tuya", "Status", "Z4D adjusts Model from %s to %s" % (modelName, suggested_model), nwkid)
         self.ListOfDevices[ nwkid ][ 'Model' ] = suggested_model
 
 
@@ -1536,13 +1536,13 @@ def update_gamma_troniques_attributes_at_startup(self, nwkid):
     Args:
         nwkid: Network ID of the GammaTroniques device to update
     """
-    self.log.logging("GammaTroniques", "Debug", f"update_gamma_troniques_attributes_at_startup - Nwkid: {nwkid}")
+    self.log.logging("GammaTroniques", "Debug", f"update_gamma_troniques_attributes_at_startup - Nwkid: {nwkid}", nwkid)
 
     device = self.ListOfDevices.get(nwkid)
     ep01 = device.get('Ep', {}).get('01') if device else None
 
     if not ep01:
-        self.log.logging("GammaTroniques", "Debug", f"update_gamma_troniques_attributes_at_startup - Nwkid: {nwkid} No infos found")
+        self.log.logging("GammaTroniques", "Debug", f"update_gamma_troniques_attributes_at_startup - Nwkid: {nwkid} No infos found", nwkid)
         return
 
     ff42_infos = ep01.get("ff42", {})

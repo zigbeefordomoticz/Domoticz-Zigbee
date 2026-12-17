@@ -185,10 +185,10 @@ def handle_model_name( self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, MsgA
         MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, MsgAttType, MsgAttSize, value, device_model), MsgSrcAddr, )
     
     reported_model_name = _cleanup_model_name( MsgAttType, rawvalue)
-    self.log.logging( [ "ZclClusters", "Pairing"], "Debug", "handle_model_name - incoming_model_name after cleanup %s" % reported_model_name)
+    self.log.logging( [ "ZclClusters", "Pairing"], "Debug", "handle_model_name - incoming_model_name after cleanup %s" % reported_model_name, MsgSrcAddr)
 
     incoming_model_name = _build_model_name( self, MsgSrcAddr, reported_model_name)
-    self.log.logging( [ "ZclClusters", "Pairing"], "Debug", "handle_model_name - incoming_model_name after build model name %s" % incoming_model_name)
+    self.log.logging( [ "ZclClusters", "Pairing"], "Debug", "handle_model_name - incoming_model_name after build model name %s" % incoming_model_name, MsgSrcAddr)
     
     # Here the Device is not yet provisioned
     self.ListOfDevices[MsgSrcAddr].setdefault("Model", {})
@@ -339,7 +339,7 @@ def _update_data_structutre_based_on_model_name( self, MsgSrcAddr, model_name):
 
 
 def _upd_data_strut_based_on_model(self, MsgSrcAddr, model_name, initial_ep):
-    self.log.logging([ "ZclClusters", "Pairing"], "Log", f"-- _upd_data_strut_based_on_model {MsgSrcAddr} {model_name} {initial_ep}")
+    self.log.logging([ "ZclClusters", "Pairing"], "Log", f"-- _upd_data_strut_based_on_model {MsgSrcAddr} {model_name} {initial_ep}", MsgSrcAddr)
 
     device_info = self.ListOfDevices[MsgSrcAddr]
     device_conf = self.DeviceConf[model_name]

@@ -191,7 +191,7 @@ def _convert_LastUpdate( last_update ):
 
 def reset_device_ieee_unit_if_needed( self, Devices, device_ieee, device_unit, nwkid, WidgetType, widget_idx, now):
 
-    self.log.logging("WidgetReset", "Debug", f"reset_device_ieee_unit_if_needed {device_ieee} {device_unit}")
+    self.log.logging("WidgetReset", "Debug", f"reset_device_ieee_unit_if_needed {device_ieee} {device_unit}", nwkid)
     
     last_update = _convert_LastUpdate( domo_read_LastUpdate(self, Devices, device_ieee, device_unit,) )
     if last_update is None:
@@ -393,9 +393,9 @@ def GetType(self, Addr, Ep):
     if _Model != {} and _Model in list(self.DeviceConf.keys()):
         # verifie si le model a ete detecte et est connu dans le fichier DeviceConf.txt
         if Ep in self.DeviceConf[_Model]["Ep"]:
-            self.log.logging("WidgetLevel3", "Debug", "Ep: %s found in DeviceConf" % Ep)
+            self.log.logging("WidgetLevel3", "Debug", "Ep: %s found in DeviceConf" % Ep, Addr)
             if "Type" in self.DeviceConf[_Model]["Ep"][Ep]:
-                self.log.logging("WidgetLevel3", "Debug", " 'Type' entry found inf DeviceConf")
+                self.log.logging("WidgetLevel3", "Debug", " 'Type' entry found inf DeviceConf", Addr)
                 if self.DeviceConf[_Model]["Ep"][Ep]["Type"] != "":
                     self.log.logging(
                         "WidgetLevel3",
@@ -449,13 +449,13 @@ def GetType(self, Addr, Ep):
             if cluster in ("Type", "ClusterType", "ColorMode"):
                 continue
 
-            self.log.logging("WidgetLevel3", "Debug", "GetType - check Type for Cluster : " + str(cluster))
+            self.log.logging("WidgetLevel3", "Debug", "GetType - check Type for Cluster : " + str(cluster), Addr)
 
             if Type != "" and Type[:1] != "/":
                 Type += "/"
 
             Type += TypeFromCluster(self, cluster, create_=True, ModelName=_Model)
-            self.log.logging("WidgetLevel3", "Debug", "GetType - Type will be set to : " + str(Type))
+            self.log.logging("WidgetLevel3", "Debug", "GetType - Type will be set to : " + str(Type), Addr)
 
         # Type+=Type
         # Ne serait-il pas plus simple de faire un .split( '/' ), puis un join ('/')

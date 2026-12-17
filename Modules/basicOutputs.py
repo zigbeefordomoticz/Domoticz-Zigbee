@@ -393,7 +393,7 @@ def leaveMgtReJoin(self, saddr, ieee, rejoin=True):
                 "BasicOutput", "Debug", "leaveMgtReJoin - switching Zigate in Pairing for %s sec" % dur_req, saddr
             )
             send_zigatecmd_raw(self, "0049", "FFFC" + "%02x" % dur_req + "00")
-            self.log.logging("BasicOutput", "Debug", "leaveMgtReJoin - Request Pairing Status")
+            self.log.logging("BasicOutput", "Debug", "leaveMgtReJoin - Request Pairing Status", saddr)
             zdp_get_permit_joint_status(self)
             #send_zigatecmd_raw(self, "0014", "")  # Request status
         elif duration != 255:
@@ -405,7 +405,7 @@ def leaveMgtReJoin(self, saddr, ieee, rejoin=True):
                     "BasicOutput", "Debug", "leaveMgtReJoin - switching Zigate in Pairing for %s sec" % dur_req, saddr
                 )
                 send_zigatecmd_raw(self, "0049", "FFFC" + "%02x" % dur_req + "00")
-                self.log.logging("BasicOutput", "Debug", "leaveMgtReJoin - Request Pairing Status")
+                self.log.logging("BasicOutput", "Debug", "leaveMgtReJoin - Request Pairing Status", saddr)
                 zdp_get_permit_joint_status(self)
                 #send_zigatecmd_raw(self, "0014", "")  # Request status
 
@@ -508,7 +508,7 @@ def removeZigateDevice(self, IEEE):
                 "BasicOutput",
                 "Error",
                 "Zigae IEEE unknown: %s" % self.ControllerIEEE,
-                None,
+                nwkid,
                 {"Error code": "BOUTPUTS-REMOVE-01"},
             )
             return None
@@ -635,7 +635,7 @@ def handle_unknow_device( self, Nwkid):
     # Will request in the next hearbeat to for a IEEE request
     ieee = lookupForIEEE(self, Nwkid, True)
     if ieee:
-        self.log.logging("Input", "Debug", "Found IEEE for short address: %s is %s" % (Nwkid, ieee))
+        self.log.logging("Input", "Debug", "Found IEEE for short address: %s is %s" % (Nwkid, ieee), Nwkid)
         if Nwkid in self.UnknownDevices:
             self.UnknownDevices.remove(Nwkid)
     else:
@@ -706,7 +706,7 @@ def send_default_response(
         "BasicOutput",
         "Debug",
         "send_default_response - [%s] %s/%s on cluster: %s with command: %s"
-        % (sqn, Nwkid, srcEp, cluster, response_to_command),
+        % (sqn, Nwkid, srcEp, cluster, response_to_command), Nwkid,
     )
 
 
@@ -722,9 +722,9 @@ def disable_firmware_default_response(self, mode="00"):
 
 def mgt_routing_req(self, nwkid, start_index="00"):
 
-    self.log.logging("BasicOutput", "Debug", "mgt_routing_req - %s" % nwkid)
+    self.log.logging("BasicOutput", "Debug", "mgt_routing_req - %s" % nwkid, nwkid)
 
-    self.log.logging("BasicOutput", "Debug", "mgt_routing_req - %s" % nwkid)
+    self.log.logging("BasicOutput", "Debug", "mgt_routing_req - %s" % nwkid, nwkid)
     if "RoutingTable" not in self.ListOfDevices[nwkid]:
         self.ListOfDevices[nwkid]["RoutingTable"] = {'Devices': []}
 
@@ -733,7 +733,7 @@ def mgt_routing_req(self, nwkid, start_index="00"):
 
 def mgt_binding_table_req( self, nwkid, start_index="00"):
 
-    self.log.logging("BasicOutput", "Debug", "mgt_binding_table_req - %s" % nwkid)
+    self.log.logging("BasicOutput", "Debug", "mgt_binding_table_req - %s" % nwkid, nwkid)
 
     if "BindingTable" not in self.ListOfDevices[nwkid]:
         self.ListOfDevices[nwkid]["BindingTable"] = {'Devices': []}

@@ -360,7 +360,7 @@ def pollingManufSpecificDevices(self, NwkId, HB):
             if scheduled_reads.get(parameter):
                 return
             if parameter == "ZLinkyPollingPTEC":
-                self.log.logging("Heartbeat", "Status", "Z4D reads ZLinky Color of Day and Next Day")
+                self.log.logging("Heartbeat", "Status", "Z4D reads ZLinky Color of Day and Next Day", NwkId)
 
             scheduled_reads[parameter] = True
             func = FUNC_MANUF[parameter]
@@ -676,7 +676,7 @@ def hr_process_device(self, Devices, NwkId):
 
     model = self.ListOfDevices[NwkId].get("Model", "") 
     enabledEndDevicePolling = get_deviceconf_parameter_value(self, model, "PollingEnabled", return_default=False)
-    self.log.logging("Heartbeat", "Debug", f"Device {NwkId} Model {model} -> enabledEndDevicePolling {enabledEndDevicePolling}")
+    self.log.logging("Heartbeat", "Debug", f"Device {NwkId} Model {model} -> enabledEndDevicePolling {enabledEndDevicePolling}", NwkId)
 
     check_param = self.ListOfDevices.get(NwkId, {}).get("CheckParam", False)
     if check_param and self.HeartbeatCount > QUIET_AFTER_START and self.ControllerLink.loadTransmit() < 5:
@@ -693,7 +693,7 @@ def hr_process_device(self, Devices, NwkId):
         and time.time() > self.ListOfDevices[ NwkId ]["DelayBindingAtPairing"]
     ):   
         # Will check only after a Command has been sent, in order to limit.
-        self.log.logging("Heartbeat", "Debug", "check_delay_binding inHB = %s" %device_hearbeat ) 
+        self.log.logging("Heartbeat", "Debug", "check_delay_binding inHB = %s" %device_hearbeat, NwkId ) 
         check_delay_binding( self, NwkId, model )
 
     # Starting this point, it is ony relevant for Main Powered Devices.
@@ -810,7 +810,7 @@ def clear_last_polling_data(self, NwkId):
 
 
 def process_read_attributes(self, NwkId, model):
-    self.log.logging("Heartbeat", "Debug", f"process_read_attributes - for {NwkId} {model}")
+    self.log.logging("Heartbeat", "Debug", f"process_read_attributes - for {NwkId} {model}", NwkId)
     now = int(time.time())
     device_infos = self.ListOfDevices.get(NwkId, {})
 
@@ -1026,9 +1026,9 @@ def processListOfDevices(self, Devices):
                     # Not devices found in Domoticz, so we are safe to remove it from Plugin
                     if self.ListOfDevices[NwkId]["IEEE"] in self.IEEE2NWK:
                         self.log.logging( "Heartbeat", "Status", "processListOfDevices - Removing %s / %s from IEEE2NWK." % (
-                            self.ListOfDevices[NwkId]["IEEE"], NwkId) )
+                            self.ListOfDevices[NwkId]["IEEE"], NwkId), NwkId )
                         del self.IEEE2NWK[self.ListOfDevices[NwkId]["IEEE"]]
-                    self.log.logging( "Heartbeat", "Status", "processListOfDevices - Removing the entry %s from ListOfDevice" % (NwkId))
+                    self.log.logging( "Heartbeat", "Status", "processListOfDevices - Removing the entry %s from ListOfDevice" % (NwkId), NwkId)
                     drop_stale_nwkid(self, NwkId)
 
         elif status not in ("inDB", "UNKNOW", "erasePDM"):
@@ -1089,7 +1089,7 @@ def processListOfDevices(self, Devices):
 
 def check_and_reset_device_if_needed(self, Devices, NwkId):
 
-    self.log.logging( "Heartbeat", "Debug", "Check for reseting %s" %NwkId)
+    self.log.logging( "Heartbeat", "Debug", "Check for reseting %s" %NwkId, NwkId)
 
     now = time.time()
     device_ieee = self.ListOfDevices[NwkId]["IEEE"]
@@ -1098,7 +1098,7 @@ def check_and_reset_device_if_needed(self, Devices, NwkId):
         
         if WidgetType in ( "Motion", "Vibration", SWITCH_SELECTORS):
             device_unit = find_widget_unit_from_WidgetID(self, Widget_Idx )
-            self.log.logging( "Heartbeat", "Debug", "Candidate for reseting %s %s %s %s %s" %(device_ieee, device_unit, NwkId, WidgetType, Widget_Idx))
+            self.log.logging( "Heartbeat", "Debug", "Candidate for reseting %s %s %s %s %s" %(device_ieee, device_unit, NwkId, WidgetType, Widget_Idx), NwkId)
             reset_device_ieee_unit_if_needed( self, Devices, device_ieee, device_unit, NwkId, WidgetType, Widget_Idx, now)
 
 

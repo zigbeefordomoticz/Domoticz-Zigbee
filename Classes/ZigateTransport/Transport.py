@@ -172,7 +172,7 @@ class ZigateTransport(object):
 
         if (cmd, datas) in self.writer_list_in_queue:
             if self.pluginconf.pluginConf["coordinatorCmd"]:
-                self.logging_transport("Log", "sendData - Warning %s/%s already in queue this command is dropped" % (cmd, datas))
+                self.logging_transport("Log", "sendData - Warning %s/%s already in queue this command is dropped" % (cmd, datas), NwkId)
             return None
         self.writer_list_in_queue.append((cmd, datas))
 
@@ -194,7 +194,7 @@ class ZigateTransport(object):
                 self.logging_transport(
                     "Debug",
                     "Hih Priority command Hsqn: %s Cmd: %s Data: %s i_sqn: %s"
-                    % (self.prioriy_sqn, message["cmd"], message["datas"], message["InternalSqn"]),
+                    % (self.prioriy_sqn, message["cmd"], message["datas"], message["InternalSqn"]), NwkId,
                 )
                 self.writer_queue.put((self.prioriy_sqn, str(json.dumps(message))))
                 self.prioriy_sqn += 1
@@ -202,10 +202,10 @@ class ZigateTransport(object):
                 self.writer_queue.put((InternalSqn, str(json.dumps(message))))
 
         except queue.Full:
-            self.logging_transport("Error", "sendData - writer_queue Full")
+            self.logging_transport("Error", "sendData - writer_queue Full", NwkId)
 
         except Exception as e:
-            self.logging_transport("Error", "sendData - Error: %s" % e)
+            self.logging_transport("Error", "sendData - Error: %s" % e, NwkId)
 
         return InternalSqn
 
@@ -280,37 +280,37 @@ class ZigateTransport(object):
     #  "debugTransportSerial"
 
     def logging_transport(self, logType, message, NwkId=None, _context=None):
-        self.log.logging("Transport", logType, message, context=_context)
+        self.log.logging("Transport", logType, message, NwkId, context=_context)
 
     def logging_8000(self, logType, message, NwkId=None, _context=None):
-        self.log.logging("Transport8000", logType, message, context=_context)
+        self.log.logging("Transport8000", logType, message, NwkId, context=_context)
 
     def logging_8002(self, logType, message, NwkId=None, _context=None):
-        self.log.logging("Transport8002", logType, message, context=_context)
+        self.log.logging("Transport8002", logType, message, NwkId, context=_context)
 
     def logging_8011(self, logType, message, NwkId=None, _context=None):
-        self.log.logging("Transport8011", logType, message, context=_context)
+        self.log.logging("Transport8011", logType, message, NwkId, context=_context)
 
     def logging_8012(self, logType, message, NwkId=None, _context=None):
-        self.log.logging("Transport8012", logType, message, context=_context)
+        self.log.logging("Transport8012", logType, message, NwkId, context=_context)
 
     def logging_forwarded(self, logType, message, NwkId=None, _context=None):
-        self.log.logging("TransportFrwder", logType, message, context=_context)
+        self.log.logging("TransportFrwder", logType, message, NwkId, context=_context)
 
     def logging_writer(self, logType, message, NwkId=None, _context=None):
-        self.log.logging("TransportWrter", logType, message, context=_context)
+        self.log.logging("TransportWrter", logType, message, NwkId, context=_context)
 
     def logging_serial(self, logType, message, NwkId=None, _context=None):
-        self.log.logging("TransportSerial", logType, message, context=_context)
+        self.log.logging("TransportSerial", logType, message, NwkId, context=_context)
 
     def logging_tcpip(self, logType, message, NwkId=None, _context=None):
-        self.log.logging("TransportTcpip", logType, message, context=_context)
+        self.log.logging("TransportTcpip", logType, message, NwkId, context=_context)
 
     def logging_reader(self, logType, message, NwkId=None, _context=None):
-        self.log.logging("TransportRder", logType, message, context=_context)
+        self.log.logging("TransportRder", logType, message, NwkId, context=_context)
 
     def logging_proto(self, logType, message, NwkId=None, _context=None):
-        self.log.logging("TransportProto", logType, message, context=_context)
+        self.log.logging("TransportProto", logType, message, NwkId, context=_context)
 
     def transport_error_context(self, context):
         if context is None:

@@ -23,9 +23,9 @@ def Decode8030(self, Devices, MsgData, MsgLQI):
         
     elif int(MsgSrcAddrMode, 16) == ADDRESS_MODE['ieee']:
         MsgSrcAddr = MsgData[6:14]
-        self.log.logging('Input', 'Debug', 'Decode8030 - Bind reponse for %s' % MsgSrcAddr)
+        self.log.logging('Input', 'Debug', 'Decode8030 - Bind reponse for %s' % MsgSrcAddr, MsgSrcAddr)
         if MsgSrcAddr not in self.IEEE2NWK:
-            self.log.logging('Input', 'Error', 'Decode8030 - Do no find %s in IEEE2NWK' % MsgSrcAddr)
+            self.log.logging('Input', 'Error', 'Decode8030 - Do no find %s in IEEE2NWK' % MsgSrcAddr, MsgSrcAddr)
             return
         nwkid = self.IEEE2NWK[MsgSrcAddr]
         
@@ -43,7 +43,7 @@ def Decode8030(self, Devices, MsgData, MsgLQI):
         if 'Bind' in self.ListOfDevices[nwkid]:
             for Ep in list(self.ListOfDevices[nwkid]['Bind']):
                 if Ep not in self.ListOfDevices[nwkid]['Ep']:
-                    self.log.logging('Input', 'Error', 'Decode8030 --> %s Found an inconstitent Ep: %s in %s' % (nwkid, Ep, str(self.ListOfDevices[nwkid]['Bind'])))
+                    self.log.logging('Input', 'Error', 'Decode8030 --> %s Found an inconstitent Ep: %s in %s' % (nwkid, Ep, str(self.ListOfDevices[nwkid]['Bind'])), nwkid)
                     del self.ListOfDevices[nwkid]['Bind'][Ep]
                     continue
 
@@ -58,14 +58,14 @@ def Decode8030(self, Devices, MsgData, MsgLQI):
         if 'WebBind' in self.ListOfDevices[nwkid]:
             for Ep in list(self.ListOfDevices[nwkid]['WebBind']):
                 if Ep not in self.ListOfDevices[nwkid]['Ep']:
-                    self.log.logging('Input', 'Error', 'Decode8030 --> %s Found an inconstitent Ep: %s in %s' % (nwkid, Ep, str(self.ListOfDevices[nwkid]['WebBind'])))
+                    self.log.logging('Input', 'Error', 'Decode8030 --> %s Found an inconstitent Ep: %s in %s' % (nwkid, Ep, str(self.ListOfDevices[nwkid]['WebBind'])), nwkid)
                     del self.ListOfDevices[nwkid]['WebBind'][Ep]
                     continue
 
                 for cluster in list(self.ListOfDevices[nwkid]['WebBind'][Ep]):
                     for destNwkid in list(self.ListOfDevices[nwkid]['WebBind'][Ep][cluster]):
                         if destNwkid in ('Stamp', 'Target', 'TargetIEEE', 'SourceIEEE', 'TargetEp', 'Phase', 'Status'):
-                            self.log.logging('Input', 'Error', '---> delete  destNwkid: %s' % destNwkid)
+                            self.log.logging('Input', 'Error', '---> delete  destNwkid: %s' % destNwkid, destNwkid)
                             del self.ListOfDevices[nwkid]['WebBind'][Ep][cluster][destNwkid]
                         if self.ListOfDevices[nwkid]['WebBind'][Ep][cluster][destNwkid]['Phase'] == 'requested' and 'i_sqn' in self.ListOfDevices[nwkid]['WebBind'][Ep][cluster][destNwkid] and (self.ListOfDevices[nwkid]['WebBind'][Ep][cluster][destNwkid]['i_sqn'] == i_sqn):
                             self.log.logging('Input', 'Debug', 'Decode8030 - Set WebBind request to binded: nwkid %s ep: %s cluster: %s destNwkid: %s' % (nwkid, Ep, cluster, destNwkid), MsgSrcAddr)
@@ -92,10 +92,10 @@ def Decode8031(self, Devices, MsgData, MsgLQI):
 
     elif int(MsgSrcAddrMode, 16) == ADDRESS_MODE['ieee']:
         MsgSrcAddr = MsgData[6:14]
-        self.log.logging('Input', 'Debug', 'Decode8031 - UnBind reponse for %s' % MsgSrcAddr)
+        self.log.logging('Input', 'Debug', 'Decode8031 - UnBind reponse for %s' % MsgSrcAddr, MsgSrcAddr)
         if MsgSrcAddr in self.IEEE2NWK:
             nwkid = self.IEEE2NWK[MsgSrcAddr]
-            self.log.logging('Input', 'Error', 'Decode8031 - Do no find %s in IEEE2NWK' % MsgSrcAddr)
+            self.log.logging('Input', 'Error', 'Decode8031 - Do no find %s in IEEE2NWK' % MsgSrcAddr, MsgSrcAddr)
 
     else:
         self.log.logging('Input', 'Error', 'Decode8031 - Unknown addr mode %s in %s' % (MsgSrcAddrMode, MsgData))

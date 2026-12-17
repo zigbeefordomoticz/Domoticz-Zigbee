@@ -34,7 +34,7 @@ from Modules.zigateConsts import ZIGATE_EP
 
 def tuya_eTRV_registration(self, nwkid, tuya_data_request=False):
 
-    self.log.logging("Tuya", "Debug", "tuya_eTRV_registration - Nwkid: %s" % nwkid)
+    self.log.logging("Tuya", "Debug", "tuya_eTRV_registration - Nwkid: %s" % nwkid, nwkid)
     # (1) 3 x Write Attribute Cluster 0x0000 - Attribute 0xffde  - DT 0x20  - Value: 0x13
     EPout = "01"
     write_attribute(self, nwkid, ZIGATE_EP, EPout, "0000", "0000", "00", "ffde", "20", "13", ackIsDisabled=False)
@@ -72,14 +72,14 @@ def tuya_eTRV_registration(self, nwkid, tuya_data_request=False):
 def receive_setpoint(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
 
     setpoint = int(data, 16)
-    self.log.logging("Tuya", "Debug", "receive_setpoint - Nwkid: %s/%s Setpoint: %s for model taget: %s" % (NwkId, srcEp, setpoint, model_target))
+    self.log.logging("Tuya", "Debug", "receive_setpoint - Nwkid: %s/%s Setpoint: %s for model taget: %s" % (NwkId, srcEp, setpoint, model_target), NwkId)
     if model_target in [ "TS0601-thermostat","TS0601-_TZE200_b6wax7g0", "TS0601-_TZE200_dzuqwsyg", "TS0601-thermostat-Coil"] :
         setpoint = int(data, 16)
     elif model_target in [ "TS0601-_TZE200_chyvmhay", ]:
         setpoint = int(data,16) / 2
     else:
         setpoint = int(data, 16) / 10
-    self.log.logging("Tuya", "Debug", "receive_setpoint - After Nwkid: %s/%s Setpoint: %s for model taget: %s" % (NwkId, srcEp, setpoint, model_target))
+    self.log.logging("Tuya", "Debug", "receive_setpoint - After Nwkid: %s/%s Setpoint: %s for model taget: %s" % (NwkId, srcEp, setpoint, model_target), NwkId)
         
     MajDomoDevice(self, Devices, NwkId, srcEp, "0201", setpoint, Attribute_="0012")
     checkAndStoreAttributeValue(self, NwkId, "01", "0201", "0012", int(data, 16) * 10)
@@ -87,14 +87,14 @@ def receive_setpoint(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNW
 
 def receive_temperature(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     self.log.logging(
-        "Tuya", "Debug", "receive_temperature - Nwkid: %s/%s Temperature: %s" % (NwkId, srcEp, int(data, 16))
+        "Tuya", "Debug", "receive_temperature - Nwkid: %s/%s Temperature: %s" % (NwkId, srcEp, int(data, 16)), NwkId
     )
     MajDomoDevice(self, Devices, NwkId, srcEp, "0402", (int(data, 16) / 10))
     checkAndStoreAttributeValue(self, NwkId, "01", "0402", "0000", (int(data, 16) / 10))
     store_tuya_attribute(self, NwkId, "Temperature", data)
 
 def receive_onoff(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
-    self.log.logging("Tuya", "Debug", "receive_onoff - Nwkid: %s/%s Mode to OffOn: %s" % (NwkId, srcEp, data))
+    self.log.logging("Tuya", "Debug", "receive_onoff - Nwkid: %s/%s Mode to OffOn: %s" % (NwkId, srcEp, data), NwkId)
     store_tuya_attribute(self, NwkId, "Switch", data)
 
     # Update ThermoOnOff widget ( 6501 )
@@ -141,69 +141,69 @@ def receive_onoff(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID
 
 def receive_holiday_setpoint(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     holiday_setpoint = int(data, 16) / 10
-    self.log.logging("Tuya", "Debug", "holiday_setpoint - Nwkid: %s/%s Holiday Setpoint: %s for model taget: %s" % (NwkId, srcEp, holiday_setpoint, model_target))
+    self.log.logging("Tuya", "Debug", "holiday_setpoint - Nwkid: %s/%s Holiday Setpoint: %s for model taget: %s" % (NwkId, srcEp, holiday_setpoint, model_target), NwkId)
     store_tuya_attribute(self, NwkId, "HolidaySetPoint", data)
     
 def receive_ecosetpoint(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     ecosetpoint = int(data, 16) / 10
-    self.log.logging("Tuya", "Debug", "receive_ecosetpoint - Nwkid: %s/%s EcoSetpoint: %s for model taget: %s" % (NwkId, srcEp, ecosetpoint, model_target))
+    self.log.logging("Tuya", "Debug", "receive_ecosetpoint - Nwkid: %s/%s EcoSetpoint: %s for model taget: %s" % (NwkId, srcEp, ecosetpoint, model_target), NwkId)
     store_tuya_attribute(self, NwkId, "EcoSetPoint", data)
 
 def receive_opened_window_temp(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     opened_window_temp = int(data, 16) / 10
-    self.log.logging("Tuya", "Debug", "receive_opened_window_temp - Nwkid: %s/%s OpenedWindowTemp: %s for model taget: %s" % (NwkId, srcEp, opened_window_temp, model_target))
+    self.log.logging("Tuya", "Debug", "receive_opened_window_temp - Nwkid: %s/%s OpenedWindowTemp: %s for model taget: %s" % (NwkId, srcEp, opened_window_temp, model_target), NwkId)
     store_tuya_attribute(self, NwkId, "OpenedWindowTemp", data)
 
     
 def receive_confortetpoint(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     confortsetpoint = int(data, 16) / 10
-    self.log.logging("Tuya", "Debug", "receive_confortetpoint - Nwkid: %s/%s ConfortSetpoint: %s for model taget: %s" % (NwkId, srcEp, confortsetpoint, model_target))
+    self.log.logging("Tuya", "Debug", "receive_confortetpoint - Nwkid: %s/%s ConfortSetpoint: %s for model taget: %s" % (NwkId, srcEp, confortsetpoint, model_target), NwkId)
     store_tuya_attribute(self, NwkId, "ConfortSetPoint", data)
    
 def receive_openwindowdetection_threshold(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     window_threshold = int(data, 16) / 10
-    self.log.logging("Tuya", "Debug", "receive_openwindowdetection_threshold - Nwkid: %s/%s Window Temp Threshold: %s for model taget: %s" % (NwkId, srcEp, window_threshold, model_target))
+    self.log.logging("Tuya", "Debug", "receive_openwindowdetection_threshold - Nwkid: %s/%s Window Temp Threshold: %s for model taget: %s" % (NwkId, srcEp, window_threshold, model_target), NwkId)
     store_tuya_attribute(self, NwkId, "ConfortSetPoint", data)
 
     
 def receive_mode(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     self.log.logging(
-        "Tuya", "Debug", "receive_mode - Nwkid: %s/%s Dp: %s DataType: %s Mode: %s" % (NwkId, srcEp, dp, datatype, data)
+        "Tuya", "Debug", "receive_mode - Nwkid: %s/%s Dp: %s DataType: %s Mode: %s" % (NwkId, srcEp, dp, datatype, data), NwkId
     )
     store_tuya_attribute(self, NwkId, "Mode", data)
 
 def receive_frost_protection(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     # 00/0c/0a/01/0001/01 Frost On
     
-    self.log.logging( "Tuya", "Debug", "receive_frost_protection - Nwkid: %s/%s Dp: %s DataType: %s Mode: %s" % (NwkId, srcEp, dp, datatype, data) )
+    self.log.logging( "Tuya", "Debug", "receive_frost_protection - Nwkid: %s/%s Dp: %s DataType: %s Mode: %s" % (NwkId, srcEp, dp, datatype, data), NwkId )
     store_tuya_attribute(self, NwkId, "FrostProtection", data)
 
 def receive_error_status(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
-    self.log.logging( "Tuya", "Debug", "receive_error_status - Nwkid: %s/%s Dp: %s DataType: %s Mode: %s" % (NwkId, srcEp, dp, datatype, data) )
+    self.log.logging( "Tuya", "Debug", "receive_error_status - Nwkid: %s/%s Dp: %s DataType: %s Mode: %s" % (NwkId, srcEp, dp, datatype, data), NwkId )
     store_tuya_attribute(self, NwkId, "ErrorStatus", data)
 
 def receive_online_mode(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
-    self.log.logging( "Tuya", "Debug", "receive_online_mode - Nwkid: %s/%s Dp: %s DataType: %s Mode: %s" % (NwkId, srcEp, dp, datatype, data) )
+    self.log.logging( "Tuya", "Debug", "receive_online_mode - Nwkid: %s/%s Dp: %s DataType: %s Mode: %s" % (NwkId, srcEp, dp, datatype, data), NwkId )
     store_tuya_attribute(self, NwkId, "TuyaOneLine", data)
     
 def receive_preset(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     # Update ThermoMode_2 widget ( 001c)
-    self.log.logging( "Tuya", "Debug", "receive_preset - Nwkid: %s/%s Dp: %s DataType: %s Mode: %s" % (NwkId, srcEp, dp, datatype, data), )
+    self.log.logging( "Tuya", "Debug", "receive_preset - Nwkid: %s/%s Dp: %s DataType: %s Mode: %s" % (NwkId, srcEp, dp, datatype, data), NwkId, )
     store_tuya_attribute(self, NwkId, "ChangeMode", data)
 
     if model_target in ["TS0601-_TZE200_dzuqwsyg","TS0601-thermostat-Coil" ]:
         if data == "00":
-            self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to Program" % (NwkId, srcEp))
+            self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to Program" % (NwkId, srcEp), NwkId)
             
         elif data == "01":
-            self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to Hold" % (NwkId, srcEp))
+            self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to Hold" % (NwkId, srcEp), NwkId)
             
         else:
-            self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to unknown" % (NwkId, srcEp))
+            self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to unknown" % (NwkId, srcEp), NwkId)
             
     elif data == "00":
         if get_model_name(self, NwkId) in ( "TS0601-eTRV3", ):
-            self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to Manual" % (NwkId, srcEp))
+            self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to Manual" % (NwkId, srcEp), NwkId)
             MajDomoDevice(self, Devices, NwkId, srcEp, "0201", 2, Attribute_="001c")
             checkAndStoreAttributeValue(self, NwkId, "01", "0201", "001c", "Manual")
             
@@ -211,13 +211,13 @@ def receive_preset(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKI
             # Mode Auto
             if get_tuya_attribute(self, NwkId, "Switch") != '01':
                 # Switch is not Off
-                self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to Auto" % (NwkId, srcEp))
+                self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to Auto" % (NwkId, srcEp), NwkId)
                 MajDomoDevice(self, Devices, NwkId, srcEp, "0201", 1, Attribute_="001c")
                 checkAndStoreAttributeValue(self, NwkId, "01", "0201", "001c", "Auto")
             
         else:
             # Offline
-            self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to Offline" % (NwkId, srcEp))
+            self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to Offline" % (NwkId, srcEp), NwkId)
             MajDomoDevice(self, Devices, NwkId, srcEp, "0201", 0, Attribute_="001c")
             checkAndStoreAttributeValue(self, NwkId, "01", "0201", "001c", "OffLine")
 
@@ -225,12 +225,12 @@ def receive_preset(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKI
         if get_model_name(self, NwkId) in ( "TS0601-eTRV5", ):
             if get_tuya_attribute(self, NwkId, "Switch") != '01':
                 # Switch is not Off
-                self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to Auto" % (NwkId, srcEp))
+                self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to Auto" % (NwkId, srcEp), NwkId)
                 MajDomoDevice(self, Devices, NwkId, srcEp, "0201", 2, Attribute_="001c")
                 checkAndStoreAttributeValue(self, NwkId, "01", "0201", "001c", "Manual")
 
         else:
-            self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to Auto" % (NwkId, srcEp))
+            self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to Auto" % (NwkId, srcEp), NwkId)
             MajDomoDevice(self, Devices, NwkId, srcEp, "0201", 1, Attribute_="001c")
             checkAndStoreAttributeValue(self, NwkId, "01", "0201", "001c", "Auto")
 
@@ -238,12 +238,12 @@ def receive_preset(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKI
         if get_model_name(self, NwkId) in ( "TS0601-eTRV5", ):
             if get_tuya_attribute(self, NwkId, "Switch") != '01':
                 # Switch is not Off
-                self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to Holiday" % (NwkId, srcEp))
+                self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to Holiday" % (NwkId, srcEp), NwkId)
                 MajDomoDevice(self, Devices, NwkId, srcEp, "0201", 3, Attribute_="001c")
                 checkAndStoreAttributeValue(self, NwkId, "01", "0201", "001c", "Holiday")
 
         else:
-            self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to Manual" % (NwkId, srcEp))
+            self.log.logging("Tuya", "Debug", "receive_preset - Nwkid: %s/%s Mode to Manual" % (NwkId, srcEp), NwkId)
             MajDomoDevice(self, Devices, NwkId, srcEp, "0201", 2, Attribute_="001c")
             checkAndStoreAttributeValue(self, NwkId, "01", "0201", "001c", "Manual")
 
@@ -251,11 +251,11 @@ def receive_LIDLMode(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNW
     self.log.logging(
         "Tuya",
         "Debug",
-        "receive_receive_LIDLMode - Nwkid: %s/%s Dp: %s DataType: %s Mode: %s" % (NwkId, srcEp, dp, datatype, data),
+        "receive_receive_LIDLMode - Nwkid: %s/%s Dp: %s DataType: %s Mode: %s" % (NwkId, srcEp, dp, datatype, data), NwkId,
     )
     store_tuya_attribute(self, NwkId, "LIDLMode", data)
 
-    self.log.logging("Tuya", "Debug", "receive_LIDLMode - Nwkid: %s/%s Mode %s" % (NwkId, srcEp, data))
+    self.log.logging("Tuya", "Debug", "receive_LIDLMode - Nwkid: %s/%s Mode %s" % (NwkId, srcEp, data), NwkId)
     MajDomoDevice(self, Devices, NwkId, srcEp, "0201", int(data,16) + 1, Attribute_="001c")
     checkAndStoreAttributeValue(self, NwkId, "01", "0201", "001c", "%02x" %( int(data,16) + 1))
     
@@ -266,18 +266,18 @@ def receive_manual_mode(self, Devices, model_target, NwkId, srcEp, ClusterID, ds
     self.log.logging(
         "Tuya",
         "Debug",
-        "receive_manual_mode - Nwkid: %s/%s Dp: %s DataType: %s ManualMode: %s" % (NwkId, srcEp, dp, datatype, data),
+        "receive_manual_mode - Nwkid: %s/%s Dp: %s DataType: %s ManualMode: %s" % (NwkId, srcEp, dp, datatype, data), NwkId,
     )
     store_tuya_attribute(self, NwkId, "ManualMode", data)
     
     if model_target in ("TS0601-_TZE200_dzuqwsyg", "TS0601-thermostat-Coil"):
-        self.log.logging("Tuya", "Debug", "receive_manual_mode - Nwkid: %s/%s Thermostat Mode " % (NwkId, srcEp))
+        self.log.logging("Tuya", "Debug", "receive_manual_mode - Nwkid: %s/%s Thermostat Mode " % (NwkId, srcEp), NwkId)
         MajDomoDevice(self, Devices, NwkId, srcEp, "0201", int(data,16) + 1, Attribute_="001c")
         return
     
     if data == "00":
         # Thermostat Mode Auto / As Manual mode is Off
-        self.log.logging("Tuya", "Debug", "receive_manual_mode - Nwkid: %s/%s Manual Mode Off" % (NwkId, srcEp))
+        self.log.logging("Tuya", "Debug", "receive_manual_mode - Nwkid: %s/%s Manual Mode Off" % (NwkId, srcEp), NwkId)
         MajDomoDevice(self, Devices, NwkId, srcEp, "0201", 2, Attribute_="001c")
         checkAndStoreAttributeValue(self, NwkId, "01", "0201", "001c", "Manual")
         
@@ -289,23 +289,23 @@ def receive_schedule_mode(self, Devices, model_target, NwkId, srcEp, ClusterID, 
         "Tuya",
         "Debug",
         "receive_schedule_mode - Nwkid: %s/%s Dp: %s DataType: %s ScheduleMode: %s"
-        % (NwkId, srcEp, dp, datatype, data),
+        % (NwkId, srcEp, dp, datatype, data), NwkId,
     )
     store_tuya_attribute(self, NwkId, "ScheduleMode", data)
     if data == "00":
-        self.log.logging("Tuya", "Debug", "receive_schedule_mode - Nwkid: %s/%s ScheduleMode Off" % (NwkId, srcEp))
+        self.log.logging("Tuya", "Debug", "receive_schedule_mode - Nwkid: %s/%s ScheduleMode Off" % (NwkId, srcEp), NwkId)
         MajDomoDevice(self, Devices, NwkId, srcEp, "0201", 1, Attribute_="001c")
         checkAndStoreAttributeValue(self, NwkId, "01", "0201", "001c", "Auto")
         return
 
 
 def receive_childlock(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
-    self.log.logging("Tuya", "Debug", "receive_childlock - Nwkid: %s/%s Child Lock/Unlock: %s" % (NwkId, srcEp, data))
+    self.log.logging("Tuya", "Debug", "receive_childlock - Nwkid: %s/%s Child Lock/Unlock: %s" % (NwkId, srcEp, data), NwkId)
     store_tuya_attribute(self, NwkId, "ChildLock", data)
 
 
 def receive_windowdetection(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
-    self.log.logging("Tuya", "Debug", "receive_windowdetection - Nwkid: %s/%s Window Open: %s" % (NwkId, srcEp, data))
+    self.log.logging("Tuya", "Debug", "receive_windowdetection - Nwkid: %s/%s Window Open: %s" % (NwkId, srcEp, data), NwkId)
     if model_target in ("TS0601-_TZE200_b6wax7g0",):
         data = "00" if data == "01" else "01"
     MajDomoDevice(self, Devices, NwkId, srcEp, "0500", data)
@@ -316,7 +316,7 @@ def receive_windowdetection_status(
     self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data
 ):
     self.log.logging(
-        "Tuya", "Debug", "receive_windowdetection_status - Nwkid: %s/%s Window Open: %s" % (NwkId, srcEp, data)
+        "Tuya", "Debug", "receive_windowdetection_status - Nwkid: %s/%s Window Open: %s" % (NwkId, srcEp, data), NwkId
     )
     store_tuya_attribute(self, NwkId, "OpenWindowDetection", data)
 
@@ -325,7 +325,7 @@ def receive_valvestate(self, Devices, model_target, NwkId, srcEp, ClusterID, dst
     self.log.logging(
         "Tuya",
         "Debug",
-        "receive_valvestate - Nwkid: %s/%s Valve Detection: %s %s" % (NwkId, srcEp, data, int(data, 16)),
+        "receive_valvestate - Nwkid: %s/%s Valve Detection: %s %s" % (NwkId, srcEp, data, int(data, 16)), NwkId,
     )
     store_tuya_attribute(self, NwkId, "ValveDetection", data)
 
@@ -333,7 +333,7 @@ def receive_valvestate(self, Devices, model_target, NwkId, srcEp, ClusterID, dst
 def receive_battery(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     # Works for ivfvd7h model , _TYST11_zivfvd7h Manufacturer
     self.log.logging(
-        "Tuya", "Debug", "receive_battery - Nwkid: %s/%s Battery status %s" % (NwkId, srcEp, int(data, 16))
+        "Tuya", "Debug", "receive_battery - Nwkid: %s/%s Battery status %s" % (NwkId, srcEp, int(data, 16)), NwkId
     )
     if model_target == "TS0601-_TZE200_chyvmhay":
         # We received a voltage
@@ -351,19 +351,19 @@ def receive_battery(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWK
 
 
 def receive_battery_state(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
-    self.log.logging("Tuya", "Debug", "receive_battery_state - Nwkid: %s/%s Battery state %s" % (NwkId, srcEp, data))
+    self.log.logging("Tuya", "Debug", "receive_battery_state - Nwkid: %s/%s Battery state %s" % (NwkId, srcEp, data), NwkId)
     # checkAndStoreAttributeValue( self, NwkId , '01', '0001', '0000' , int(data,16) )
     # self.ListOfDevices[ NwkId ]['Battery'] = int(data,16)
     store_tuya_attribute(self, NwkId, "BatteryState", data)
 
 
 def receive_temporary_away(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
-    self.log.logging("Tuya", "Debug", "receive_temporary_away - Nwkid: %s/%s Status %s" % (NwkId, srcEp, data))
+    self.log.logging("Tuya", "Debug", "receive_temporary_away - Nwkid: %s/%s Status %s" % (NwkId, srcEp, data), NwkId)
     store_tuya_attribute(self, NwkId, "TemporaryAway", data)
 
 
 def receive_antiscale(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
-    self.log.logging("Tuya", "Debug", "receive_antiscale - Nwkid: %s/%s Status %s" % (NwkId, srcEp, data))
+    self.log.logging("Tuya", "Debug", "receive_antiscale - Nwkid: %s/%s Status %s" % (NwkId, srcEp, data), NwkId)
     store_tuya_attribute(self, NwkId, "AntiScale", data)
 
 
@@ -371,14 +371,14 @@ def receive_lowbattery(self, Devices, model_target, NwkId, srcEp, ClusterID, dst
     self.log.logging(
         "Tuya",
         "Debug",
-        "receice_lowbattery - Nwkid: %s/%s DataType: %s Battery status %s" % (NwkId, srcEp, datatype, int(data, 16)),
+        "receice_lowbattery - Nwkid: %s/%s DataType: %s Battery status %s" % (NwkId, srcEp, datatype, int(data, 16)), NwkId,
     )
     store_tuya_attribute(self, NwkId, "LowBattery", data)
 
 
 def receive_heating_state(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     # Thermostat
-    self.log.logging("Tuya", "Debug", "receive_heating_state - Nwkid: %s/%s HeatingMode: %s" % (NwkId, srcEp, data))
+    self.log.logging("Tuya", "Debug", "receive_heating_state - Nwkid: %s/%s HeatingMode: %s" % (NwkId, srcEp, data), NwkId)
     # Value inverted
     value = 1 if data == "00" else 0
     MajDomoDevice(self, Devices, NwkId, srcEp, "0201", value, Attribute_="0124")
@@ -387,7 +387,7 @@ def receive_heating_state(self, Devices, model_target, NwkId, srcEp, ClusterID, 
 
 def receive_valveposition(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     self.log.logging(
-        "Tuya", "Debug", "receive_valveposition - Nwkid: %s/%s Valve position: %s" % (NwkId, srcEp, int(data, 16))
+        "Tuya", "Debug", "receive_valveposition - Nwkid: %s/%s Valve position: %s" % (NwkId, srcEp, int(data, 16)), NwkId
     )
     MajDomoDevice(self, Devices, NwkId, srcEp, "0201", int(data, 16), Attribute_="026d")
     store_tuya_attribute(self, NwkId, "ValvePosition", data)
@@ -395,35 +395,35 @@ def receive_valveposition(self, Devices, model_target, NwkId, srcEp, ClusterID, 
 
 def receive_calibration(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     self.log.logging(
-        "Tuya", "Debug", "receive_calibration - Nwkid: %s/%s Calibration: %s" % (NwkId, srcEp, int(data, 16))
+        "Tuya", "Debug", "receive_calibration - Nwkid: %s/%s Calibration: %s" % (NwkId, srcEp, int(data, 16)), NwkId
     )
     store_tuya_attribute(self, NwkId, "Calibration", data)
     tuya_set_calibration_if_needed(self, NwkId)
 
 def receive_program_mode(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     self.log.logging(
-        "Tuya", "Debug", "receive_program_mode - Nwkid: %s/%s Program Mode: %s" % (NwkId, srcEp, int(data, 16))
+        "Tuya", "Debug", "receive_program_mode - Nwkid: %s/%s Program Mode: %s" % (NwkId, srcEp, int(data, 16)), NwkId
     )
     store_tuya_attribute(self, NwkId, "TrvMode", data)
 
 
 def receive_antifreeze(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     self.log.logging(
-        "Tuya", "Debug", "receive_antifreeze - Nwkid: %s/%s AntiFreeze: %s" % (NwkId, srcEp, int(data, 16))
+        "Tuya", "Debug", "receive_antifreeze - Nwkid: %s/%s AntiFreeze: %s" % (NwkId, srcEp, int(data, 16)), NwkId
     )
     store_tuya_attribute(self, NwkId, "AntiFreeze", data)
 
 
 def receive_sensor_mode(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     self.log.logging(
-        "Tuya", "Debug", "receive_sensor_mode - Nwkid: %s/%s AntiFreeze: %s" % (NwkId, srcEp, int(data, 16))
+        "Tuya", "Debug", "receive_sensor_mode - Nwkid: %s/%s AntiFreeze: %s" % (NwkId, srcEp, int(data, 16)), NwkId
     )
     store_tuya_attribute(self, NwkId, "SensorMode", data)
 
 
 def receive_schedule(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     # Thanks to smanar for the decoding
-    self.log.logging("Tuya", "Debug", "receive_schedule - Nwkid: %s/%s data: %s" % (NwkId, srcEp, data))
+    self.log.logging("Tuya", "Debug", "receive_schedule - Nwkid: %s/%s data: %s" % (NwkId, srcEp, data), NwkId)
 
     if dp == 0x70:  # Workday
         store_tuya_attribute(self, NwkId, "Schedule_Workday", data)
@@ -458,7 +458,7 @@ def receive_moe_schedule(self, Devices, model_target, NwkId, srcEp, ClusterID, d
     # 0600-28/ 0b1e-2a/ 0d1e-2c 111e-2e
     # 0600-30/ 0c00-2e/ 0e1e-2c 111e-2a
     # 0600-26/ 0c1e-28/ 0e1e-2a 121e-28
-    self.log.logging( "Tuya", "Log", "receive_moe_schedule( %s )" %data) 
+    self.log.logging( "Tuya", "Log", "receive_moe_schedule( %s )" %data, NwkId) 
     schedule = {'Monday Friday': decode_moes_plan(self, data[:24])}
     schedule['Saturday'] = decode_moes_plan(self, data[24:48])
     schedule['Sunday'] = decode_moes_plan(self, data[48:72])
@@ -575,7 +575,7 @@ def receive_holiday_program( self, Devices, model_target, NwkId, srcEp, ClusterI
         )
         idx + 12
         
-    self.log.logging( "Tuya", "Debug", "receive_holiday_program - Nwkid: %s/%s : %s : %s" % (NwkId, srcEp, data, _holiday_schedule) )
+    self.log.logging( "Tuya", "Debug", "receive_holiday_program - Nwkid: %s/%s : %s : %s" % (NwkId, srcEp, data, _holiday_schedule), NwkId )
     store_tuya_attribute(self, NwkId, "Holiday_Program", _holiday_schedule )
         
 
@@ -590,7 +590,7 @@ def receive_brt100_mode(self, Devices, model_target, NwkId, srcEp, ClusterID, ds
     }
 
     self.log.logging(
-        "Tuya", "Debug", "receive_brt100_mode - Nwkid: %s/%s : %s" % (NwkId, srcEp, int(data, 16))
+        "Tuya", "Debug", "receive_brt100_mode - Nwkid: %s/%s : %s" % (NwkId, srcEp, int(data, 16)), NwkId
     )
     mode = BRT_MODE.get(int(data, 16), int(data, 16))
     store_tuya_attribute(self, NwkId, "BRTMode", mode )
@@ -598,37 +598,37 @@ def receive_brt100_mode(self, Devices, model_target, NwkId, srcEp, ClusterID, ds
 
 def receive_rapid_heating_status(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     self.log.logging(
-        "Tuya", "Debug", "receive_rapid_heating_status - Nwkid: %s/%s : %s" % (NwkId, srcEp, int(data, 16))
+        "Tuya", "Debug", "receive_rapid_heating_status - Nwkid: %s/%s : %s" % (NwkId, srcEp, int(data, 16)), NwkId
     )
     store_tuya_attribute(self, NwkId, "RapidHeating", data)
 
 def receive_boost_time(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     self.log.logging(
-        "Tuya", "Debug", "receive_boost_time - Nwkid: %s/%s : %s" % (NwkId, srcEp, int(data, 16))
+        "Tuya", "Debug", "receive_boost_time - Nwkid: %s/%s : %s" % (NwkId, srcEp, int(data, 16)), NwkId
     )
     store_tuya_attribute(self, NwkId, "BoostTime", data)
     
 def receive_eco_temperature(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     self.log.logging(
-        "Tuya", "Debug", "receive_boost_time - Nwkid: %s/%s : %s" % (NwkId, srcEp, int(data, 16))
+        "Tuya", "Debug", "receive_boost_time - Nwkid: %s/%s : %s" % (NwkId, srcEp, int(data, 16)), NwkId
     )
     store_tuya_attribute(self, NwkId, "EcoTemp", data)
 
 def receive_max_temperature(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     self.log.logging(
-        "Tuya", "Debug", "receive_max_temperature - Nwkid: %s/%s : %s" % (NwkId, srcEp, int(data, 16))
+        "Tuya", "Debug", "receive_max_temperature - Nwkid: %s/%s : %s" % (NwkId, srcEp, int(data, 16)), NwkId
     )
     store_tuya_attribute(self, NwkId, "MaxSetpoint", data)
 
 def receive_min_temperature(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     self.log.logging(
-        "Tuya", "Debug", "receive_min_temperature - Nwkid: %s/%s : %s" % (NwkId, srcEp, int(data, 16))
+        "Tuya", "Debug", "receive_min_temperature - Nwkid: %s/%s : %s" % (NwkId, srcEp, int(data, 16)), NwkId
     )
     store_tuya_attribute(self, NwkId, "MinSetpoint", data)
 
 def receive_fan(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     self.log.logging(
-        "Tuya", "Debug", "receive_fan - Nwkid: %s/%s : %s" % (NwkId, srcEp, int(data, 16))
+        "Tuya", "Debug", "receive_fan - Nwkid: %s/%s : %s" % (NwkId, srcEp, int(data, 16)), NwkId
     )
     store_tuya_attribute(self, NwkId, "FanSpeed", data)
     
@@ -650,7 +650,7 @@ def receive_running_state(self, Devices, model_target, NwkId, srcEp, ClusterID, 
         0x02: "02",  # Heating
     }
     self.log.logging(
-        "Tuya", "Debug", "receive_running_state - Nwkid: %s/%s : %s" % (NwkId, srcEp, int(data, 16))
+        "Tuya", "Debug", "receive_running_state - Nwkid: %s/%s : %s" % (NwkId, srcEp, int(data, 16)), NwkId
     )
     store_tuya_attribute(self, NwkId, "RunningState", data)
     
@@ -888,7 +888,7 @@ eTRV_MATRIX = {
 
 def tuya_eTRV_response(self, Devices, _ModelName, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):
     self.log.logging(
-        "Tuya", "Debug", "tuya_eTRV_response - Nwkid: %s dp: %02x datatype: %s data: %s" % (NwkId, dp, datatype, data)
+        "Tuya", "Debug", "tuya_eTRV_response - Nwkid: %s dp: %02x datatype: %s data: %s" % (NwkId, dp, datatype, data), NwkId
     )
 
     model_target = "TS0601-eTRV1"
@@ -909,24 +909,24 @@ def tuya_eTRV_response(self, Devices, _ModelName, NwkId, srcEp, ClusterID, dstNW
                 "Tuya",
                 "Debug",
                 "tuya_eTRV_response - Nwkid: %s dp: %02x datatype: %s data: %s UNKNOW dp for Manuf: %s, Model: %s"
-                % (NwkId, dp, datatype, data, manuf_name, _ModelName),
+                % (NwkId, dp, datatype, data, manuf_name, _ModelName), NwkId,
             )
     else:
         self.log.logging(
             "Tuya",
             "Debug",
             "tuya_eTRV_response - Nwkid: %s dp: %02x datatype: %s data: %s UNKNOW Manuf %s, Model: %s"
-            % (NwkId, dp, datatype, data, manuf_name, _ModelName),
+            % (NwkId, dp, datatype, data, manuf_name, _ModelName), NwkId,
         )
 
 def tuya_switch_online(self, nwkid, OnlineOffline):
     # 00/1c/73/01/0001/00
-    self.log.logging("Tuya", "Debug", "tuya_switch_online - %s mode: %s" % (nwkid, OnlineOffline))
+    self.log.logging("Tuya", "Debug", "tuya_switch_online - %s mode: %s" % (nwkid, OnlineOffline), nwkid)
     if OnlineOffline not in (0x00, 0x01, ):
         return
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "TuyaOneLine")
-    self.log.logging("Tuya", "Debug", "tuya_switch_online - %s dp for mode: %s" % (nwkid, dp))
+    self.log.logging("Tuya", "Debug", "tuya_switch_online - %s dp for mode: %s" % (nwkid, dp), nwkid)
     if dp:
         action = "%02x01" % dp
         # determine which Endpoint
@@ -940,12 +940,12 @@ def tuya_lidl_set_mode(self, nwkid, mode):
     # 2: // away
     # 1: // manual
     # 0: // auto
-    self.log.logging("Tuya", "Debug", "tuya_lidl_set_mode - %s mode: %s" % (nwkid, mode))
+    self.log.logging("Tuya", "Debug", "tuya_lidl_set_mode - %s mode: %s" % (nwkid, mode), nwkid)
     if mode not in (0x00, 0x01, 0x02, ):
         return
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "LIDLMode")
-    self.log.logging("Tuya", "Debug", "tuya_trv_brt100_set_mode - %s dp for mode: %s" % (nwkid, dp))
+    self.log.logging("Tuya", "Debug", "tuya_trv_brt100_set_mode - %s dp for mode: %s" % (nwkid, dp), nwkid)
     if dp:
         action = "%02x04" % dp
         # determine which Endpoint
@@ -961,12 +961,12 @@ def tuya_coil_fan_thermostat(self, nwkid, mode):
     # (2, "20"),  # Heat
     # (3, "30"),  # Fan
 
-    self.log.logging("Tuya", "Debug", "tuya_coil_fan_thermostat - %s mode: %s" % (nwkid, mode))
+    self.log.logging("Tuya", "Debug", "tuya_coil_fan_thermostat - %s mode: %s" % (nwkid, mode), nwkid)
     if mode not in (0x00, 0x01, 0x02, ):
         return
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "ManualMode")
-    self.log.logging("Tuya", "Debug", "tuya_coil_fan_thermostat - %s dp for mode: %s" % (nwkid, dp))
+    self.log.logging("Tuya", "Debug", "tuya_coil_fan_thermostat - %s dp for mode: %s" % (nwkid, dp), nwkid)
     if dp:
         action = "%02x04" % dp
         # determine which Endpoint
@@ -978,12 +978,12 @@ def tuya_coil_fan_thermostat(self, nwkid, mode):
 
 def tuya_trv_brt100_set_mode(self, nwkid, mode):
     # 0x00 - Auto, 0x01 - Manual, 0x02 - Temp Hand, 0x03 - Holliday
-    self.log.logging("Tuya", "Debug", "tuya_trv_brt100_set_mode - %s mode: %s" % (nwkid, mode))
+    self.log.logging("Tuya", "Debug", "tuya_trv_brt100_set_mode - %s mode: %s" % (nwkid, mode), nwkid)
     if mode not in (0x00, 0x01, 0x02, 0x03):
         return
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "BRTMode")
-    self.log.logging("Tuya", "Debug", "tuya_trv_brt100_set_mode - %s dp for mode: %s" % (nwkid, dp))
+    self.log.logging("Tuya", "Debug", "tuya_trv_brt100_set_mode - %s dp for mode: %s" % (nwkid, dp), nwkid)
     if dp:
         action = "%02x04" % dp
         # determine which Endpoint
@@ -994,12 +994,12 @@ def tuya_trv_brt100_set_mode(self, nwkid, mode):
         tuya_cmd(self, nwkid, EPout, cluster_frame, sqn, cmd, action, data)
     
 def tuya_trv_boost(self, nwkid, onoff):
-    self.log.logging("Tuya", "Debug", "tuya_trv_boost - %s onoff: %s" % (nwkid, onoff))
+    self.log.logging("Tuya", "Debug", "tuya_trv_boost - %s onoff: %s" % (nwkid, onoff), nwkid)
     if onoff not in (0x00, 0x01,0x03):
         return
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "RapidHeating")
-    self.log.logging("Tuya", "Debug", "tuya_trv_boost - %s dp for mode: %s" % (nwkid, dp))
+    self.log.logging("Tuya", "Debug", "tuya_trv_boost - %s dp for mode: %s" % (nwkid, dp), nwkid)
     if dp:
         action = "%02x01" % dp
         # determine which Endpoint
@@ -1010,10 +1010,10 @@ def tuya_trv_boost(self, nwkid, onoff):
         tuya_cmd(self, nwkid, EPout, cluster_frame, sqn, cmd, action, data)
     
 def tuya_trv_boost_time(self, nwkid, duration):
-    self.log.logging("Tuya", "Debug", "tuya_trv_boost_time - %s duration: %s" % (nwkid, duration))
+    self.log.logging("Tuya", "Debug", "tuya_trv_boost_time - %s duration: %s" % (nwkid, duration), nwkid)
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "BoostTime")
-    self.log.logging("Tuya", "Debug", "tuya_trv_boost_time - %s dp for duration: %s" % (nwkid, dp))
+    self.log.logging("Tuya", "Debug", "tuya_trv_boost_time - %s dp for duration: %s" % (nwkid, dp), nwkid)
     if dp:
         action = "%02x02" % dp
         # determine which Endpoint
@@ -1024,12 +1024,12 @@ def tuya_trv_boost_time(self, nwkid, duration):
         tuya_cmd(self, nwkid, EPout, cluster_frame, sqn, cmd, action, data)
     
 def tuya_trv_temporary_away(self, nwkid, onoff):
-    self.log.logging("Tuya", "Debug", "tuya_trv_temporary_away - %s onoff: %s" % (nwkid, onoff))
+    self.log.logging("Tuya", "Debug", "tuya_trv_temporary_away - %s onoff: %s" % (nwkid, onoff), nwkid)
     if onoff not in (0x00, 0x01,0x03):
         return
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "RapidHeating")
-    self.log.logging("Tuya", "Debug", "tuya_trv_temporary_away - %s dp for mode: %s" % (nwkid, dp))
+    self.log.logging("Tuya", "Debug", "tuya_trv_temporary_away - %s dp for mode: %s" % (nwkid, dp), nwkid)
     if dp:
         action = "%02x01" % dp
         # determine which Endpoint
@@ -1040,10 +1040,10 @@ def tuya_trv_temporary_away(self, nwkid, onoff):
         tuya_cmd(self, nwkid, EPout, cluster_frame, sqn, cmd, action, data)
     
 def tuya_trv_eco_temp(self, nwkid, temperature):
-    self.log.logging("Tuya", "Debug", "tuya_trv_eco_temp - %s duration: %s" % (nwkid, temperature))
+    self.log.logging("Tuya", "Debug", "tuya_trv_eco_temp - %s duration: %s" % (nwkid, temperature), nwkid)
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "EcoTemp")
-    self.log.logging("Tuya", "Debug", "tuya_trv_eco_temp - %s dp for duration: %s" % (nwkid, dp))
+    self.log.logging("Tuya", "Debug", "tuya_trv_eco_temp - %s dp for duration: %s" % (nwkid, dp), nwkid)
     if dp:
         action = "%02x02" % dp
         # determine which Endpoint
@@ -1054,10 +1054,10 @@ def tuya_trv_eco_temp(self, nwkid, temperature):
         tuya_cmd(self, nwkid, EPout, cluster_frame, sqn, cmd, action, data)
 
 def tuya_trv_set_max_setpoint(self, nwkid, maxsetpoint):
-    self.log.logging("Tuya", "Debug", "tuya_trv_set_max_setpoint - %s duration: %s" % (nwkid, maxsetpoint))
+    self.log.logging("Tuya", "Debug", "tuya_trv_set_max_setpoint - %s duration: %s" % (nwkid, maxsetpoint), nwkid)
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "MaxSetpoint")
-    self.log.logging("Tuya", "Debug", "tuya_trv_set_max_setpoint - %s dp for duration: %s" % (nwkid, dp))
+    self.log.logging("Tuya", "Debug", "tuya_trv_set_max_setpoint - %s dp for duration: %s" % (nwkid, dp), nwkid)
     if dp:
         action = "%02x02" % dp
         # determine which Endpoint
@@ -1068,10 +1068,10 @@ def tuya_trv_set_max_setpoint(self, nwkid, maxsetpoint):
         tuya_cmd(self, nwkid, EPout, cluster_frame, sqn, cmd, action, data)
    
 def tuya_trv_set_min_setpoint(self, nwkid, minsetpoint):
-    self.log.logging("Tuya", "Debug", "tuya_trv_set_min_setpoint - %s duration: %s" % (nwkid, minsetpoint))
+    self.log.logging("Tuya", "Debug", "tuya_trv_set_min_setpoint - %s duration: %s" % (nwkid, minsetpoint), nwkid)
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "MinSetpoint")
-    self.log.logging("Tuya", "Debug", "tuya_trv_set_min_setpoint - %s dp for duration: %s" % (nwkid, dp))
+    self.log.logging("Tuya", "Debug", "tuya_trv_set_min_setpoint - %s dp for duration: %s" % (nwkid, dp), nwkid)
     if dp:
         action = "%02x02" % dp
         # determine which Endpoint
@@ -1082,12 +1082,12 @@ def tuya_trv_set_min_setpoint(self, nwkid, minsetpoint):
         tuya_cmd(self, nwkid, EPout, cluster_frame, sqn, cmd, action, data)
     
 def tuya_trv_valve_detection(self, nwkid, onoff):
-    self.log.logging("Tuya", "Debug", "tuya_trv_valve_detection - %s ValveDetection: %s" % (nwkid, onoff))
+    self.log.logging("Tuya", "Debug", "tuya_trv_valve_detection - %s ValveDetection: %s" % (nwkid, onoff), nwkid)
     if onoff not in (0x00, 0x01):
         return
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "ValveDetection")
-    self.log.logging("Tuya", "Debug", "tuya_trv_valve_detection - %s dp for SetPoint: %s" % (nwkid, dp))
+    self.log.logging("Tuya", "Debug", "tuya_trv_valve_detection - %s dp for SetPoint: %s" % (nwkid, dp), nwkid)
     if dp:
         action = "%02x01" % dp
         # determine which Endpoint
@@ -1098,12 +1098,12 @@ def tuya_trv_valve_detection(self, nwkid, onoff):
         tuya_cmd(self, nwkid, EPout, cluster_frame, sqn, cmd, action, data)
 
 def tuya_trv_window_detection(self, nwkid, onoff):
-    self.log.logging("Tuya", "Debug", "tuya_trv_window_detection - %s WindowDetection: %s" % (nwkid, onoff))
+    self.log.logging("Tuya", "Debug", "tuya_trv_window_detection - %s WindowDetection: %s" % (nwkid, onoff), nwkid)
     if onoff not in (0x00, 0x01):
         return
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "WindowDetection")
-    self.log.logging("Tuya", "Debug", "tuya_trv_window_detection - %s dp for WindowDetection: %s" % (nwkid, dp))
+    self.log.logging("Tuya", "Debug", "tuya_trv_window_detection - %s dp for WindowDetection: %s" % (nwkid, dp), nwkid)
     if dp:
         action = "%02x01" % dp
         # determine which Endpoint
@@ -1114,12 +1114,12 @@ def tuya_trv_window_detection(self, nwkid, onoff):
         tuya_cmd(self, nwkid, EPout, cluster_frame, sqn, cmd, action, data)
 
 def tuya_trv_child_lock(self, nwkid, onoff):
-    self.log.logging("Tuya", "Debug", "tuya_trv_child_lock - %s ChildLock: %s" % (nwkid, onoff))
+    self.log.logging("Tuya", "Debug", "tuya_trv_child_lock - %s ChildLock: %s" % (nwkid, onoff), nwkid)
     if onoff not in (0x00, 0x01):
         return
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "ChildLock")
-    self.log.logging("Tuya", "Debug", "tuya_trv_child_lock - %s dp for ChildLock: %s" % (nwkid, dp))
+    self.log.logging("Tuya", "Debug", "tuya_trv_child_lock - %s dp for ChildLock: %s" % (nwkid, dp), nwkid)
     if dp:
         action = "%02x01" % dp
         # determine which Endpoint
@@ -1133,12 +1133,12 @@ def tuya_trv_thermostat_sensor_mode(self, nwkid, mode):
     # Mode 0x00 - IN
     #      0x01 -- ALL
     #      0x02 - OUT
-    self.log.logging("Tuya", "Debug", "tuya_trv_thermostat_sensor_mode - %s SensorMode: %s" % (nwkid, mode))
+    self.log.logging("Tuya", "Debug", "tuya_trv_thermostat_sensor_mode - %s SensorMode: %s" % (nwkid, mode), nwkid)
     if mode not in (0x00, 0x01, 0x02):
         return
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "SensorMode")
-    self.log.logging("Tuya", "Debug", "tuya_trv_thermostat_sensor_mode - %s dp for SensorMode: %s" % (nwkid, dp))
+    self.log.logging("Tuya", "Debug", "tuya_trv_thermostat_sensor_mode - %s dp for SensorMode: %s" % (nwkid, dp), nwkid)
     if dp:
         action = "%02x04" % dp
         # determine which Endpoint
@@ -1162,18 +1162,18 @@ def tuya_set_calibration_if_needed(self, NwkId):
         
     if target_calibration < -5 or target_calibration > 5:
         self.log.logging( "Tuya", "Error", "thermostat_Calibration - Wrong Calibration offset on %s off %s" % (
-            NwkId, target_calibration), )
+            NwkId, target_calibration), NwkId, )
         target_calibration = 0
         
     if get_model_name(self, NwkId) in ( "TS0601-eTRV5", ):
         self.log.logging( "Tuya", "Debug", "thermostat_Calibration - correct to deci-degree %s" % (
-            target_calibration), )
+            target_calibration), NwkId, )
         target_calibration = int( target_calibration * 10)
 
     if target_calibration < 0:
         # in two’s complement form
         self.log.logging( "Tuya", "Debug", "thermostat_Calibration - 2 complements of %s" % (
-            target_calibration), )
+            target_calibration), NwkId, )
 
         if get_model_name(self, NwkId) in ( "TS0601-thermostat", ):
             target_calibration = abs( abs(target_calibration) - 4096 )
@@ -1181,7 +1181,7 @@ def tuya_set_calibration_if_needed(self, NwkId):
             target_calibration = ( 0xffffffff + target_calibration +1 )
             #target_calibration = abs(int(hex(-target_calibration - pow(2, 32)), 16))
             self.log.logging( "Tuya", "Debug", "thermostat_Calibration - 2 complement is %08x" % (
-                target_calibration), )
+                target_calibration), NwkId, )
 
     if "Tuya" not in self.ListOfDevices[NwkId]:
         self.ListOfDevices[NwkId]["Tuya"] = {}
@@ -1190,11 +1190,11 @@ def tuya_set_calibration_if_needed(self, NwkId):
         "Calibration" in self.ListOfDevices[NwkId]["Tuya"]
         and target_calibration == int(self.ListOfDevices[NwkId]["Tuya"]["Calibration"], 16)
     ):
-        self.log.logging( "Tuya", "Debug", "thermostat_Calibration - Calibration already in place")
+        self.log.logging( "Tuya", "Debug", "thermostat_Calibration - Calibration already in place", NwkId)
         return
 
     self.log.logging( "Tuya", "Debug", "thermostat_Calibration - Set Thermostat offset on %s off %s/%08x" % (
-        NwkId, target_calibration, target_calibration), )
+        NwkId, target_calibration, target_calibration), NwkId, )
     tuya_trv_calibration(self, NwkId, target_calibration)
 
     # Calibration -5° for eTRV5: 
@@ -1211,10 +1211,10 @@ def tuya_trv_calibration(self, nwkid, calibration):
     # Len: 04
     # Data: 00000000
         
-    self.log.logging("Tuya", "Debug", "tuya_trv_calibration - %s Calibration: %s" % (nwkid, calibration))
+    self.log.logging("Tuya", "Debug", "tuya_trv_calibration - %s Calibration: %s" % (nwkid, calibration), nwkid)
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "Calibration")
-    self.log.logging("Tuya", "Debug", "tuya_trv_calibration - %s dp for Calibration: %s" % (nwkid, dp))
+    self.log.logging("Tuya", "Debug", "tuya_trv_calibration - %s dp for Calibration: %s" % (nwkid, dp), nwkid)
     if dp:
         action = "%02x02" % dp
         # determine which Endpoint
@@ -1250,17 +1250,17 @@ def tuya_check_childlock(self, NwkId):
 def tuya_setpoint(self, nwkid, setpoint_value):
 
     tuya_set_calibration_if_needed(self, nwkid)
-    self.log.logging("Tuya", "Debug", "tuya_setpoint - %s setpoint: %s" % (nwkid, setpoint_value))
+    self.log.logging("Tuya", "Debug", "tuya_setpoint - %s setpoint: %s" % (nwkid, setpoint_value), nwkid)
 
     model_name = get_model_name(self, nwkid)
     if model_name == "TS0601-eTRV3":
         # Force Manual mode
-        self.log.logging("Tuya", "Debug", "tuya_setpoint - %s Force to be in Manual mode" % (nwkid))
+        self.log.logging("Tuya", "Debug", "tuya_setpoint - %s Force to be in Manual mode" % (nwkid), nwkid)
         tuya_trv_switch_mode(self, nwkid, 20)
 
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "SetPoint")
-    self.log.logging("Tuya", "Debug", "tuya_setpoint - %s dp %s for SetPoint: %s" % (nwkid, dp, setpoint_value))
+    self.log.logging("Tuya", "Debug", "tuya_setpoint - %s dp %s for SetPoint: %s" % (nwkid, dp, setpoint_value), nwkid)
     if dp:
         if model_name in [ "TS0601-thermostat","TS0601-_TZE200_b6wax7g0",]:
             tuya_trv_brt100_set_mode(self, nwkid, 0x01)   # Force to be in Manual
@@ -1279,28 +1279,28 @@ def tuya_setpoint(self, nwkid, setpoint_value):
             setpoint_value = setpoint_value // 10
 
         data = "%08x" % setpoint_value
-        self.log.logging("Tuya", "Debug", "tuya_setpoint - %s dp %s to Tuya Format SetPoint: %s for model %s with data %s" % (nwkid, dp, setpoint_value, model_name,data))    
+        self.log.logging("Tuya", "Debug", "tuya_setpoint - %s dp %s to Tuya Format SetPoint: %s for model %s with data %s" % (nwkid, dp, setpoint_value, model_name,data), nwkid)    
         
         # determine which Endpoint
         EPout = "01"
         cluster_frame = "11"
         cmd = "00"  # Command
         tuya_cmd(self, nwkid, EPout, cluster_frame, sqn, cmd, action, data)
-    self.log.logging("Tuya", "Debug", "tuya_setpoint - %s dp %s cmd sent to Tuya Format SetPoint: %s" % (nwkid, dp, setpoint_value)) 
+    self.log.logging("Tuya", "Debug", "tuya_setpoint - %s dp %s cmd sent to Tuya Format SetPoint: %s" % (nwkid, dp, setpoint_value), nwkid) 
 
 def tuya_trv_onoff(self, nwkid, onoff):
-    self.log.logging("Tuya", "Debug", "tuya_trv_onoff - %s Switch: %s" % (nwkid, onoff))
+    self.log.logging("Tuya", "Debug", "tuya_trv_onoff - %s Switch: %s" % (nwkid, onoff), nwkid)
     tuya_trv_switch_onoff(self, nwkid, onoff)
     if onoff == 0x01 and get_model_name(self, nwkid) == "TS0601-eTRV3":
         # We force the eTRV to switch to Manual mode
         tuya_trv_switch_mode(self, nwkid, 20)
 
 def tuya_holiday_schedule( self, nwkid, program):
-    self.log.logging("Tuya", "Debug", "tuya_holiday_schedule - %s program: %s" % (nwkid, program))
+    self.log.logging("Tuya", "Debug", "tuya_holiday_schedule - %s program: %s" % (nwkid, program), nwkid)
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "HolidayProgram")
 
-    self.log.logging("Tuya", "Debug", "tuya_holiday_schedule - %s dp for HolidayProgram: %s" % (nwkid, dp))
+    self.log.logging("Tuya", "Debug", "tuya_holiday_schedule - %s dp for HolidayProgram: %s" % (nwkid, dp), nwkid)
     if dp:
         action = "%02x03" % dp
         # determine which Endpoint
@@ -1465,12 +1465,12 @@ def tuya_trv_switch_mode(self, nwkid, mode):
 
 
 def tuya_trv_switch_onoff(self, nwkid, onoff):
-    self.log.logging("Tuya", "Debug", "tuya_trv_switch_onoff - %s Switch: %s" % (nwkid, onoff))
+    self.log.logging("Tuya", "Debug", "tuya_trv_switch_onoff - %s Switch: %s" % (nwkid, onoff), nwkid)
     if onoff not in (0x00, 0x01):
         return
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "Switch")
-    self.log.logging("Tuya", "Debug", "tuya_trv_switch_onoff - %s dp for Switch: %s" % (nwkid, dp))
+    self.log.logging("Tuya", "Debug", "tuya_trv_switch_onoff - %s dp for Switch: %s" % (nwkid, dp), nwkid)
     if dp:
         action = "%02x01" % dp
         # determine which Endpoint
@@ -1481,14 +1481,14 @@ def tuya_trv_switch_onoff(self, nwkid, onoff):
         tuya_cmd(self, nwkid, EPout, cluster_frame, sqn, cmd, action, data)
 
 def tuya_fan_speed(self, nwkid, speed):
-    self.log.logging("Tuya", "Debug", "tuya_fan_speed - %s Speed: %s" % (nwkid, speed))
+    self.log.logging("Tuya", "Debug", "tuya_fan_speed - %s Speed: %s" % (nwkid, speed), nwkid)
 
     if speed not in (0x00, 0x01, 0x02, 0x03):
-        self.log.logging("Tuya", "Debug", "tuya_fan_speed - %s Speed: %s Not supported" % (nwkid, speed))
+        self.log.logging("Tuya", "Debug", "tuya_fan_speed - %s Speed: %s Not supported" % (nwkid, speed), nwkid)
         return
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
     dp = get_datapoint_command(self, nwkid, "FanSpeed")
-    self.log.logging("Tuya", "Debug", "tuya_trv_switch_onoff - %s dp for FanSpeed: %s" % (nwkid, dp))
+    self.log.logging("Tuya", "Debug", "tuya_trv_switch_onoff - %s dp for FanSpeed: %s" % (nwkid, dp), nwkid)
     if dp:
         action = "%02x04" % dp
         # determine which Endpoint

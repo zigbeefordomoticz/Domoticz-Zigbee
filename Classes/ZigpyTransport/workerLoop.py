@@ -184,7 +184,7 @@ async def dispatch_command(self, data):
 
     elif cmd == "RAW-COMMAND":
         self.log.logging("TransportZigpy", "Debug",
-                         f"RAW-COMMAND: {properyly_display_data(datas)}")
+                         f"RAW-COMMAND: {properyly_display_data(datas)}", "%04x" % datas["TargetNwk"])
         await process_raw_command(self, datas, AckIsDisable=data["ACKIsDisable"],
                                   Sqn=data["Sqn"], delayAfterSent=delayAfterSent)
 
