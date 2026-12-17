@@ -28,6 +28,7 @@ from Classes.ZigpyTransport.forwarderThread import (start_forwarder_thread,
                                                     stop_forwarder_thread)
 from Classes.ZigpyTransport.instrumentation import (
     instrument_log_command_open, instrument_sendData, open_capture_rx_frames)
+from Classes.ZigpyTransport.workerLoop import wake_worker_loop
 from Classes.ZigpyTransport.zigpyThread import (
     cleanup_unused_concurrency_state, start_zigpy_thread, stop_zigpy_thread)
 from Zigbee.encoder_tools import loggable_plugin_frame
@@ -86,6 +87,7 @@ class ZigpyTransport(object):
         self.app: zigpy.application.ControllerApplication | None = None
         
         self.writer_queue = None
+        self._command_queued = None     # asyncio.Event, owned by worker_loop: a command is in writer_queue
         self.forwarder_queue = None
         
         # Zigpy health state
@@ -242,6 +244,7 @@ class ZigpyTransport(object):
         }
 
         self.writer_queue.put_nowait(json.dumps(message))
+        wake_worker_loop(self)
 
         instrument_sendData(
             self,
