@@ -126,8 +126,7 @@ def test_the_widget_gets_the_code_and_the_update_logs_do_not():
         p = types.SimpleNamespace(
             IEEE2NWK={"0015bc0000000001": "1859"}, ListOfDevices={"1859": {}},
             pluginconf=types.SimpleNamespace(pluginConf={"logDeviceUpdate": 1, "forceSwitchSelectorPushButton": 0}),
-            log=types.SimpleNamespace(logging=lambda module, level, message, *args: calls.append((module, level, message)),
-                                      is_hidden_by_strict=lambda nwkid: False))
+            log=types.SimpleNamespace(logging=lambda module, level, message, *args: calls.append((module, level, message))))
 
         def update(WidgetType, ClusterType, value):
             calls.clear()
