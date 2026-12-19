@@ -186,11 +186,12 @@ DECODERS: dict = {
 }
 
 # Position of the source short address (nwkid) in MsgData, for the message
-# types where it sits at a fixed offset. Used only to give context when a
-# decoder raises, so the Error can be related to a device.
+# types where it sits at a fixed offset. Used to relate a log line to its device:
+# the one of each received message, and the Error when a decoder raises.
 SRC_NWKID_SLICE = {
     "0100": (2, 6),
     "0400": (2, 6),
+    "8011": (2, 6),
     "8100": (2, 6),
     "8102": (2, 6),
     "8110": (2, 6),

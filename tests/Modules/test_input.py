@@ -437,6 +437,8 @@ def test_decoder_exception_type_without_address_offset(input_module, plugin):
 
 
 @pytest.mark.parametrize("msg_type, msg_data", [
+    ("8011", "00" + "cbc4" + "00" + "0006" + "01"),
+    ("8011", "-1" + "cbc4" + "00" + "0006" + "01"),
     ("8102", "1a" + "cbc4" + "01" + "0402"),
     ("8110", "1a" + "cbc4" + "01" + "0006"),
     ("8120", "1a" + "cbc4" + "01" + "0006"),
@@ -456,4 +458,18 @@ def test_source_nwkid_offsets(input_module, plugin, msg_type, msg_data):
 
 
 def test_src_nwkid_slice_types_are_dispatched(input_module):
-    assert set(input_module.SRC_NWKID_SLICE) <= set(input_module.DECODERS)
+    # 8011 is dispatched on its own, see test_8011_not_in_decoders
+    assert set(input_module.SRC_NWKID_SLICE) <= set(input_module.DECODERS) | {"8011"}
+
+
+@pytest.mark.parametrize("devices, nwkid", [({"cbc4": {}}, "cbc4"), ({}, None)])
+def test_the_line_of_an_aps_ack_is_about_its_device(input_module, plugin, monkeypatch, devices, nwkid):
+    """Without the nwkid, MatchingNwkId showed the APS ACK of every device."""
+    plugin.ListOfDevices = devices
+    monkeypatch.setattr(input_module, "extract_message_infos", MagicMock(return_value=("8011", "00cbc400000601", "00")))
+    monkeypatch.setattr(input_module, "_decode_message", MagicMock())
+
+    input_module.zigbee_receive_message(plugin, {}, VALID_DATA)
+
+    line, = [call.args for call in plugin.log.logging.call_args_list if "MsgType: 8011" in call.args[2]]
+    assert line[3] == nwkid
