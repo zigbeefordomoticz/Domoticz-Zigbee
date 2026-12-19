@@ -97,6 +97,19 @@ class TestLineWithDevice:
         assert _written(_make_log("3c4d", strict), "a1b2") == []
 
 
+class TestHiddenByStrict:
+    """What a caller asks before a routine Log line, as logging() does not filter that level."""
+
+    @pytest.mark.parametrize("nwkid", ["a1b2", "3c4d", *NO_DEVICE])
+    @pytest.mark.parametrize("matching, strict", [("ffff", 0), ("ffff", 1), ("a1b2", 0)])
+    def test_nothing_without_strict_or_without_a_selection(self, matching, strict, nwkid):
+        assert lm.LoggingManagement.is_hidden_by_strict(_make_log(matching, strict), nwkid) is False
+
+    @pytest.mark.parametrize("nwkid, hidden", [("a1b2", False), ("A1B2", False), ("3c4d", True), *((none, True) for none in NO_DEVICE)])
+    def test_strict(self, nwkid, hidden):
+        assert lm.LoggingManagement.is_hidden_by_strict(_make_log("a1b2", strict=1), nwkid) is hidden
+
+
 class TestNoDeviceIsNotAText:
 
     def test_prefix(self):

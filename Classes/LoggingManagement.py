@@ -394,6 +394,15 @@ class LoggingManagement:
         self._newError = False
 
 
+    def is_hidden_by_strict(self, nwkid):
+        """
+        Does MatchingNwkIdStrict hide the lines of this device?
+
+        For the caller of a routine Log line, one per update of a device: logging() only filters Debug.
+        """
+        return bool(self.pluginconf.pluginConf["MatchingNwkIdStrict"]) and not _is_matching_nwkid(self, nwkid)
+
+
     def logging(self, module, logType, message, nwkid=None, context=None):
 
         try:
@@ -496,18 +505,19 @@ def _debug_logging_filtering(self, thread_name, message, module, nwkid):
     A line without a device (no nwkid, or a broadcast address) cannot be matched: it is written too,
     as its module is enabled, unless MatchingNwkIdStrict asks for the selected devices only.
     """
+    if _is_matching_nwkid(self, nwkid):
+        _logging_to_plugin_log(self, thread_name, message, module, nwkid.lower() if nwkid else None)
+
+
+def _is_matching_nwkid(self, nwkid):
     selected = [item.strip() for item in self.pluginconf.pluginConf["MatchingNwkId"].lower().split(",")]
     nwkid = nwkid.lower() if nwkid else None
 
     if "ffff" in selected:
-        to_be_written = True
-    elif nwkid is None or nwkid in BROADCAST_NWKIDS:
-        to_be_written = not self.pluginconf.pluginConf["MatchingNwkIdStrict"]
-    else:
-        to_be_written = nwkid in selected
-
-    if to_be_written:
-        _logging_to_plugin_log(self, thread_name, message, module, nwkid)
+        return True
+    if nwkid is None or nwkid in BROADCAST_NWKIDS:
+        return not self.pluginconf.pluginConf["MatchingNwkIdStrict"]
+    return nwkid in selected
 
 
 def loggingDirector(self, thread_name, logType, message, module, nwkid):
