@@ -6,9 +6,9 @@
 # SPDX-License-Identifier:    GPL-3.0 license
 
 """
-Log lines of a device that the device filter (MatchingNwkId, MatchingNwkIdStrict) could not see:
+Log lines of a device and the device filter (MatchingNwkId, MatchingNwkIdStrict):
 
-  UpdateDevice     level Log without a nwkid: one line per widget update, of every device
+  UpdateDevice     a normal log line, with its own setting: written for every device, strict or not
   ---> [Unit: ]    given the IEEE as nwkid: hidden even for the selected device
   readZclCluster   level Log: shown for every device once the debug of its cluster was enabled
 
@@ -96,24 +96,14 @@ def _run(snippet):
     assert result.returncode == 0, "stdout:\n%s\nstderr:\n%s" % (result.stdout, result.stderr)
 
 
-def test_update_device_follows_strict():
+def test_update_device_is_written_for_every_device():
     _run(
         """
         line = "UpdateDevice - (           Plug) 0:216.0"
-        assert update(make_plugin(strict=1), SELECTED) == ([line], [line])
-        assert update(make_plugin(strict=1), OTHER) == ([], [])
-        """
-    )
-
-
-def test_update_device_is_a_normal_log_line_otherwise():
-    _run(
-        """
-        for settings in ({"strict": 0}, {"strict": 1, "matching": "ffff"}):
+        for strict in (0, 1):
             for nwkid in (SELECTED, OTHER):
-                written, direct = update(make_plugin(**settings), nwkid)
-                assert len(written) == len(direct) == 1, (settings, nwkid, written, direct)
-        assert update(make_plugin(strict=0, logDeviceUpdate=0), SELECTED) == ([], [])
+                assert update(make_plugin(strict), nwkid) == ([line], [line]), (strict, nwkid)
+            assert update(make_plugin(strict, logDeviceUpdate=0), SELECTED) == ([], [])
         """
     )
 

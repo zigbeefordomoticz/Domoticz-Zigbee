@@ -156,7 +156,6 @@ class TestMatchingNwkId:
             "_logging_to_plugin_log": lambda *args: shown.append(args[-1]),
             "BROADCAST_NWKIDS": ("fffb", "fffc", "fffd", "ffff"),
         }
-        exec(function_source(LOGGING_SOURCE, "_is_matching_nwkid"), namespace)
         exec(function_source(LOGGING_SOURCE, "_debug_logging_filtering"), namespace)
         fake = MagicMock()
         fake.pluginconf.pluginConf = {"MatchingNwkId": matching, "MatchingNwkIdStrict": 0}
