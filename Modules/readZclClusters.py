@@ -649,7 +649,8 @@ def debug_logging(self, nwkid, ep, cluster, attribute, dtype, attsize, raw_data,
     if attribute_description is None:
         attribute_description = self.readZclClusters.get(cluster, {}).get("Attributes", {}).get(attribute, {}).get(ATTR_PARAM_NAME, "Unknown Zcl standard attribute")
 
-    self.log.logging( "ZclClusters", "Log", f"readZclCluster - Ox{nwkid}/{ep} 0x{cluster} {cluster_description} - attribute: 0x{attribute} {attribute_description} raw_data: {raw_data} value: {value}", nwkid)
+    # Under the debug setting of the cluster (Electric, Temperature...), the one checked above
+    self.log.logging( self.readZclClusters[ cluster ]["Debug"], "Debug", f"readZclCluster - 0x{nwkid}/{ep} 0x{cluster} {cluster_description} - attribute: 0x{attribute} {attribute_description} raw_data: {raw_data} value: {value}", nwkid)
 
 
 def is_cluster_debug_mode(self, cluster):

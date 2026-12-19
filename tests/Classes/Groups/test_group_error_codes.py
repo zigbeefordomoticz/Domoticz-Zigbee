@@ -145,17 +145,20 @@ class TestLoggingWrapper:
 
 
 class TestMatchingNwkId:
-    """The debug filter, as it receives the id: enqueue_logging has made it a string."""
+    """The debug filter on a group id. The lines without an id: tests/Classes/test_logging_device_filter.py"""
 
     @pytest.fixture
     def shown(self):
         return []
 
     def filtered(self, shown, matching, nwkid):
-        namespace = {"_logging_to_plugin_log": lambda *args: shown.append(args[-1])}
+        namespace = {
+            "_logging_to_plugin_log": lambda *args: shown.append(args[-1]),
+            "BROADCAST_NWKIDS": ("fffb", "fffc", "fffd", "ffff"),
+        }
         exec(function_source(LOGGING_SOURCE, "_debug_logging_filtering"), namespace)
         fake = MagicMock()
-        fake.pluginconf.pluginConf = {"MatchingNwkId": matching}
+        fake.pluginconf.pluginConf = {"MatchingNwkId": matching, "MatchingNwkIdStrict": 0}
         namespace["_debug_logging_filtering"](fake, "thread", "message", "Groups", nwkid)
         return shown
 
@@ -165,11 +168,6 @@ class TestMatchingNwkId:
 
     def test_another_group_does_not(self, shown):
         assert self.filtered(shown, "0003", "0002") == []
-
-    def test_a_line_without_an_id_only_passes_with_ffff(self, shown):
-        # What every Group Management debug line did: filtering on a device hid them all
-        assert self.filtered(shown, "8c11", "None") == []
-        assert self.filtered(shown, "ffff", "None") == ["none"]
 
 
 class TestMissingMember:
