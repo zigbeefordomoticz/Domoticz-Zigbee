@@ -253,6 +253,8 @@ def zigbee_receive_message(self, Devices, Data):
         "Input", "Debug",
         f"zigbee_receive_message - MsgType: {MsgType}, Data: {'<masked>' if MsgType in SENSITIVE_FRAME_TYPES else MsgData}, "
         f"LQI: {int(MsgLQI, 16)}",
+        # 8002 carries its source after the profile, cluster, endpoints and address mode
+        MsgData[16:20] if MsgType == "8002" else _source_nwkid(self, MsgType, MsgData),
     )
 
     if MsgType == "8002":

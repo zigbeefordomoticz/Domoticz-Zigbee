@@ -352,7 +352,7 @@ def linky_device_conf(self, nwkid):
     if not protocol_linky:
         mode = get_linky_mode_from_ep(self, nwkid)
         if mode:
-            self.log.logging("ZLinky", "Status", f"linky_device_conf {nwkid} found 0xff66/0x0300: {mode}")
+            self.log.logging("ZLinky", "Status", f"linky_device_conf {nwkid} found 0xff66/0x0300: {mode}", nwkid)
             zlinky_info['PROTOCOL Linky'] = mode
             return ZLINKY_MODE[mode]["Conf"]
         else:
@@ -361,7 +361,7 @@ def linky_device_conf(self, nwkid):
     if protocol_linky not in ZLINKY_MODE:
         return "ZLinky_TIC"
     
-    self.log.logging("ZLinky", "Debug", f"linky_device_conf {nwkid} found Protocol Linky: {protocol_linky}")
+    self.log.logging("ZLinky", "Debug", f"linky_device_conf {nwkid} found Protocol Linky: {protocol_linky}", nwkid)
     return ZLINKY_MODE[protocol_linky]["Conf"]
 
  
@@ -395,10 +395,10 @@ def update_zlinky_device_model_if_needed(self, nwkid):
 
     if not linky_upgrade_authorized(model_name, zlinky_conf):
         if zlinky_conf != model_name:
-            self.log.logging("ZLinky", "Log", f"Not authorized to adjust ZLinky model from {model_name} to {zlinky_conf}")
+            self.log.logging("ZLinky", "Log", f"Not authorized to adjust ZLinky model from {model_name} to {zlinky_conf}", nwkid)
         return
 
-    self.log.logging("ZLinky", "Status", f"Z4D adjusts ZLinky model from {model_name} to {zlinky_conf}")
+    self.log.logging("ZLinky", "Status", f"Z4D adjusts ZLinky model from {model_name} to {zlinky_conf}", nwkid)
 
     # Update the model name
     device_info["Model"] = zlinky_conf
@@ -590,7 +590,7 @@ def zlinky_totalisateur(self, nwkid, attribute, value):
     cluster = ep.get(ENDPOINT, {}).get(CLUSTER_ID)
 
     if cluster is None:
-        self.log.logging("ZLinky", "Error", f"zlinky_totalisateur: {nwkid} has no cluster {CLUSTER_ID}")
+        self.log.logging("ZLinky", "Error", f"zlinky_totalisateur: {nwkid} has no cluster {CLUSTER_ID}", nwkid)
         return
 
     # Compute the total. Guard against a non-numeric stored value (e.g. a stale/corrupted
@@ -603,7 +603,7 @@ def zlinky_totalisateur(self, nwkid, attribute, value):
             self.log.logging(
                 "ZLinky", "Error",
                 f"zlinky_totalisateur: {nwkid} attribute {key} has an unexpected value {index_value!r} "
-                f"({type(index_value).__name__}) instead of a number, resetting it to 0",
+                f"({type(index_value).__name__}) instead of a number, resetting it to 0", nwkid,
             )
             cluster[key] = 0
             index_value = 0
@@ -612,8 +612,8 @@ def zlinky_totalisateur(self, nwkid, attribute, value):
     # Update and log
     if total < prev_total:
         # Indexes are going backward, log an error
-        self.log.logging("ZLinky", "Error", f"zlinky_totalisateur: {nwkid} new total {total} < previous {prev_total} backward")
+        self.log.logging("ZLinky", "Error", f"zlinky_totalisateur: {nwkid} new total {total} < previous {prev_total} backward", nwkid)
         return
 
     index_mid_info["CompteurTotalisateur"] = total
-    self.log.logging("ZLinky", "Debug", f"zlinky_totalisateur from: {prev_total} to {total}")
+    self.log.logging("ZLinky", "Debug", f"zlinky_totalisateur from: {prev_total} to {total}", nwkid)

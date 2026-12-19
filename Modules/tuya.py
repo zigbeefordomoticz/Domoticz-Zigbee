@@ -68,12 +68,12 @@ def tuya_registration(self, nwkid, ty_data_request=False, parkside=False, tuya_r
         return
     _ModelName = self.ListOfDevices[nwkid]["Model"]
 
-    self.log.logging("Tuya", "Debug", "tuya_registration - Nwkid: %s Model: %s" % (nwkid, _ModelName))
+    self.log.logging("Tuya", "Debug", "tuya_registration - Nwkid: %s Model: %s" % (nwkid, _ModelName), nwkid)
 
     # (1) 3 x Write Attribute Cluster 0x0000 - Attribute 0xffde  - DT 0x20  - Value: 0x13 ( 19 Decimal)
     #  It looks like for Lidl Watering switch the Value is 0x0d ( 13 in decimal )
     EPout = "01"
-    self.log.logging("Tuya", "Debug", "tuya_registration - Nwkid: %s ----- 0x13 in 0x0000/0xffde" % nwkid)
+    self.log.logging("Tuya", "Debug", "tuya_registration - Nwkid: %s ----- 0x13 in 0x0000/0xffde" % nwkid, nwkid)
     if parkside:
         write_attribute(self, nwkid, ZIGATE_EP, EPout, "0000", "0000", "00", "ffde", "20", "0d", ackIsDisabled=False)
 
@@ -106,7 +106,7 @@ def tuya_registration(self, nwkid, ty_data_request=False, parkside=False, tuya_r
         tuya_data_request(self, nwkid, EPout)
 
     # Gw->Zigbee gateway query MCU version
-    self.log.logging("Tuya", "Debug", "tuya_registration - Nwkid: %s Request MCU Version Cmd: 10" % nwkid)
+    self.log.logging("Tuya", "Debug", "tuya_registration - Nwkid: %s Request MCU Version Cmd: 10" % nwkid, nwkid)
     if _ModelName in ( "TS0601-_TZE200_nklqjk62", ):
         payload = "11" + get_and_inc_ZCL_SQN(self, nwkid) + "10" + "000e"
     else:
@@ -138,7 +138,7 @@ def tuya_cmd_0x0000_0xf0(self, NwkId):
 
     payload = "11" + get_and_inc_ZCL_SQN(self, NwkId) + "fe"
     raw_APS_request( self, NwkId, '01', "0000", "0104", payload, zigate_ep=ZIGATE_EP, ackIsDisabled=is_ack_tobe_disabled(self, NwkId), )
-    self.log.logging("Tuya", "Debug", "tuya_cmd_0x0000_0xf0 - Nwkid: %s reset device Cmd: fe" % NwkId)
+    self.log.logging("Tuya", "Debug", "tuya_cmd_0x0000_0xf0 - Nwkid: %s reset device Cmd: fe" % NwkId, NwkId)
 
 
 def tuya_polling_control(self, Nwkid, WidgetType, Level):
@@ -158,17 +158,17 @@ def tuya_polling_control(self, Nwkid, WidgetType, Level):
         }
     }
 
-    self.log.logging("Tuya", "Log", f"tuya_polling_control - Nwkid: {Nwkid}/01 Level {Level}")
+    self.log.logging("Tuya", "Log", f"tuya_polling_control - Nwkid: {Nwkid}/01 Level {Level}", Nwkid)
 
     # Set default Tuya device info and polling mode
     tuya_device_info = self.ListOfDevices.setdefault(Nwkid, {}).setdefault("Tuya", {})
     if WidgetType not in polling_modes:
-        self.log.logging("Tuya", "Error", f"tuya_polling_control - Unexpected WidgetType {WidgetType} !!!")
+        self.log.logging("Tuya", "Error", f"tuya_polling_control - Unexpected WidgetType {WidgetType} !!!", Nwkid)
         return
 
     tuya_device_info["Polling"] = polling_modes[ WidgetType ].get(Level, tuya_device_info.get("Polling", "Normal Polling"))
 
-    self.log.logging("Tuya", "Log", f"tuya_polling_control - Nwkid: {Nwkid}/01 Polling Mode {tuya_device_info['Polling']}")
+    self.log.logging("Tuya", "Log", f"tuya_polling_control - Nwkid: {Nwkid}/01 Polling Mode {tuya_device_info['Polling']}", Nwkid)
 
 
 def tuya_polling_values(self, nwkid, device_model, tuya_device_info):
@@ -179,7 +179,7 @@ def tuya_polling_values(self, nwkid, device_model, tuya_device_info):
     tuya_data_request_polling = get_deviceconf_parameter_value(self, device_model, "TUYA_DATA_REQUEST_POLLING", return_default=0)
 
     if not tuya_data_query and not tuya_data_request_polling:
-        self.log.logging("Tuya", "Debug", f"tuya_polling - Nwkid: {nwkid}/01 No polling configured for TUYA_DATA_REQUEST {tuya_data_query} and TUYA_DATA_REQUEST_POLLING {tuya_data_request_polling}")
+        self.log.logging("Tuya", "Debug", f"tuya_polling - Nwkid: {nwkid}/01 No polling configured for TUYA_DATA_REQUEST {tuya_data_query} and TUYA_DATA_REQUEST_POLLING {tuya_data_request_polling}", nwkid)
         return 0, 0, 0, 0, 0
 
     # 3 consecutives polling by default
@@ -238,17 +238,17 @@ def tuya_polling_values(self, nwkid, device_model, tuya_device_info):
         tuya_data_request_polling_additional = 0
         tuya_elapse_time_consecutive_polling = 5
 
-    self.log.logging("Tuya", "Debug", f"tuya_polling - Nwkid: {nwkid}/01 tuya_data_request_polling {tuya_data_request_polling}")
-    self.log.logging("Tuya", "Debug", f"tuya_polling - Nwkid: {nwkid}/01 tuya_data_query {tuya_data_query}")
-    self.log.logging("Tuya", "Debug", f"tuya_polling - Nwkid: {nwkid}/01 tuya_data_request_polling_additional {tuya_data_request_polling_additional}")
-    self.log.logging("Tuya", "Debug", f"tuya_polling - Nwkid: {nwkid}/01 tuya_elapse_time_consecutive_polling {tuya_elapse_time_consecutive_polling}")
+    self.log.logging("Tuya", "Debug", f"tuya_polling - Nwkid: {nwkid}/01 tuya_data_request_polling {tuya_data_request_polling}", nwkid)
+    self.log.logging("Tuya", "Debug", f"tuya_polling - Nwkid: {nwkid}/01 tuya_data_query {tuya_data_query}", nwkid)
+    self.log.logging("Tuya", "Debug", f"tuya_polling - Nwkid: {nwkid}/01 tuya_data_request_polling_additional {tuya_data_request_polling_additional}", nwkid)
+    self.log.logging("Tuya", "Debug", f"tuya_polling - Nwkid: {nwkid}/01 tuya_elapse_time_consecutive_polling {tuya_elapse_time_consecutive_polling}", nwkid)
 
     return tuya_data_query, tuya_data_request_polling, tuya_data_request_polling_additional, tuya_elapse_time_consecutive_polling, additional_polls
 
 
 def tuya_polling(self, nwkid):
     """Some Tuya devices, requirea specific polling"""
-    self.log.logging("Tuya", "Debug", f"tuya_polling - Nwkid: {nwkid}/01")
+    self.log.logging("Tuya", "Debug", f"tuya_polling - Nwkid: {nwkid}/01", nwkid)
 
     device_model = self.ListOfDevices.get(nwkid, {}).get("Model")
     if device_model is None:
@@ -262,21 +262,21 @@ def tuya_polling(self, nwkid):
     if not tuya_data_request_polling and not tuya_data_query:
         return False
 
-    self.log.logging("Tuya", "Debug", f"tuya_polling - Nwkid: {nwkid}/01 AdditionalPolls {additional_polls}")
+    self.log.logging("Tuya", "Debug", f"tuya_polling - Nwkid: {nwkid}/01 AdditionalPolls {additional_polls}", nwkid)
 
     if tuya_data_query and should_poll(self, nwkid, tuya_device_info, "LastTuyaDataQuery", polling_interval=tuya_data_query):
-        self.log.logging("Tuya", "Debug", f"tuya_polling - tuya_data_request 0x03 Nwkid: {nwkid}/01 time for polling")
+        self.log.logging("Tuya", "Debug", f"tuya_polling - tuya_data_request 0x03 Nwkid: {nwkid}/01 time for polling", nwkid)
         tuya_data_request(self, nwkid, "01")
         return True
 
     if tuya_data_request_polling and should_poll(self, nwkid, tuya_device_info, "LastTuyaDataRequest", polling_interval=tuya_data_request_polling, additional_polls=additional_polls, tuya_data_request_polling_additional=tuya_data_request_polling_additional, tuya_elapse_time_consecutive_polling=tuya_elapse_time_consecutive_polling):
         # If the current time is greater than or equal to the next polling time, it will proceed with polling
-        self.log.logging("Tuya", "Log", f"tuya_polling - tuya_data_request_poll 0x00 dp 69 dt 02 - Nwkid: {nwkid}/01 time for polling with {additional_polls}")
+        self.log.logging("Tuya", "Log", f"tuya_polling - tuya_data_request_poll 0x00 dp 69 dt 02 - Nwkid: {nwkid}/01 time for polling with {additional_polls}", nwkid)
         tuya_data_request_poll(self, nwkid, "01")
         return True
 
     if get_tuya_attribute(self, nwkid, "backlight_level") not in ( 0, "00000000"):
-        self.log.logging("Tuya", "Debug", "tuya_polling - backlight_level: %s" %get_tuya_attribute(self, nwkid, "backlight_level"))
+        self.log.logging("Tuya", "Debug", "tuya_polling - backlight_level: %s" %get_tuya_attribute(self, nwkid, "backlight_level"), nwkid)
         tuya_data_request_end_poll(self, nwkid, "01")
 
     # No polling done
@@ -287,7 +287,7 @@ def should_poll(self, nwkid, tuya_device_info, tuya_last_poll_attribute, polling
     """" Check if it is time for a poll. Because it is time, or because we have additional poll to be made."""
 
     # Log the polling interval value
-    self.log.logging("Tuya", "Debug", f"should_poll - Nwkid: {nwkid}/01 tuya_data_request_polling {polling_interval} additional_polls: {additional_polls} tuya_data_request_polling_additional: {tuya_data_request_polling_additional} tuya_elapse_time_consecutive_polling: {tuya_elapse_time_consecutive_polling}")
+    self.log.logging("Tuya", "Debug", f"should_poll - Nwkid: {nwkid}/01 tuya_data_request_polling {polling_interval} additional_polls: {additional_polls} tuya_data_request_polling_additional: {tuya_data_request_polling_additional} tuya_elapse_time_consecutive_polling: {tuya_elapse_time_consecutive_polling}", nwkid)
 
     # Retrieve the last polling time and additional polls
     last_poll_time = tuya_device_info.get(tuya_last_poll_attribute, 0)
@@ -300,15 +300,15 @@ def should_poll(self, nwkid, tuya_device_info, tuya_last_poll_attribute, polling
     current_time = int(time.time())
 
     # Log the last polling time and the next polling time for comparison
-    self.log.logging("Tuya", "Debug", f"should_poll - Nwkid: {nwkid}/01 device_last_poll current time {current_time}")
-    self.log.logging("Tuya", "Debug", f"             - Nwkid: {nwkid}/01 device_last_poll last_poll_time: {last_poll_time}")
-    self.log.logging("Tuya", "Debug", f"             - Nwkid: {nwkid}/01 tuya_data_request_polling next_poll_time: {next_poll_time}")
-    self.log.logging("Tuya", "Debug", f"             - Nwkid: {nwkid}/01 tuya_data_request_polling consecutive_elapse_time: {consecutive_elapse_time}")
+    self.log.logging("Tuya", "Debug", f"should_poll - Nwkid: {nwkid}/01 device_last_poll current time {current_time}", nwkid)
+    self.log.logging("Tuya", "Debug", f"             - Nwkid: {nwkid}/01 device_last_poll last_poll_time: {last_poll_time}", nwkid)
+    self.log.logging("Tuya", "Debug", f"             - Nwkid: {nwkid}/01 tuya_data_request_polling next_poll_time: {next_poll_time}", nwkid)
+    self.log.logging("Tuya", "Debug", f"             - Nwkid: {nwkid}/01 tuya_data_request_polling consecutive_elapse_time: {consecutive_elapse_time}", nwkid)
 
     # We do the check that we do not overload and respect the consecutive_elapse_time
     if current_time < consecutive_elapse_time:
         # We need at least 6 secondes between each poll - so all data are correctly sent and the device is ready to take a new request
-        self.log.logging("Tuya", "Debug", f"should_poll - Nwkid: {nwkid}/01 skip as last request was less that {tuya_elapse_time_consecutive_polling} s ago")
+        self.log.logging("Tuya", "Debug", f"should_poll - Nwkid: {nwkid}/01 skip as last request was less that {tuya_elapse_time_consecutive_polling} s ago", nwkid)
         return False
 
     # Check if the current time is less than the next polling time
@@ -316,7 +316,7 @@ def should_poll(self, nwkid, tuya_device_info, tuya_last_poll_attribute, polling
         if additional_polls <= 0:
             return False
 
-        self.log.logging("Tuya", "Debug", f"should_poll - Nwkid: {nwkid}/01 additional poll {additional_polls}")
+        self.log.logging("Tuya", "Debug", f"should_poll - Nwkid: {nwkid}/01 additional poll {additional_polls}", nwkid)
         # If within additional polls window, decrement the counter and allow polling
         self.ListOfDevices[nwkid]["Tuya"][ tuya_last_poll_attribute ] = current_time
         self.ListOfDevices[nwkid]["Tuya"]["AdditionalPolls"] = additional_polls - 1
@@ -324,7 +324,7 @@ def should_poll(self, nwkid, tuya_device_info, tuya_last_poll_attribute, polling
 
     # If the current time is greater than or equal to the next polling time, proceed with polling logic
     # Update the last polling time and reset the additional polls counter
-    self.log.logging("Tuya", "Debug", f"should_poll - Nwkid: {nwkid}/01 We are entering in a new cycle")
+    self.log.logging("Tuya", "Debug", f"should_poll - Nwkid: {nwkid}/01 We are entering in a new cycle", nwkid)
     self.ListOfDevices[nwkid]["Tuya"][ tuya_last_poll_attribute ] = current_time
     self.ListOfDevices[nwkid]["Tuya"]["AdditionalPolls"] = tuya_data_request_polling_additional
 
@@ -332,7 +332,7 @@ def should_poll(self, nwkid, tuya_device_info, tuya_last_poll_attribute, polling
 
 
 def tuya_data_request_poll(self, nwkid, epout):
-    self.log.logging("Tuya", "Debug", "tuya_data_request_poll - Nwkid: %s tuya polling Cmd: 00" % nwkid) 
+    self.log.logging("Tuya", "Debug", "tuya_data_request_poll - Nwkid: %s tuya polling Cmd: 00" % nwkid, nwkid) 
     # Cmd 0x00 - 01/46/6902/0004/00000001/
     # Cmd 0x00 - 00/d7/6902/0004/00000001/
 
@@ -342,12 +342,12 @@ def tuya_data_request_poll(self, nwkid, epout):
     action = "6902"
     data = "00000001"
 
-    self.log.logging("Tuya", "Debug", f"tuya_data_request_poll - Nwkid: {nwkid} epout: {epout} sqn: {sqn} cluster_frame: {cluster_frame} cmd: {cmd} action: {action} data: {data}")
+    self.log.logging("Tuya", "Debug", f"tuya_data_request_poll - Nwkid: {nwkid} epout: {epout} sqn: {sqn} cluster_frame: {cluster_frame} cmd: {cmd} action: {action} data: {data}", nwkid)
     tuya_cmd(self, nwkid, epout, cluster_frame, sqn, cmd, action, data, action2=None, data2=None)
 
 
 def tuya_data_request_end_poll(self, nwkid, epout):
-    self.log.logging("Tuya", "Debug", "tuya_data_request_poll - Nwkid: %s tuya polling Cmd: 00" % nwkid) 
+    self.log.logging("Tuya", "Debug", "tuya_data_request_poll - Nwkid: %s tuya polling Cmd: 00" % nwkid, nwkid) 
     # Cmd 0x00 - 01/46/6902/0004/00000001/
     # Cmd 0x00 - 00/d7/6902/0004/00000001/
 
@@ -357,7 +357,7 @@ def tuya_data_request_end_poll(self, nwkid, epout):
     action = "6902"
     data = "00000000"
 
-    self.log.logging("Tuya", "Debug", f"tuya_data_request_poll - Nwkid: {nwkid} epout: {epout} sqn: {sqn} cluster_frame: {cluster_frame} cmd: {cmd} action: {action} data: {data}")
+    self.log.logging("Tuya", "Debug", f"tuya_data_request_poll - Nwkid: {nwkid} epout: {epout} sqn: {sqn} cluster_frame: {cluster_frame} cmd: {cmd} action: {action} data: {data}", nwkid)
     tuya_cmd(self, nwkid, epout, cluster_frame, sqn, cmd, action, data, action2=None, data2=None)
 
 
@@ -372,9 +372,9 @@ def tuya_data_request(self, nwkid, epout):
     cmd = "03"  # TY_DATA_QUERY
     payload = cluster_frame + sqn + cmd
 
-    self.log.logging("Tuya", "Log", f"tuya_data_request - Nwkid: {nwkid} epout: {epout} sqn: {sqn} cluster_frame: {cluster_frame} cmd: {cmd}")
+    self.log.logging("Tuya", "Log", f"tuya_data_request - Nwkid: {nwkid} epout: {epout} sqn: {sqn} cluster_frame: {cluster_frame} cmd: {cmd}", nwkid)
     raw_APS_request( self, nwkid, epout, "ef00", "0104", payload, zigate_ep=ZIGATE_EP, ackIsDisabled=False )
-    self.log.logging("Tuya", "Debug", "tuya_data_request - Nwkid: %s TUYA_DATA_QUERY Cmd: 03 done!" % nwkid)
+    self.log.logging("Tuya", "Debug", "tuya_data_request - Nwkid: %s TUYA_DATA_QUERY Cmd: 03 done!" % nwkid, nwkid)
 
 
 def callbackDeviceAwake_Tuya(self, Devices, NwkId, EndPoint, cluster):
@@ -382,7 +382,7 @@ def callbackDeviceAwake_Tuya(self, Devices, NwkId, EndPoint, cluster):
     This is fonction is call when receiving a message from a Manufacturer battery based device.
     The function is called after processing the readCluster part
     """
-    self.log.logging( "Tuya", "Debug", "callbackDeviceAwake_Tuya - Nwkid: %s, EndPoint: %s cluster: %s" % (NwkId, EndPoint, cluster))
+    self.log.logging( "Tuya", "Debug", "callbackDeviceAwake_Tuya - Nwkid: %s, EndPoint: %s cluster: %s" % (NwkId, EndPoint, cluster), NwkId)
 
 
 def tuyaReadRawAPS(self, Devices, NwkId, srcEp, ClusterID, dstNWKID, dstEP, MsgPayload):
@@ -465,7 +465,7 @@ def tuyaReadRawAPS(self, Devices, NwkId, srcEp, ClusterID, dstNWKID, dstEP, MsgP
             version = MsgPayload[10:12]  # int8
             store_tuya_attribute(self, NwkId, "TUYA_MCU_VERSION_RSP", version)
         except Exception as e:
-            self.log.logging( "Tuya", "Error", "tuyaReadRawAPS - MCU_VERSION_RSP error on Payload: %s reason %s" % (MsgPayload,e))
+            self.log.logging( "Tuya", "Error", "tuyaReadRawAPS - MCU_VERSION_RSP error on Payload: %s reason %s" % (MsgPayload,e), NwkId)
 
     elif cmd == "23":  # TUYA_REPORT_LOG
         pass
@@ -495,7 +495,7 @@ def tuyaReadRawAPS(self, Devices, NwkId, srcEp, ClusterID, dstNWKID, dstEP, MsgP
 
 def tuya_default_response(self, SrcNwkId, SrcEndPoint, ClusterID, Command, Sqn, fcf, manuf_code=None):
     self.log.logging( "Tuya", "Debug", "tuya_default_response -  %s/%s %s %s %s %s" %(
-        SrcNwkId, SrcEndPoint, ClusterID, Command, Sqn, fcf ))
+        SrcNwkId, SrcEndPoint, ClusterID, Command, Sqn, fcf ), SrcNwkId)
     zcl_raw_default_response( self, SrcNwkId, ZIGATE_EP, SrcEndPoint, ClusterID, Command, Sqn, command_status="00", manufcode=manuf_code, orig_fcf=fcf )
 
 
@@ -589,11 +589,11 @@ def send_timesynchronisation(self, NwkId, srcEp, ClusterID, dstNWKID, dstEP, ser
 
     utctime = f"{UTCTime_in_sec:08x}"
     localtime = f"{LOCALtime_in_sec:08x}"
-    self.log.logging( "Tuya", "Debug", f"send_timesynchronisation - {NwkId}/{srcEp} UTC: {UTCTime_in_sec} Local: {LOCALtime_in_sec}", )
+    self.log.logging( "Tuya", "Debug", f"send_timesynchronisation - {NwkId}/{srcEp} UTC: {UTCTime_in_sec} Local: {LOCALtime_in_sec}", NwkId, )
 
     payload = f"11{sqn}24{serial_number}{utctime}{localtime}"
     raw_APS_request(self, NwkId, srcEp, "ef00", "0104", payload, zigate_ep=ZIGATE_EP, ackIsDisabled=False)
-    self.log.logging("Tuya", "Debug", f"send_timesynchronisation - {NwkId}/{srcEp}")
+    self.log.logging("Tuya", "Debug", f"send_timesynchronisation - {NwkId}/{srcEp}", NwkId)
 
 
 def utc_to_local(dt):
@@ -641,7 +641,7 @@ def tuya_send_default_response(self, Nwkid, srcEp, sqn, cmd, orig_fcf, force_dis
         "Tuya",
         "Debug",
         "tuya_send_default_response - %s/%s fcf: 0x%s ManufSpec: 0x%s Direction: 0x%s DisableDefault: 0x%s"
-        % (Nwkid, srcEp, fcf, manuf_spec, direction, disabled_default),
+        % (Nwkid, srcEp, fcf, manuf_spec, direction, disabled_default), Nwkid,
     )
 
 
@@ -737,10 +737,10 @@ def tuya_switch_command(self, NwkId, onoff, gang=0x01):
     )
     # determine which Endpoint
     if gang not in (0x01, 0x02, 0x03):
-        self.log.logging("Tuya", "Error", "tuya_switch_command - Unexpected Gang: %s" % gang)
+        self.log.logging("Tuya", "Error", "tuya_switch_command - Unexpected Gang: %s" % gang, NwkId)
         return
     if onoff not in ("00", "01"):
-        self.log.logging("Tuya", "Error", "tuya_switch_command - Unexpected OnOff: %s" % onoff)
+        self.log.logging("Tuya", "Error", "tuya_switch_command - Unexpected OnOff: %s" % onoff, NwkId)
         return
 
     EPout = "01"
@@ -749,7 +749,7 @@ def tuya_switch_command(self, NwkId, onoff, gang=0x01):
     cmd = "00"  # Command
     action = "%02x01" % gang  # Data Type 0x01 - Bool
     data = onoff
-    self.log.logging("Tuya", "Debug", "tuya_switch_command - action: %s data: %s" % (action, data))
+    self.log.logging("Tuya", "Debug", "tuya_switch_command - action: %s data: %s" % (action, data), NwkId)
     tuya_cmd(self, NwkId, EPout, cluster_frame, sqn, cmd, action, data)
 
 
@@ -763,7 +763,7 @@ def tuya_energy_childLock(self, NwkId, lock=0x01):
     cmd = "00"  # Command
     action = "1d01"
     data = "%02x" % lock
-    self.log.logging("tuyaSettings", "Debug", "tuya_energy_childLock - action: %s data: %s" % (action, data))
+    self.log.logging("tuyaSettings", "Debug", "tuya_energy_childLock - action: %s data: %s" % (action, data), NwkId)
     tuya_cmd(self, NwkId, EPout, cluster_frame, sqn, cmd, action, data)
 
 
@@ -774,7 +774,7 @@ def tuya_switch_indicate_light(self, NwkId, light=0x01):
     self.log.logging("tuyaSettings", "Debug", "tuya_switch_indicate_light - %s Light: %s" % (NwkId, light), NwkId)
     # determine which Endpoint
     if light not in (0x00, 0x01, 0x02):
-        self.log.logging("tuyaSettings", "Error", "tuya_switch_indicate_light - Unexpected light: %s" % light)
+        self.log.logging("tuyaSettings", "Error", "tuya_switch_indicate_light - Unexpected light: %s" % light, NwkId)
         return
         
     EPout = "01"
@@ -783,7 +783,7 @@ def tuya_switch_indicate_light(self, NwkId, light=0x01):
     cmd = "00"  # Command
     action = "0f04"
     data = "%02x" % light
-    self.log.logging("tuyaSettings", "Debug", "tuya_switch_indicate_light - action: %s data: %s" % (action, data))
+    self.log.logging("tuyaSettings", "Debug", "tuya_switch_indicate_light - action: %s data: %s" % (action, data), NwkId)
     tuya_cmd(self, NwkId, EPout, cluster_frame, sqn, cmd, action, data)
 
 
@@ -794,7 +794,7 @@ def tuya_switch_relay_status(self, NwkId, gang=0x01, status=0xFF):
     self.log.logging("Tuya", "Debug", "tuya_switch_relay_status - %s Light: %s" % (NwkId, status), NwkId)
     # determine which Endpoint
     if status not in (0x00, 0x01, 0x02, 0xFF):
-        self.log.logging("Tuya", "Error", "tuya_switch_relay_status - Unexpected light: %s" % status)
+        self.log.logging("Tuya", "Error", "tuya_switch_relay_status - Unexpected light: %s" % status, NwkId)
         return
 
     EPout = "01"
@@ -803,7 +803,7 @@ def tuya_switch_relay_status(self, NwkId, gang=0x01, status=0xFF):
     cmd = "00"  # Command
     action = "0e04"
     data = "%02x" % status
-    self.log.logging("Tuya", "Debug", "tuya_switch_relay_status - action: %s data: %s" % (action, data))
+    self.log.logging("Tuya", "Debug", "tuya_switch_relay_status - action: %s data: %s" % (action, data), NwkId)
     tuya_cmd(self, NwkId, EPout, cluster_frame, sqn, cmd, action, data)
 
 
@@ -814,10 +814,10 @@ def tuya_watertimer_command(self, NwkId, onoff, gang=0x01):
     )
     # determine which Endpoint
     if gang not in (0x01, 0x02, 0x03):
-        self.log.logging("Tuya", "Error", "tuya_switch_command - Unexpected Gang: %s" % gang)
+        self.log.logging("Tuya", "Error", "tuya_switch_command - Unexpected Gang: %s" % gang, NwkId)
         return
     if onoff not in ("00", "01"):
-        self.log.logging("Tuya", "Error", "tuya_switch_command - Unexpected OnOff: %s" % onoff)
+        self.log.logging("Tuya", "Error", "tuya_switch_command - Unexpected OnOff: %s" % onoff, NwkId)
         return
 
     EPout = "01"
@@ -833,7 +833,7 @@ def tuya_watertimer_command(self, NwkId, onoff, gang=0x01):
     sqn = get_and_inc_ZCL_SQN(self, NwkId)
     action = "%02x01" % gang  # Data Type 0x01 - Bool
     data = onoff
-    self.log.logging("Tuya", "Debug", "tuya_switch_command - action: %s data: %s" % (action, data))
+    self.log.logging("Tuya", "Debug", "tuya_switch_command - action: %s data: %s" % (action, data), NwkId)
     tuya_cmd(self, NwkId, EPout, cluster_frame, sqn, cmd, action, data)
 
 
@@ -882,7 +882,7 @@ def tuya_watertimer_response(self, Devices, _ModelName, NwkId, srcEp, ClusterID,
         self.log.logging(
             "Tuya",
             "Debug",
-            "tuya_response - ------ Request  MajDomoDevice(self, Devices, %s, %s, '0006', %s)" % (NwkId, srcEp, state),
+            "tuya_response - ------ Request  MajDomoDevice(self, Devices, %s, %s, '0006', %s)" % (NwkId, srcEp, state), NwkId,
         )
         MajDomoDevice(self, Devices, NwkId, srcEp, "0006", state)
 
@@ -1572,7 +1572,7 @@ def tuya_smoke_response(self, Devices, _ModelName, NwkId, srcEp, ClusterID, dstN
 
 
 def tuya_command_f0( self, NwkId ):
-    self.log.logging("Tuya", "Log", "Tuya 0xf0 command to  %s" %NwkId) 
+    self.log.logging("Tuya", "Log", "Tuya 0xf0 command to  %s" %NwkId, NwkId) 
     sqn = get_and_inc_ZCL_SQN(self, NwkId)
     payload = "11" + sqn + "f0"
     raw_APS_request(self, NwkId, "01", "0000", "0104", payload, zigate_ep=ZIGATE_EP, ackIsDisabled=False)   
@@ -1681,7 +1681,7 @@ def tuya_motion_response(self, Devices, _ModelName, NwkId, srcEp, ClusterID, dst
 
 def tuya_motion_zg204l_sensitivity(self, nwkid, sensitivity):
     # {'low': 0, 'medium': 1, 'high': 2}
-    self.log.logging("tuyaSettings", "Debug", "tuya_motion_zg204l_keeptime - %s mode: %s" % (nwkid, sensitivity))
+    self.log.logging("tuyaSettings", "Debug", "tuya_motion_zg204l_keeptime - %s mode: %s" % (nwkid, sensitivity), nwkid)
     if sensitivity not in (0x00, 0x01, 0x02):
         return
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
@@ -1697,7 +1697,7 @@ def tuya_motion_zg204l_sensitivity(self, nwkid, sensitivity):
     
 def tuya_motion_zg204l_keeptime(self, nwkid, keep_time):
     # {'10': 0, '30': 1, '60': 2, '120': 3}
-    self.log.logging("tuyaSettings", "Debug", "tuya_motion_zg204l_keeptime - %s mode: %s" % (nwkid, keep_time))
+    self.log.logging("tuyaSettings", "Debug", "tuya_motion_zg204l_keeptime - %s mode: %s" % (nwkid, keep_time), nwkid)
     if keep_time not in (0x00, 0x01, 0x02, 0x03 ):
         return
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
@@ -1713,9 +1713,9 @@ def tuya_motion_zg204l_keeptime(self, nwkid, keep_time):
 
 def tuya_radar_motion_sensitivity(self, nwkid, mode):
     # 00/35/0202000400000000
-    self.log.logging("tuyaSettings", "Debug", "tuya_radar_motion_sensitivity - %s mode: %s" % (nwkid, mode))
+    self.log.logging("tuyaSettings", "Debug", "tuya_radar_motion_sensitivity - %s mode: %s" % (nwkid, mode), nwkid)
     if mode > 7 and mode < 0 :
-        self.log.logging("tuyaSettings", "Error", "tuya_radar_motion_sensitivity - %s Invalid sensitivity: %s" % (nwkid, mode))
+        self.log.logging("tuyaSettings", "Error", "tuya_radar_motion_sensitivity - %s Invalid sensitivity: %s" % (nwkid, mode), nwkid)
         return 
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
 
@@ -1730,7 +1730,7 @@ def tuya_radar_motion_sensitivity(self, nwkid, mode):
 
 def tuya_radar_motion_radar_min_range(self, nwkid, mode):
     
-    self.log.logging("tuyaSettings", "Debug", "tuya_radar_motion_radar_min_range - %s mode: %s" % (nwkid, mode))
+    self.log.logging("tuyaSettings", "Debug", "tuya_radar_motion_radar_min_range - %s mode: %s" % (nwkid, mode), nwkid)
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
 
     action = "%02x02" % 0x03
@@ -1744,9 +1744,9 @@ def tuya_radar_motion_radar_min_range(self, nwkid, mode):
         
 def tuya_radar_motion_radar_max_range(self, nwkid, mode):
     
-    self.log.logging("tuyaSettings", "Debug", "tuya_radar_motion_radar_max_range - %s mode: %s" % (nwkid, mode))
+    self.log.logging("tuyaSettings", "Debug", "tuya_radar_motion_radar_max_range - %s mode: %s" % (nwkid, mode), nwkid)
     if mode > ( 10 * 100):
-        self.log.logging("tuyaSettings", "Error", "tuya_radar_motion_radar_max_range - %s Invalid max range: %s cm" % (nwkid, mode))
+        self.log.logging("tuyaSettings", "Error", "tuya_radar_motion_radar_max_range - %s Invalid max range: %s cm" % (nwkid, mode), nwkid)
         return 
 
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
@@ -1762,9 +1762,9 @@ def tuya_radar_motion_radar_max_range(self, nwkid, mode):
         
 def tuya_radar_motion_radar_detection_delay(self, nwkid, mode):
     
-    self.log.logging("tuyaSettings", "Debug", "tuya_radar_motion_radar_detection_delay - %s mode: %s" % (nwkid, mode))
+    self.log.logging("tuyaSettings", "Debug", "tuya_radar_motion_radar_detection_delay - %s mode: %s" % (nwkid, mode), nwkid)
     if mode > 100 and mode < 0:
-        self.log.logging("tuyaSettings", "Error", "tuya_radar_motion_radar_detection_delay - %s Invalid delay: %s" % (nwkid, mode))
+        self.log.logging("tuyaSettings", "Error", "tuya_radar_motion_radar_detection_delay - %s Invalid delay: %s" % (nwkid, mode), nwkid)
         return 
 
     sqn = get_and_inc_ZCL_SQN(self, nwkid)
@@ -1780,9 +1780,9 @@ def tuya_radar_motion_radar_detection_delay(self, nwkid, mode):
         
 def tuya_radar_motion_radar_fading_time(self, nwkid, mode):
     
-    self.log.logging("tuyaSettings", "Debug", "tuya_radar_motion_radar_fading_time - %s mode: %s" % (nwkid, mode))
+    self.log.logging("tuyaSettings", "Debug", "tuya_radar_motion_radar_fading_time - %s mode: %s" % (nwkid, mode), nwkid)
     if mode > 15000 and mode < 0:
-        self.log.logging("tuyaSettings", "Error", "tuya_radar_motion_radar_fading_time - %s Invalid delay: %s" % (nwkid, mode))
+        self.log.logging("tuyaSettings", "Error", "tuya_radar_motion_radar_fading_time - %s Invalid delay: %s" % (nwkid, mode), nwkid)
         return 
 
     sqn = get_and_inc_ZCL_SQN(self, nwkid)

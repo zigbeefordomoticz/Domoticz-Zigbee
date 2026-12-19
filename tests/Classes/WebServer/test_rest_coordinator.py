@@ -37,6 +37,13 @@ RADIO_STARTED = {
     "Minor Version": "Z-Stack 3.30+ (build 20240710)",
 }
 
+RADIO_IDENTITY = {
+    "Radio Type": "ezsp",
+    "Radio Manufacturer": "Elelabs",
+    "Radio Board Name": "ELR023",
+    "Radio Firmware Version": "6.10.3.0 build 297",
+}
+
 CASES = {
     "radio_not_started": {},
     "network_known_firmware_not_yet": {key: RADIO_STARTED[key] for key in ("IEEE", "Short Address", "Channel", "PANID", "Extended PANID")},
@@ -58,6 +65,7 @@ SNIPPET = textwrap.dedent(
     for name, controller_data in json.loads(sys.argv[2]).items():
         server = types.SimpleNamespace(
             ControllerData=controller_data,
+            ListOfDevices=json.loads(sys.argv[3]) if name == "radio_started" else {},
             pluginconf=types.SimpleNamespace(pluginConf={}),
         )
         response = WebServer.rest_zigate(server, "GET", None, [])
@@ -71,7 +79,7 @@ SNIPPET = textwrap.dedent(
 @pytest.fixture(scope="module")
 def coordinator_results():
     completed = subprocess.run(  # nosec B603
-        [sys.executable, "-c", SNIPPET, "run", json.dumps(CASES)],
+        [sys.executable, "-c", SNIPPET, "run", json.dumps(CASES), json.dumps({"0000": {"Model": "Elelabs, ELR02x", **RADIO_IDENTITY}})],
         cwd=str(REPO_ROOT),
         capture_output=True,
         text=True,
@@ -85,7 +93,7 @@ class TestCoordinatorBeforeTheRadioStarted:
     def test_no_details_yet_answers_with_nulls(self, coordinator_results):
         result = coordinator_results["radio_not_started"]
         assert result["Status"] == "200 OK"
-        assert set(result["Data"]) == set(RADIO_STARTED)
+        assert set(result["Data"]) == set(RADIO_STARTED) | set(RADIO_IDENTITY)
         assert all(value is None for value in result["Data"].values())
 
     def test_no_display_firmware_version_without_a_branch(self, coordinator_results):
@@ -108,3 +116,7 @@ class TestCoordinatorOnceTheRadioStarted:
     def test_display_firmware_version_follows_the_branch(self, coordinator_results):
         data = coordinator_results["radio_started"]["Data"]
         assert data["Display Firmware Version"] == "Znp - Z-Stack 3.30+ (build 20240710)"
+
+    def test_radio_identity_comes_from_the_coordinator_record(self, coordinator_results):
+        data = coordinator_results["radio_started"]["Data"]
+        assert {key: data[key] for key in RADIO_IDENTITY} == RADIO_IDENTITY

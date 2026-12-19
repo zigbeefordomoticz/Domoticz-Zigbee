@@ -38,7 +38,7 @@ def tuya_manufacturer_device(self, NwkId):
 
 
 def tuya_TS0121_registration(self, NwkId):
-    self.log.logging("Tuya", "Debug", "tuya_TS0121_registration - Nwkid: %s" % NwkId)
+    self.log.logging("Tuya", "Debug", "tuya_TS0121_registration - Nwkid: %s" % NwkId, NwkId)
     # (1) 3 x Write Attribute Cluster 0x0000 - Attribute 0xffde  - DT 0x20  - Value: 0x13
     EPout = "01"
     write_attribute(self, NwkId, ZIGATE_EP, EPout, "0000", "0000", "00", "ffde", "20", "13", ackIsDisabled=False)
@@ -61,11 +61,11 @@ def tuya_read_attribute(self, nwkid, EPout, cluster_frame, sqn, cmd, action, dat
         zigate_ep=ZIGATE_EP,
         ackIsDisabled=is_ack_tobe_disabled(self, nwkid),
     )
-    self.log.logging(["Tuya0601", "Tuya"], "Debug", "tuya_read_attribute - %s/%s cmd: %s payload: %s" % (nwkid, EPout, cmd, payload))
+    self.log.logging(["Tuya0601", "Tuya"], "Debug", "tuya_read_attribute - %s/%s cmd: %s payload: %s" % (nwkid, EPout, cmd, payload), nwkid)
 
 
 def tuya_cmd(self, nwkid, EPout, cluster_frame, sqn, cmd, action, data, action2=None, data2=None):
-    self.log.logging(["Tuya0601", "Tuya"], "Debug", "tuya_cmd - %s/%s cmd: %s action: %s data: %s" % (nwkid, EPout, cmd, action, data))
+    self.log.logging(["Tuya0601", "Tuya"], "Debug", "tuya_cmd - %s/%s cmd: %s action: %s data: %s" % (nwkid, EPout, cmd, action, data), nwkid)
     
     if nwkid not in self.ListOfDevices:
         return
@@ -85,7 +85,7 @@ def tuya_cmd(self, nwkid, EPout, cluster_frame, sqn, cmd, action, data, action2=
         zigate_ep=ZIGATE_EP,
         ackIsDisabled=is_ack_tobe_disabled(self, nwkid),
     )
-    self.log.logging(["Tuya0601", "Tuya"], "Debug", "tuya_cmd - %s/%s cmd: %s payload: %s" % (nwkid, EPout, cmd, payload))
+    self.log.logging(["Tuya0601", "Tuya"], "Debug", "tuya_cmd - %s/%s cmd: %s payload: %s" % (nwkid, EPout, cmd, payload), nwkid)
 
 
 def store_tuya_attribute(self, NwkId, Attribute, Value):

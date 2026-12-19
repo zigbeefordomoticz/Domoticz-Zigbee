@@ -87,7 +87,7 @@ def livolo_OnOff(self, nwkid, EPout, devunit, onoff):
             #sendZigateCmd(self, "0081", "02" + nwkid + ZIGATE_EP + EPout + "00" + level_value + timing_value)
         else:
             self.log.logging( "Livolo", "Error", "livolo_OnOff - Wrong parameters sent ! onoff: %s devunit: %s" % (
-                onoff, devunit))
+                onoff, devunit), nwkid)
 
 
 def livoloReadRawAPS(self, Devices, srcNWKID, srcEp, ClusterID, dstNWKID, dstEP, MsgPayload):

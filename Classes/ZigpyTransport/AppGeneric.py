@@ -43,7 +43,8 @@ The functions here override the following ControllerApplication methods:
     get_device()                — adds plugin DB fallback on zigpy cache miss
     handle_join()               — adds NWK sync and invalid IEEE filtering
     handle_leave()              — adds plugin 0x8048 frame delivery
-    handle_relays()             — adds debug logging
+    handle_relays()             — ignores unknown devices before the pre-load
+    _discover_unknown_device()  — no discovery before the pre-load
     permit_gp()                 — Green Power commissioning only when enabled
     packet_received()           — full routing override for plugin frame delivery
 
@@ -198,6 +199,7 @@ from Classes.ZigpyTransport.plugin_encoders import (
     build_plugin_8047_frame_content, build_plugin_8048_frame_content)
 from Classes.ZigpyTransport.supervisor import zigpy_heartbeat_activity
 from Classes.ZigpyTransport.Transport import ZigpyTransport
+from Classes.ZigpyTransport.zigpySend import clear_not_reachable
 from Modules.maskKeys import mask_keys
 
 LOGGER = logging.getLogger(__name__)
@@ -406,6 +408,7 @@ async def initialize(self, *, auto_form: bool = False, force_form: bool = False)
 
     # Preload devices from plugin DB before registering specific endpoints, so that the plugin device list is available during endpoint registration if needed (e.g. for deConz group membership restoration)
     _preload_devices_from_plugin_db(self)
+    self.devices_preloaded = True
 
     # Plugin only: Green Power devices from the plugin store, then green_power.startup()
     await restore_green_power_devices(self)
@@ -993,7 +996,7 @@ def _preload_devices_from_plugin_db(self):
                 self.log.logging(
                     "TransportZigpy", "Debug",
                     "Pre-load %s: keeping the node descriptor zigpy already has (%s)" % (
-                        nwkid, dev.node_desc.logical_type.name)
+                        nwkid, dev.node_desc.logical_type.name), nwkid
                 )
 
     _log_preload_summary(self, loaded, skipped, kept, described, undescribed)
@@ -1008,7 +1011,7 @@ def _apply_node_descriptor(self, dev, nwkid, node_desc, source, described, undes
         undescribed.append(nwkid)
         self.log.logging(
             "TransportZigpy", "Debug",
-            "Pre-load %s: no node descriptor known, left unset" % nwkid
+            "Pre-load %s: no node descriptor known, left unset" % nwkid, nwkid
         )
         return
 
@@ -1016,7 +1019,7 @@ def _apply_node_descriptor(self, dev, nwkid, node_desc, source, described, undes
     described[source] = described.get(source, 0) + 1
     self.log.logging(
         "TransportZigpy", "Debug",
-        "Pre-load %s: node descriptor says %s, from %s" % (nwkid, node_desc.logical_type.name, source)
+        "Pre-load %s: node descriptor says %s, from %s" % (nwkid, node_desc.logical_type.name, source), nwkid
     )
 
 
@@ -1146,18 +1149,18 @@ def handle_join( self, nwk: zigpy_t.NWK, ieee: zigpy_t.EUI64, parent_nwk: zigpy_
         handle_rejoin: If True, log and process the event as a rejoin.
                        Passed through to the upstream implementation.
     """
-    self.log.logging("TransportZigpy", "Debug","handle_join (0x%04x %s)" %(nwk, ieee))
+    self.log.logging("TransportZigpy", "Debug","handle_join (0x%04x %s)" %(nwk, ieee), "%04x" % nwk)
 
     if str(ieee) in {"00:00:00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff:ff:ff"}:
         # invalid ieee, drop
-        self.log.logging("TransportZigpy", "Log", "ignoring invalid neighbor: %s" %ieee)
+        self.log.logging("TransportZigpy", "Log", "ignoring invalid neighbor: %s" %ieee, "%04x" % nwk)
         return
 
     ieee = zigpy_t.EUI64(ieee)
 
     try:
         dev = self.get_device(ieee)
-        self.log.logging("TransportZigpy", "Debug", "Device 0x%04x (%s) joined the network" %(nwk, ieee))
+        self.log.logging("TransportZigpy", "Debug", "Device 0x%04x (%s) joined the network" %(nwk, ieee), "%04x" % nwk)
 
     except KeyError:
         dev = self.add_device(ieee, nwk)
@@ -1166,7 +1169,7 @@ def handle_join( self, nwk: zigpy_t.NWK, ieee: zigpy_t.EUI64, parent_nwk: zigpy_
         if handle_rejoin:
             LOGGER.info("Device 0x%04x (%s) joined the network", nwk, ieee)
 
-        self.log.logging("TransportZigpy", "Debug", "New device 0x%04x (%s) joined the network" %(nwk, ieee))
+        self.log.logging("TransportZigpy", "Debug", "New device 0x%04x (%s) joined the network" %(nwk, ieee), "%04x" % nwk)
 
         # Not all stacks send a ZDO command when a device joins so the last_seen should
         # be updated
@@ -1180,7 +1183,7 @@ def handle_join( self, nwk: zigpy_t.NWK, ieee: zigpy_t.EUI64, parent_nwk: zigpy_
     if dev.nwk != nwk:
         dev.nwk = nwk
         _update_nkdids_if_needed(self, ieee, dev.nwk )
-        self.log.logging("TransportZigpy", "Debug", "Device %s changed id (0x%04x => 0x%04x)" %(ieee, dev.nwk, nwk))
+        self.log.logging("TransportZigpy", "Debug", "Device %s changed id (0x%04x => 0x%04x)" %(ieee, dev.nwk, nwk), "%04x" % nwk)
 
     super(type(self),self).handle_join(nwk, ieee, parent_nwk, handle_rejoin=handle_rejoin)
 
@@ -1227,7 +1230,7 @@ def handle_leave(self, nwk, ieee):
         nwk: The 16-bit NWK address of the departing device.
         ieee: The IEEE (EUI64) address of the departing device.
     """
-    self.log.logging("TransportZigpy", "Debug","handle_leave (0x%04x %s)" %(nwk, ieee))
+    self.log.logging("TransportZigpy", "Debug","handle_leave (0x%04x %s)" %(nwk, ieee), "%04x" % nwk)
     plugin_frame = build_plugin_8048_frame_content(self, ieee)
     self.callBackFunction(plugin_frame)
 
@@ -1239,15 +1242,47 @@ def handle_relays(self, nwk, relays) -> None:
     Handle receipt of a source-routing relay list for a device.
 
     Overrides ControllerApplication.handle_relays() with logging, then
-    delegates to the upstream implementation unchanged.
+    delegates to the upstream implementation. Until the plugin's devices are
+    pre-loaded, the relays of a device not in zigpy's table are ignored:
+    Z-Stack sends them as soon as the network is up, and upstream would report
+    each device as unknown. The next relay list of the device is taken.
 
     Args:
         nwk:    The 16-bit NWK address of the device whose relay list was
                 received.
         relays: The list of NWK addresses of intermediate relay devices.
     """
-    self.log.logging("TransportZigpy", "Debug","handle_relays (0x%04x %s)" %(nwk, str(relays)))
+    self.log.logging("TransportZigpy", "Debug","handle_relays (0x%04x %s)" %(nwk, str(relays)), "%04x" % nwk)
+    if not _devices_preloaded(self) and not any(dev.nwk == nwk for dev in self.devices.values()):
+        self.log.logging("TransportZigpy", "Debug", "handle_relays 0x%04x ignored, devices not pre-loaded yet" % nwk, "%04x" % nwk)
+        return
     super(type(self),self).handle_relays(nwk, relays)
+
+
+def _devices_preloaded(self) -> bool:
+    """True once initialize() has put the plugin's devices in zigpy's table."""
+    return getattr(self, "devices_preloaded", False)
+
+
+async def _discover_unknown_device(self, nwk) -> None:
+    """
+    Ask the network for the IEEE address of a device with an unknown NWK address.
+
+    Overrides ControllerApplication._discover_unknown_device(), which upstream
+    starts as a task for a relay list or a packet of an unknown device. Until
+    the plugin's devices are pre-loaded every device is unknown, so nothing is
+    sent. The coordinator may not be in the table either: the broadcast would
+    fail on its own lookup, and zigpy (2.4.0 on) logs a failed task as an Error
+    with its traceback, out of reach of _zigpy_loop_exception_handler()
+    (zigpyThread.py).
+
+    Args:
+        nwk: The 16-bit NWK address to resolve.
+    """
+    if not _devices_preloaded(self):
+        self.log.logging("TransportZigpy", "Debug", "discovery of 0x%04x skipped, devices not pre-loaded yet" % nwk)
+        return
+    await super(type(self),self)._discover_unknown_device(nwk)
 
 
 async def permit_gp(self, time_s: int) -> None:
@@ -1391,7 +1426,7 @@ def _handle_zdo_cluster(self, cluster, sender, hex_message, packet):
     else:
         return False  # not a cluster we own here
 
-    self.log.logging("TransportZigpy", "Debug", f"packet_received {tag}: {hex_message}")
+    self.log.logging("TransportZigpy", "Debug", f"packet_received {tag}: {hex_message}", sender)
     self.callBackFunction(frame)
     super(type(self), self).packet_received(packet)
     return True
@@ -1418,6 +1453,29 @@ def _refresh_device_rssi(self, packet):
     except KeyError:
         return
     dev.rssi = packet.rssi
+
+
+# ---------------------------------------------------------------------------
+# Helper: a device that sends a frame is reachable
+# ---------------------------------------------------------------------------
+def _sender_is_reachable(self, packet):
+    """
+    Clear the "not reachable" mark of the device that sent the packet.
+
+    The mark makes transport_request() drop the requests queued for the device (see
+    is_skipped_as_not_reachable()). It is read and written in the zigpy loop only,
+    where packet_received() runs as well. Nothing is logged: a device that is heard may still
+    not receive, only an acknowledgement tells (see mark_reachable()).
+    """
+    transport = getattr(self, 'zigpy_running_ref', None)
+    if transport is None or not transport._currently_not_reachable or packet.src.addr_mode != zigpy_t.AddrMode.NWK:
+        return
+
+    try:
+        dev = super(type(self), self).get_device(None, packet.src.address)
+    except KeyError:
+        return
+    clear_not_reachable(transport, str(dev.ieee))
 
 
 # ---------------------------------------------------------------------------
@@ -1479,8 +1537,15 @@ def _with_nwk_source(self, packet):
         self.log.logging("TransportZigpy", "Debug", f"packet_received IEEE source {ieee} unknown, kept as is")
         return packet
 
-    self.log.logging("TransportZigpy", "Debug", f"packet_received IEEE source {ieee} → NWK {nwk}")
+    self.log.logging("TransportZigpy", "Debug", f"packet_received IEEE source {ieee} → NWK {nwk}", "%04x" % nwk)
     return packet.replace(src=zigpy_t.AddrModeAddress(addr_mode=zigpy_t.AddrMode.NWK, address=nwk))
+
+
+def _source_nwkid(packet):
+    """The nwkid a packet comes from, as the plugin writes it. None when the source is an IEEE address."""
+    if packet.src is None or packet.src.addr_mode != zigpy_t.AddrMode.NWK:
+        return None
+    return packet.src.address.serialize()[::-1].hex()
 
 
 @measure_execution_time
@@ -1505,7 +1570,7 @@ def packet_received(self, packet: zigpy_t.ZigbeePacket) -> None:
            response; return without calling upstream.
        5b. Everything else → also call upstream.
     """
-    self.log.logging("TransportZigpy", "Debug", "packet_received %s" %(packet))
+    self.log.logging("TransportZigpy", "Debug", "packet_received %s" %(packet), _source_nwkid(packet))
 
     # Notify the watchdog that the stack is alive.
     # zigpy_heartbeat_activity() expects the ZigpyTransport instance,
@@ -1521,7 +1586,9 @@ def packet_received(self, packet: zigpy_t.ZigbeePacket) -> None:
     # The plugin works with NWK addresses only
     packet = _with_nwk_source(self, packet)
 
-            
+    # Before the frame is queued: the answers of the plugin must not be dropped
+    _sender_is_reachable(self, packet)
+
     sender = packet.src.address.serialize()[::-1].hex()
     addr_mode = int(packet.src.addr_mode) if packet.src.addr_mode is not None else None
     profile = int(packet.profile_id) if packet.profile_id is not None else None
@@ -1531,7 +1598,7 @@ def packet_received(self, packet: zigpy_t.ZigbeePacket) -> None:
     source_route = packet.source_route
 
     if source_route:
-        self.log.logging("trackReceivedRoute", "Log", f"packet_received from {sender} via {source_route}")
+        self.log.logging("trackReceivedRoute", "Log", f"packet_received from {sender} via {source_route}", sender)
 
     # ── 1. Unpack fields ────────────────────────────────────────────────────
     f = _unpack_packet(packet)
@@ -1539,20 +1606,20 @@ def packet_received(self, packet: zigpy_t.ZigbeePacket) -> None:
     hex_msg = binascii.hexlify(message).decode("utf-8")
 
     if f["source_route"]:
-        self.log.logging( "trackReceivedRoute", "Log", f"packet_received from {f['sender']} via {f['source_route']}" )
+        self.log.logging( "trackReceivedRoute", "Log", f"packet_received from {f['sender']} via {f['source_route']}", f["sender"] )
 
     self.log.logging(
         "TransportZigpy", "Debug",
         f"packet_received - src={f['sender']}  {f['profile']}  {f['cluster']}"
         f"  srcEp={f['src_ep']}  dstEp={f['dst_ep']}  msg={hex_msg}"
-        f"  dst_addr_mode={f['dst_addressing']}"
+        f"  dst_addr_mode={f['dst_addressing']}", f["sender"]
     )
 
     write_capture_rx_frames( self, packet.src, f["profile"], f["cluster"], f["src_ep"], f["dst_ep"], message, hex_msg, f["dst_addressing"], )
 
     # ── 1b. Green Power → upstream only
     if _is_green_power_for_zigpy_only(packet):
-        self.log.logging( "TransportZigpy", "Debug", f"packet_received Green Power, zigpy only: {_pkt_summary(f, hex_msg)}" )
+        self.log.logging( "TransportZigpy", "Debug", f"packet_received Green Power, zigpy only: {_pkt_summary(f, hex_msg)}", f["sender"] )
         super(type(self), self).packet_received(packet)
         return
 
@@ -1561,7 +1628,7 @@ def packet_received(self, packet: zigpy_t.ZigbeePacket) -> None:
     # ── 2. ZDO / coordinator → upstream only
     is_zdo = zigpy.zdo.ZDO_ENDPOINT in (packet.src_ep, packet.dst_ep)
     if f["sender"] == COORDINATOR_NWK or is_zdo:
-        self.log.logging( "TransportZigpy", "Debug", f"packet_received from coordinator/ZDO: {_pkt_summary(f, hex_msg)}" )
+        self.log.logging( "TransportZigpy", "Debug", f"packet_received from coordinator/ZDO: {_pkt_summary(f, hex_msg)}", f["sender"] )
         super(type(self), self).packet_received(packet)
         upstream_called = True
 
@@ -1574,7 +1641,7 @@ def packet_received(self, packet: zigpy_t.ZigbeePacket) -> None:
     effective_profile = 0x0000 if (f["src_ep"] == f["dst_ep"] == 0x00) else f["profile"]
 
     if effective_profile and f["cluster"]:
-        self.log.logging( "TransportZigpy", "Debug", f"packet_received device: {_pkt_summary(f, hex_msg)}  lqi={packet.lqi}" )
+        self.log.logging( "TransportZigpy", "Debug", f"packet_received device: {_pkt_summary(f, hex_msg)}  lqi={packet.lqi}", f["sender"] )
 
     # Before the frame is queued: decode8002 reads the RSSI from zigpy's Device
     _refresh_device_rssi(self, packet)
@@ -1586,7 +1653,7 @@ def packet_received(self, packet: zigpy_t.ZigbeePacket) -> None:
         message, packet.lqi,
         src_addrmode=f["addr_mode"],
     )
-    self.log.logging( "TransportZigpy", "Debug", f"packet_received Sender: {f['sender']} frame for plugin: {plugin_frame}" )
+    self.log.logging( "TransportZigpy", "Debug", f"packet_received Sender: {f['sender']} frame for plugin: {plugin_frame}", f["sender"] )
     self.callBackFunction(plugin_frame)
 
     # ── 5a. ZCL from a non-coordinator: plugin owns the ZCL response

@@ -35,6 +35,7 @@ class Transport:
         self.lines = []
         self.log = SimpleNamespace(logging=self._logging)
         self._radio_down_requests = 0
+        self._last_send_failure = {}
         self.new_app()
 
     def _logging(self, module, level, message, nwkid=None, context=None):

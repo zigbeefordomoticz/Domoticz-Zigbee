@@ -231,7 +231,7 @@ def build_zigpy_neighbors(self, neighbors):
             if neighbor_info_dict["nwkid_neighbor"] not in self.ListOfDevices:
                 continue
         
-            self.log.logging("ZigpyTopology", "Debug", f"build_zigpy_neighbors adding {nwkid_parent} with {neighbor_info_dict}")
+            self.log.logging("ZigpyTopology", "Debug", f"build_zigpy_neighbors adding {nwkid_parent} with {neighbor_info_dict}", nwkid_parent)
             add_to_neighbors_table( self, ieee_parent, nwkid_parent, neighbor_info_dict)
     return self.neighbors_table
 
@@ -278,7 +278,7 @@ def add_to_neighbors_table( self, ieee_parent, nwkid_parent, neighbor_info_dict)
                 "depth": neighbor_info_dict[ "depth"],
                 "permit_joining": neighbor_info_dict[ "permit_joining"]}
         )
-        self.log.logging("ZigpyTopology", "Debug", f"build_zigpy_neighbors adding relation {self.neighbors_table[nwkid_parent]['relationship']}")
+        self.log.logging("ZigpyTopology", "Debug", f"build_zigpy_neighbors adding relation {self.neighbors_table[nwkid_parent]['relationship']}", nwkid_parent)
         
 
 def parse_neigbor_infos( neighbor ):

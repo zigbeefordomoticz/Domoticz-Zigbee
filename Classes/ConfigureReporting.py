@@ -175,7 +175,7 @@ class ConfigureReporting:
             else:
                 self.logging(
                     "Error",
-                    f"--------> prepare_and_send_configure_reporting - Unexpected Data Type: Cluster: {cluster} Attribut: {attr} DataType: {attrType}",
+                    f"--------> prepare_and_send_configure_reporting - Unexpected Data Type: Cluster: {cluster} Attribut: {attr} DataType: {attrType}", key,
                 )
                 continue
 
@@ -224,7 +224,7 @@ class ConfigureReporting:
 
     def read_configure_reporting_response(self, MsgSQN, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttributeId, MsgStatus):
         # This is the response receive after a Configuration Reporting request
-        self.logging( "Debug", "read_configure_reporting_response %s %s %s %s %s" %(MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttributeId, MsgStatus))
+        self.logging( "Debug", "read_configure_reporting_response %s %s %s %s %s" %(MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttributeId, MsgStatus), MsgSrcAddr)
         
         if MsgAttributeId:
             set_status_datastruct( self, STORE_CONFIGURE_REPORTING, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttributeId, MsgStatus, )
@@ -363,7 +363,7 @@ class ConfigureReporting:
                 attribute_lst = []
                 for attribute in list(self.ListOfDevices[Nwkid][STORE_CONFIGURE_REPORTING]["Ep"][epout][cluster_id]["Attributes"]):
                     if attribute is None:
-                        self.logging("Debug", "read_reporting_configuration_request attribute %s ================================== is None !!!" %cluster_id)
+                        self.logging("Debug", "read_reporting_configuration_request attribute %s ================================== is None !!!" %cluster_id, Nwkid)
                         continue
                     attribute_lst.append( int(attribute, 16) )
                 if attribute_lst:
@@ -425,13 +425,13 @@ class ConfigureReporting:
             zcl_read_report_config_request( self, nwkid, ZIGATE_EP, epout, cluster_id, manuf_specific, manuf_code, attribute_list, is_ack_tobe_disabled(self, nwkid),)
             return
         
-        self.logging("Debug", "read_report_configure_request %s/%s need to break attribute list into chunk %s" %( nwkid, epout, str(attribute_list)))
+        self.logging("Debug", "read_report_configure_request %s/%s need to break attribute list into chunk %s" %( nwkid, epout, str(attribute_list)), nwkid)
         idx = 0
         while idx < len(attribute_list):
             end = idx + maxAttributesPerRequest
             if idx + maxAttributesPerRequest > len(attribute_list):
                 end = len(attribute_list)
-            self.logging("Debug", "      chunk %s" %str( attribute_list[ idx : end ]))
+            self.logging("Debug", "      chunk %s" %str( attribute_list[ idx : end ]), nwkid)
             if attribute_list[ idx : end ]:
                 zcl_read_report_config_request( self, nwkid, ZIGATE_EP, epout, cluster_id, manuf_specific, manuf_code, attribute_list[ idx : end ], is_ack_tobe_disabled(self, nwkid),)
             idx = end
@@ -634,7 +634,7 @@ def is_valid_cluster_attribute( self, Nwkid, _ep, _cluster, attribut):
     
     elif self.ListOfDevices[Nwkid][STORE_READ_CONFIGURE_REPORTING]["Ep"][_ep][_cluster][attribut]["Status"] != '00': 
         self.logging( "Log", "is_valid_cluster_attribute - %s/%s Unvalid Cluster/attribut %s/%s %s" %(
-            Nwkid, _ep, _cluster, attribut, self.ListOfDevices[Nwkid][STORE_READ_CONFIGURE_REPORTING]["Ep"][_ep][_cluster][attribut]["Status"]))
+            Nwkid, _ep, _cluster, attribut, self.ListOfDevices[Nwkid][STORE_READ_CONFIGURE_REPORTING]["Ep"][_ep][_cluster][attribut]["Status"]), Nwkid)
         return False
     
     return True
@@ -835,7 +835,7 @@ def do_rebind_if_needed(self, nwkid, Ep, batchMode, cluster):
             self.logging("Error", f"configureReporting - inconsitency on {nwkid} no IEEE found", nwkid, {"Error code": "CFGR0001", "Ep": Ep, "Cluster": cluster})
 
 def read_report_configure_response_zigpy(self, MsgData, MsgLQI):  # Read Configure Report response
-    self.logging( "Debug", f"Read Configure Reporting response - {MsgData}", )
+    self.logging( "Debug", f"Read Configure Reporting response - {MsgData}", MsgData[2:6], )
     
     NwkId = MsgData[2:6]
     Ep = MsgData[6:8]
@@ -889,7 +889,7 @@ def read_report_configure_response_zigpy(self, MsgData, MsgLQI):  # Read Configu
 
 
 def read_report_configure_response_zigate(self, MsgData, MsgLQI):  # Read Configure Report response
-    self.logging( "Debug", f"Read Configure Reporting response - {MsgData}", )
+    self.logging( "Debug", f"Read Configure Reporting response - {MsgData}", MsgData[2:6], )
     # 03 1ed5 01 0006 
     # 00 10 0000 012c 0001
 
