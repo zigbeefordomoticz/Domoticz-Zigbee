@@ -228,9 +228,9 @@ class ZigpyTransport(object):
             self.statistics._MaxLoad = _queue
 
         if self.pluginconf.pluginConf.get("coordinatorCmd", False):
-            self.log.logging( "Transport", "Log", f"sendData       - [{sqn}] {cmd} {datas} {NwkId} Queue Length: {_queue}" )
+            self.log.logging( "Transport", "Log", f"sendData       - [{sqn}] {cmd} {datas} {NwkId} Queue Length: {_queue}", NwkId )
 
-        self.log.logging( "Transport", "Debug", f"===> sendData - Cmd: {cmd} Datas: {datas}" )
+        self.log.logging( "Transport", "Debug", f"===> sendData - Cmd: {cmd} Datas: {datas}", NwkId )
 
         message = {
             "cmd": cmd,

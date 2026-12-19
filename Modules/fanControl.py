@@ -34,7 +34,7 @@ def change_fan_mode(self, NwkId, Ep, fan_mode):
 
     mode_code = FAN_MODE.get(fan_mode)
     if mode_code is None:
-        self.log.logging("FanControl", "Error", f"Invalid fan mode '{fan_mode}' for device {NwkId}")
+        self.log.logging("FanControl", "Error", f"Invalid fan mode '{fan_mode}' for device {NwkId}", NwkId)
         return
 
     model = self.ListOfDevices.get(NwkId, {}).get("Model")

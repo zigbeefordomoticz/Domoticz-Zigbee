@@ -93,7 +93,7 @@ def build_list_of_device_model(self, force=False):
 def unknown_device_model(self, NwkId, Model, ManufCode, ManufName ):
     
     self.log.logging("Plugin", "Debug", "unknown_device_model NwkId: %s Model: %s ManufCode: %s ManufName: %s" %(
-        NwkId, Model, ManufCode, ManufName))
+        NwkId, Model, ManufCode, ManufName), NwkId)
     
     if 'logUnknownDeviceModel' not in self.pluginconf.pluginConf or not self.pluginconf.pluginConf["logUnknownDeviceModel"]:
         return
@@ -107,11 +107,11 @@ def unknown_device_model(self, NwkId, Model, ManufCode, ManufName ):
     device_name = get_device_nickname( self, NwkId=NwkId)
 
     self.log.logging("Plugin", "Log", "We have detected a working device %s (%s) Model: %s not optimized with the plugin. " %( 
-        get_device_nickname( self, NwkId=NwkId), NwkId, Model, ))
-    self.log.logging("Plugin", "Log", "")
-    self.log.logging("Plugin", "Log", " --- Please follow the link https://zigbeefordomoticz.github.io/wiki/en-eng/Problem_Dealing-with-none-optimized-device.html")         
-    self.log.logging("Plugin", "Log", " --- Thanks the Zigbee for Domoticz plugin team")
-    self.log.logging("Plugin", "Log", "")
+        get_device_nickname( self, NwkId=NwkId), NwkId, Model, ), NwkId)
+    self.log.logging("Plugin", "Log", "", NwkId)
+    self.log.logging("Plugin", "Log", " --- Please follow the link https://zigbeefordomoticz.github.io/wiki/en-eng/Problem_Dealing-with-none-optimized-device.html", NwkId)         
+    self.log.logging("Plugin", "Log", " --- Thanks the Zigbee for Domoticz plugin team", NwkId)
+    self.log.logging("Plugin", "Log", "", NwkId)
     
     self.ListOfDevices[ NwkId ]['Log_UnknowDeviceFlag'] = time.time()
 

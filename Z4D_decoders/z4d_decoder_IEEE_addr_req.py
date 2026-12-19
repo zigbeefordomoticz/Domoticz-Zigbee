@@ -16,7 +16,7 @@ from Modules.sendZigateCommand import raw_APS_request
 
 def Decode0041(self, Devices, MsgData, MsgLQI):
 
-    self.log.logging('Input', 'Debug', 'Decode0041 - IEEE_addr_req: %s %s %s' % (MsgData, self.ControllerNWKID, self.ControllerIEEE))
+    self.log.logging('Input', 'Debug', 'Decode0041 - IEEE_addr_req: %s %s %s' % (MsgData, self.ControllerNWKID, self.ControllerIEEE), MsgData[2:6])
 
     sqn        = MsgData[:2]
     srcNwkId   = MsgData[2:6]
@@ -25,10 +25,10 @@ def Decode0041(self, Devices, MsgData, MsgLQI):
     reqType    = MsgData[12:14]
     startIndex = MsgData[14:16]
 
-    self.log.logging('Input', 'Debug', '      source req nwkid: %s' % srcNwkId)
-    self.log.logging('Input', 'Debug', '      request NwkId    : %s' % nwkid)
-    self.log.logging('Input', 'Debug', '      request Type    : %s' % reqType)
-    self.log.logging('Input', 'Debug', '      request Idx     : %s' % startIndex)
+    self.log.logging('Input', 'Debug', '      source req nwkid: %s' % srcNwkId, srcNwkId)
+    self.log.logging('Input', 'Debug', '      request NwkId    : %s' % nwkid, nwkid)
+    self.log.logging('Input', 'Debug', '      request Type    : %s' % reqType, srcNwkId)
+    self.log.logging('Input', 'Debug', '      request Idx     : %s' % startIndex, srcNwkId)
 
     Cluster = '8001'
 
@@ -56,5 +56,5 @@ def Decode0041(self, Devices, MsgData, MsgLQI):
         status  = '81'
         payload = sqn + status + nwkid
 
-    self.log.logging('Input', 'Debug', 'Decode0041 - response payload: %s' % payload)
+    self.log.logging('Input', 'Debug', 'Decode0041 - response payload: %s' % payload, srcNwkId)
     raw_APS_request(self, srcNwkId, '00', Cluster, '0000', payload, zigpyzqn=sqn, zigate_ep='00')

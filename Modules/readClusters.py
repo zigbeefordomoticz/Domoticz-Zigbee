@@ -477,7 +477,7 @@ def Cluster0006(self, Devices, MsgSQN, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAt
         self.log.logging(
             "Cluster",
             "Debug",
-            "ReadCluster - ClusterId=0006 - unknown Attr: %s Value: %s" % (MsgAttrID, MsgClusterData),
+            "ReadCluster - ClusterId=0006 - unknown Attr: %s Value: %s" % (MsgAttrID, MsgClusterData), MsgSrcAddr,
         )
         checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, str(decodeAttribute(self, MsgAttType, MsgClusterData)))
 
@@ -912,7 +912,7 @@ def Cluster0101(self, Devices, MsgSQN, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAt
 
         if len(MsgClusterData) != 12:
             # https://github.com/fairecasoimeme/ZiGate/issues/229
-            self.log.logging( "Cluster", "Debug", "Needs Firmware 3.1b to decode this data")
+            self.log.logging( "Cluster", "Debug", "Needs Firmware 3.1b to decode this data", MsgSrcAddr)
 
         angleX, angleY, angleZ = decode_vibrAngle(MsgClusterData)
 
@@ -1467,12 +1467,12 @@ def Cluster0500(self, Devices, MsgSQN, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAt
                 return
             
             ias_alarm1_2_merged = get_deviceconf_parameter_value( self, model, "IASAlarmMerge", return_default=None )
-            self.log.logging( "Input", "Debug", "IASAlarmMerge = %s" % (ias_alarm1_2_merged))
+            self.log.logging( "Input", "Debug", "IASAlarmMerge = %s" % (ias_alarm1_2_merged), MsgSrcAddr)
 
             if ias_alarm1_2_merged:
-                self.log.logging( "Input", "Debug", "IASAlarmMerge alarm1 %s alarm2 %s" % (alarm1, alarm2))
+                self.log.logging( "Input", "Debug", "IASAlarmMerge alarm1 %s alarm2 %s" % (alarm1, alarm2), MsgSrcAddr)
                 combined_alarm = ( alarm2 << 1 ) | alarm1
-                self.log.logging( "Input", "Debug", "IASAlarmMerge combined value = %02d" % (combined_alarm))
+                self.log.logging( "Input", "Debug", "IASAlarmMerge combined value = %02d" % (combined_alarm), MsgSrcAddr)
             else:
                 combined_alarm = alarm1 or alarm2 or doorbell
 
@@ -1659,7 +1659,7 @@ def Cluster0702(self, Devices, MsgSQN, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAt
             self.log.logging(
                 ["Cluster", "Electric"],
                 "Debug",
-                "readCluster - %s - %s/%s CASAIA PC321 phase Power Line: %s Power %s" % (MsgClusterId, MsgSrcAddr, fake_ep, line, conso),
+                "readCluster - %s - %s/%s CASAIA PC321 phase Power Line: %s Power %s" % (MsgClusterId, MsgSrcAddr, fake_ep, line, conso), MsgSrcAddr,
             )
             MajDomoDevice(self, Devices, MsgSrcAddr, fake_ep, MsgClusterId, str(conso))
 
@@ -1689,7 +1689,7 @@ def Cluster0702(self, Devices, MsgSQN, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAt
             self.log.logging(
                 ["Cluster", "Electric"],
                 "Debug",
-                "readCluster - %s - %s/%s CASAIA PC321 phase Power Line: %s Voltage %s" % (MsgClusterId, MsgSrcAddr, fake_ep, line, value),
+                "readCluster - %s - %s/%s CASAIA PC321 phase Power Line: %s Voltage %s" % (MsgClusterId, MsgSrcAddr, fake_ep, line, value), MsgSrcAddr,
             )
             MajDomoDevice(self, Devices, MsgSrcAddr, fake_ep, "0001", str(value))
 
@@ -1706,7 +1706,7 @@ def Cluster0702(self, Devices, MsgSQN, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAt
             self.log.logging(
                 ["Cluster", "Electric"],
                 "Debug",
-                "readCluster - %s - %s/%s CASAIA PC321 phase Power Line: %s Current %s" % (MsgClusterId, MsgSrcAddr, fake_ep, line, value),
+                "readCluster - %s - %s/%s CASAIA PC321 phase Power Line: %s Current %s" % (MsgClusterId, MsgSrcAddr, fake_ep, line, value), MsgSrcAddr,
             )
             MajDomoDevice(self, Devices, MsgSrcAddr, fake_ep, "0b04", str(value), Attribute_="0508")
 
@@ -1721,7 +1721,7 @@ def Cluster0702(self, Devices, MsgSQN, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAt
             self.log.logging(
                 ["Cluster", "Electric"],
                 "Debug",
-                "readCluster - %s - %s/%s CASAIA PC321 phase Power Line: %s Summation Power %s" % (MsgClusterId, MsgSrcAddr, fake_ep, line, conso),
+                "readCluster - %s - %s/%s CASAIA PC321 phase Power Line: %s Summation Power %s" % (MsgClusterId, MsgSrcAddr, fake_ep, line, conso), MsgSrcAddr,
             )
             MajDomoDevice(self, Devices, MsgSrcAddr, fake_ep, "0702", str(conso), Attribute_="0000")
 

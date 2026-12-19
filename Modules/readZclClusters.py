@@ -137,7 +137,7 @@ def process_cluster_attribute_response( self, Devices, MsgSQN, MsgSrcAddr, MsgSr
     _eval_formula = cluster_attribute_retrieval( self, MsgSrcEp, MsgClusterId, MsgAttrID, ATTR_PARAM_EVAL_EXP, model=device_model )
     _manuf_specific_function = cluster_attribute_retrieval( self, MsgSrcEp, MsgClusterId, MsgAttrID, ATTR_PARAM_MANUF_SPECIFIC_FUNC, model=device_model)
     _decoding_value = cluster_attribute_retrieval( self, MsgSrcEp, MsgClusterId, MsgAttrID, ATTR_PARAM_DECODED_VALUE_LIST, model=device_model)
-    self.log.logging("ZclClusters", "Debug", "compute_attribute_value - _decoding_value: %s  value: %s" %( _decoding_value, str(value) ))
+    self.log.logging("ZclClusters", "Debug", "compute_attribute_value - _decoding_value: %s  value: %s" %( _decoding_value, str(value) ), MsgSrcAddr)
     
     if _decoding_value is not None and str(value) in _decoding_value:
         value = _decoding_value[ str(value) ]
@@ -558,15 +558,15 @@ def compute_attribute_value( self, nwkid, ep, cluster, attribut, value, _eval_in
 
         except NameError as e:
             self.log.logging("ZclClusters", "Error", "Undefined variable, please check the formula %s/%s %s %s" %(
-                nwkid, ep, cluster, attribut))
+                nwkid, ep, cluster, attribut), nwkid)
             _log_error_formula( self, e, _eval_formula, custom_variable)
         
         except SyntaxError as e:
-            self.log.logging("ZclClusters", "Error", "Syntax error, please check the formula")
+            self.log.logging("ZclClusters", "Error", "Syntax error, please check the formula", nwkid)
             _log_error_formula( self, e, _eval_formula, custom_variable)
             
         except ValueError as e:
-            self.log.logging("ZclClusters", "Error", "Value Error, please check the formula")
+            self.log.logging("ZclClusters", "Error", "Value Error, please check the formula", nwkid)
             _log_error_formula( self, e, _eval_formula, custom_variable)
             
     return None
@@ -583,7 +583,7 @@ def store_value_in_specif_storage(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgA
 
     self.log.logging("ZclClusters", "Debug",
                      f"store_value_in_specif_storage - {MsgSrcAddr}/{MsgSrcEp} {_storage_specificlvl1} "
-                     f"{_storage_specificlvl2} {_storage_specificlvl3} {value}")
+                     f"{_storage_specificlvl2} {_storage_specificlvl3} {value}", MsgSrcAddr)
 
     if _storage_specificlvl1 is None:
         return  # No valid storage level
@@ -595,7 +595,7 @@ def store_value_in_specif_storage(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgA
         device_data[_storage_specificlvl1] = {}
 
     if _storage_specificlvl2 is None:
-        self.log.logging("ZclClusters", "Debug", f"     store_value_in_specif_storage [{_storage_specificlvl1}] = {value}")
+        self.log.logging("ZclClusters", "Debug", f"     store_value_in_specif_storage [{_storage_specificlvl1}] = {value}", MsgSrcAddr)
         device_data[_storage_specificlvl1] = value
         return
 
@@ -606,7 +606,7 @@ def store_value_in_specif_storage(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgA
         level1_data[_storage_specificlvl2] = {}
 
     if _storage_specificlvl3 is None:
-        self.log.logging("ZclClusters", "Debug", f"     store_value_in_specif_storage [{_storage_specificlvl1}][{_storage_specificlvl2}] = {value}")
+        self.log.logging("ZclClusters", "Debug", f"     store_value_in_specif_storage [{_storage_specificlvl1}][{_storage_specificlvl2}] = {value}", MsgSrcAddr)
         level1_data[_storage_specificlvl2] = value
         return
 
@@ -616,7 +616,7 @@ def store_value_in_specif_storage(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgA
     if not isinstance(level2_data.get(_storage_specificlvl3), dict):
         level2_data[_storage_specificlvl3] = {}
 
-    self.log.logging("ZclClusters", "Debug", f"     store_value_in_specif_storage [{_storage_specificlvl1}][{_storage_specificlvl2}][{_storage_specificlvl3}] = {value}")
+    self.log.logging("ZclClusters", "Debug", f"     store_value_in_specif_storage [{_storage_specificlvl1}][{_storage_specificlvl2}][{_storage_specificlvl3}] = {value}", MsgSrcAddr)
     level2_data[_storage_specificlvl3] = value
 
 

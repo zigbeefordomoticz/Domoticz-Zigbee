@@ -168,10 +168,10 @@ def _get_option_tarif(self, nwkid):
 
 def linky_tarif_color_ntarf( self, nwkid, value ):
     """ Translate the Linky NTARF value to a tuple of nValues and sValues for Domoticz """
-    self.log.logging( ["GammaTroniques", "Chameleon", "ZLinky"], "Log", f"linky_tarif_color_ntarf Tarif Color >{value}<")
+    self.log.logging( ["GammaTroniques", "Chameleon", "ZLinky"], "Log", f"linky_tarif_color_ntarf Tarif Color >{value}<", nwkid)
     
     opt_tarif = _get_option_tarif(self, nwkid)
-    self.log.logging( ["GammaTroniques", "Chameleon", "ZLinky"], "Log", f"Option Tarifaire retreived >{opt_tarif}<")
+    self.log.logging( ["GammaTroniques", "Chameleon", "ZLinky"], "Log", f"Option Tarifaire retreived >{opt_tarif}<", nwkid)
     
     if opt_tarif == "BASE":
         return BASE_LINKY_NTARF_TARIF_MATRIX.get(value, (3, f"NTARF: {value} Unknown Tarif"))
@@ -327,7 +327,7 @@ def collect_ticmeter_linky(self, nwkid):
             # Avoid repeated reads within 5 minutes
             return
 
-        self.log.logging("Pairing", "Status", "Z4D reads TICMeter and collects all data, as key data are missing")
+        self.log.logging("Pairing", "Status", "Z4D reads TICMeter and collects all data, as key data are missing", nwkid)
 
         Modules.readAttributes.read_attributes_gammatroniques_tic_meter(self, nwkid)
         Modules.readAttributes.read_attributes_ticmeter_tarif(self, nwkid)
