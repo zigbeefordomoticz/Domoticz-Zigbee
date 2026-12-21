@@ -310,9 +310,17 @@ def _decode_message(self, MsgType, Devices, Data, MsgData, MsgLQI):
             Decode8011(self, Devices, MsgData, MsgLQI)
 
         else:
+            loggable_data = "<masked>" if MsgType in SENSITIVE_FRAME_TYPES else MsgData
             self.log.logging(
                 "Input", "Error",
-                f"_decode_message - no decoder registered for MsgType {MsgType}",
+                f"_decode_message - no decoder registered for MsgType {MsgType} "
+                f"Data: {loggable_data} LQI: {MsgLQI}",
+                context={
+                    "Error code": "INPT0002",
+                    "MsgType": MsgType,
+                    "MsgData": loggable_data,
+                    "MsgLQI": MsgLQI,
+                },
             )
 
     except Exception as exc:  # noqa: BLE001
