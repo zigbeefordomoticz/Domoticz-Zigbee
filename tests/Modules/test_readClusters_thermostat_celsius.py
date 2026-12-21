@@ -200,3 +200,15 @@ def test_wiser_heat_setpoint_handed_over_in_celsius(rc, thermostat, monkeypatch,
     monkeypatch.setattr(rc, "receiving_heatingpoint_attribute", receiving)
     _report(rc, p, "0012", "06a4")
     receiving.assert_called_once_with(p, {}, NWKID, EP, 17.0, CLUSTER, "0012")
+
+
+@pytest.mark.parametrize("model", ["EH-ZB-VACT", "iTRV", "CCTFR6700"])
+def test_wiser_setpoint_stored_in_celsius_while_target_pending(rc, thermostat, monkeypatch, model):
+    """Field log 2026-12-21 (EH-ZB-VACT ceec): 21 °C set from Domoticz, the valve reads back
+    0x03e8 before it got the new setpoint. receiving_heatingpoint_attribute does nothing then,
+    and the store kept the raw payload "03e8". It must hold 10.0."""
+    p, _ = thermostat
+    p.ListOfDevices[NWKID]["Model"] = model
+    monkeypatch.setattr(rc, "receiving_heatingpoint_attribute", MagicMock(name="receiving_heatingpoint_attribute"))
+    _report(rc, p, "0012", "03e8")
+    assert _stored(p, "0012") == 10.0
