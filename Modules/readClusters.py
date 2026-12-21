@@ -30,6 +30,7 @@ from Modules.readZclClusters import (is_cluster_zcl_config_available,
                                      process_cluster_attribute_response)
 from Modules.schneider_wiser import (receiving_heatingdemand_attribute,
                                      receiving_heatingpoint_attribute)
+from Modules.thermostat_temperature import zcl_temperature_to_celsius
 from Modules.tools import (DeviceExist, checkAndStoreAttributeValue,
                            checkAttribute, checkValidValue,
                            get_deviceconf_parameter_value, getEPforClusterType,
@@ -951,6 +952,18 @@ def Cluster0101(self, Devices, MsgSQN, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAt
         checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, MsgClusterData)
 
 
+# Thermostat temperature attributes stored in °C with no widget behind them (issue #2420)
+THERMOSTAT_TEMPERATURE_ATTRIBUTES = {
+    "0003": "Abs Min Heat Setpoint Limit",
+    "0004": "Abs Max Heat Setpoint Limit",
+    "0005": "Abs Min Cool Setpoint Limit",
+    "0006": "Abs Max Cool Setpoint Limit",
+    "0013": "Unoccupied Cooling Setpoint",
+    "0017": "Min Cool Setpoint Limit",
+    "0018": "Max Cool Setpoint Limit",
+}
+
+
 def Cluster0201(self, Devices, MsgSQN, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, MsgAttType, MsgAttSize, MsgClusterData, Source):
 
     # Thermostat cluster
@@ -983,7 +996,7 @@ def Cluster0201(self, Devices, MsgSQN, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAt
         ValueTemp = round(int(value) / 100, 2)
         if model_name == "TAFFETAS2 D1.00P1.01Z1.00":
             # This is use to communicate the SetPoint, so let's update the SetPoint on Cluster Thermostat
-            checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, "0201", "0012", int(value))
+            checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, "0201", "0012", ValueTemp)
             MajDomoDevice(self, Devices, MsgSrcAddr, MsgSrcEp, "0201", ValueTemp, Attribute_="0012")
         else:
             MajDomoDevice(self, Devices, MsgSrcAddr, MsgSrcEp, "0402", ValueTemp)
@@ -994,8 +1007,11 @@ def Cluster0201(self, Devices, MsgSQN, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAt
     elif MsgAttrID == "0001":  # Outdoor Temperature
         self.log.logging( ["Cluster", "Thermostats"], "Debug", "ReadCluster - %s - %s/%s Outdoor Temp: %s" % (
             MsgClusterId, MsgSrcAddr, MsgSrcEp, MsgClusterData), MsgSrcAddr, )
-        ValueTemp = round(int(value) / 100, 2)
-        checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, MsgClusterData)
+        ValueTemp = zcl_temperature_to_celsius(value)
+        if ValueTemp is None:
+            # 0x8000: no outdoor temperature available
+            return
+        checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, ValueTemp)
         MajDomoDevice(self, Devices, MsgSrcAddr, MsgSrcEp, "0201", ValueTemp, Attribute_="0001")
 
     elif MsgAttrID == "0002":  # Occupancy
@@ -1003,25 +1019,12 @@ def Cluster0201(self, Devices, MsgSQN, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAt
             MsgClusterId, MsgSrcAddr, MsgSrcEp, MsgClusterData), MsgSrcAddr, )
         checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, MsgClusterData)
 
-    elif MsgAttrID == "0003":  # Min Heat Setpoint Limit
-        self.log.logging( ["Cluster", "Thermostats"], "Debug", "ReadCluster - %s - %s/%s Min Heat Setpoint Limit: %s" % (
-            MsgClusterId, MsgSrcAddr, MsgSrcEp, MsgClusterData), MsgSrcAddr, )
-        checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, MsgClusterData)
-
-    elif MsgAttrID == "0004":  # Max Heat Setpoint Limit
-        self.log.logging( ["Cluster", "Thermostats"], "Debug", "ReadCluster - %s - %s/%s Max Heat Setpoint Limit: %s" % (
-            MsgClusterId, MsgSrcAddr, MsgSrcEp, MsgClusterData), MsgSrcAddr, )
-        checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, MsgClusterData)
-
-    elif MsgAttrID == "0005":  # Min Cool Setpoint Limit
-        self.log.logging( ["Cluster", "Thermostats"], "Debug", "ReadCluster - %s - %s/%s Min Cool Setpoint Limit: %s" % (
-            MsgClusterId, MsgSrcAddr, MsgSrcEp, MsgClusterData), MsgSrcAddr, )
-        checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, MsgClusterData)
-
-    elif MsgAttrID == "0006":  # Max Cool Setpoint Limit
-        self.log.logging( ["Cluster", "Thermostats"], "Debug", "ReadCluster - %s - %s/%s Max Cool Setpoint Limit: %s" % (
-            MsgClusterId, MsgSrcAddr, MsgSrcEp, MsgClusterData), MsgSrcAddr, )
-        checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, MsgClusterData)
+    elif MsgAttrID in THERMOSTAT_TEMPERATURE_ATTRIBUTES:  # Temperatures in 0.01 °C with no widget
+        ValueTemp = zcl_temperature_to_celsius(value)
+        self.log.logging( ["Cluster", "Thermostats"], "Debug", "ReadCluster - %s - %s/%s %s: %s ==> %s" % (
+            MsgClusterId, MsgSrcAddr, MsgSrcEp, THERMOSTAT_TEMPERATURE_ATTRIBUTES[MsgAttrID], value, ValueTemp), MsgSrcAddr, )
+        if ValueTemp is not None:
+            checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, ValueTemp)
 
     elif MsgAttrID == "0007":  # Pi Cooling Demand  (valve position %)
         self.log.logging( ["Cluster", "Thermostats"], "Debug", "ReadCluster - %s - %s/%s Pi Cooling Demand: %s" % (
@@ -1066,14 +1069,13 @@ def Cluster0201(self, Devices, MsgSQN, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAt
     elif MsgAttrID == "0011":  # Cooling Setpoint (Zinte16)
         ValueTemp = round(int(value) / 100, 2)
         self.log.logging(["Cluster", "Thermostats"], "Debug", "ReadCluster - 0201 - Cooling Setpoint: %s" % ValueTemp, MsgSrcAddr)
-        checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, int(value))
+        checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, ValueTemp)
 
         if model_name in ("AC211", "AC221", "CAC221") and MsgClusterId in self.ListOfDevices[MsgSrcAddr]["Ep"][MsgSrcEp]:
             if "001c" in self.ListOfDevices[MsgSrcAddr]["Ep"][MsgSrcEp][MsgClusterId]:
                 if self.ListOfDevices[MsgSrcAddr]["Ep"][MsgSrcEp][MsgClusterId]["001c"] in (0x03, 0x01):
                     MajDomoDevice(self, Devices, MsgSrcAddr, MsgSrcEp, MsgClusterId, ValueTemp, Attribute_="0012")
         else:
-            ValueTemp = round(int(value) / 100, 2)
             MajDomoDevice(self, Devices, MsgSrcAddr, MsgSrcEp, MsgClusterId, ValueTemp, Attribute_="0011")
 
     elif MsgAttrID == "0012":  # Heat Setpoint (Zinte16)
@@ -1082,10 +1084,10 @@ def Cluster0201(self, Devices, MsgSQN, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAt
 
         if model_name == "AC201A":
             # We do not report this, as AC201 rely on 0xffad cluster
-            checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, int(value))
+            checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, ValueTemp)
 
         elif model_name in ("AC211", "AC221", "CAC221"):
-            checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, int(value))
+            checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, ValueTemp)
             # We do report if AC211 and AC in Heat mode
             if MsgClusterId in self.ListOfDevices[MsgSrcAddr]["Ep"][MsgSrcEp]:
                 if "001c" in self.ListOfDevices[MsgSrcAddr]["Ep"][MsgSrcEp][MsgClusterId]:
@@ -1094,15 +1096,14 @@ def Cluster0201(self, Devices, MsgSQN, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAt
 
         elif model_name in ("EH-ZB-VACT", 'iTRV', 'CCTFR6700'):
             # In case of Schneider Wiser Valve, 
-            receiving_heatingpoint_attribute( self, Devices, MsgSrcAddr, MsgSrcEp, ValueTemp, value, MsgClusterId, MsgAttrID)
+            receiving_heatingpoint_attribute( self, Devices, MsgSrcAddr, MsgSrcEp, ValueTemp, MsgClusterId, MsgAttrID)
 
         elif model_name == "SPZB0001":
-            # Eurotronic: the widget follows 0x4003, not 0x0012. Keep the value in °C, the unit
-            # the 0x4003 handler stores it in (Cluster0201 stored the raw hex above).
+            # Eurotronic: the widget follows 0x4003, not 0x0012
             checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, ValueTemp)
 
         else:
-            checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, int(value))
+            checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, ValueTemp)
             # In case it is not a Eurotronic, let's Update heatPoint
             # As Eurotronics will rely on 0x4003 attributes
             self.log.logging( ["Cluster", "Thermostats"], "Debug", "ReadCluster - 0201 - Request update on Domoticz %s not a Schneider, not a Eurotronics" % MsgSrcAddr, MsgSrcAddr, )
@@ -1115,14 +1116,20 @@ def Cluster0201(self, Devices, MsgSQN, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAt
         MajDomoDevice(self, Devices, MsgSrcAddr, MsgSrcEp, MsgClusterId, ValueTemp, Attribute_=MsgAttrID)
 
     elif MsgAttrID == "0015":  # MIN_HEAT_SETPOINT_LIMIT
-        ValueTemp = round(int(value) / 100, 1)
+        ValueTemp = round(int(value) / 100, 2)
         self.log.logging(["Cluster", "Thermostats"], "Debug", "ReadCluster - 0201 - Min SetPoint: %s" % ValueTemp, MsgSrcAddr)
         checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, ValueTemp)
 
     elif MsgAttrID == "0016":  # MAX_HEAT_SETPOINT_LIMIT
-        ValueTemp = round(int(value) / 100, 1)
+        ValueTemp = round(int(value) / 100, 2)
         self.log.logging(["Cluster", "Thermostats"], "Debug", "ReadCluster - 0201 - Max SetPoint: %s" % ValueTemp, MsgSrcAddr)
         checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, ValueTemp)
+
+    elif MsgAttrID == "0019":  # Min Setpoint Dead Band (int8, 0.1 °C)
+        ValueTemp = zcl_temperature_to_celsius(value, scale=10)
+        self.log.logging(["Cluster", "Thermostats"], "Debug", "ReadCluster - 0201 - Min Setpoint Dead Band: %s ==> %s" % (value, ValueTemp), MsgSrcAddr)
+        if ValueTemp is not None:
+            checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, ValueTemp)
 
     elif MsgAttrID == "001a":  # Remote Sensing
         checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, MsgClusterData)
