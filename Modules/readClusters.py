@@ -1095,7 +1095,9 @@ def Cluster0201(self, Devices, MsgSQN, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAt
                         MajDomoDevice(self, Devices, MsgSrcAddr, MsgSrcEp, MsgClusterId, ValueTemp, Attribute_=MsgAttrID)
 
         elif model_name in ("EH-ZB-VACT", 'iTRV', 'CCTFR6700'):
-            # In case of Schneider Wiser Valve, 
+            # Schneider Wiser: store what the device reports, in °C. receiving_heatingpoint_attribute
+            # may leave it there (target pending, boost), and the raw payload stored above must not stay.
+            checkAndStoreAttributeValue(self, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, ValueTemp)
             receiving_heatingpoint_attribute( self, Devices, MsgSrcAddr, MsgSrcEp, ValueTemp, MsgClusterId, MsgAttrID)
 
         elif model_name == "SPZB0001":
