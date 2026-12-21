@@ -82,7 +82,7 @@ def receive_setpoint(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNW
     self.log.logging("Tuya", "Debug", "receive_setpoint - After Nwkid: %s/%s Setpoint: %s for model taget: %s" % (NwkId, srcEp, setpoint, model_target), NwkId)
         
     MajDomoDevice(self, Devices, NwkId, srcEp, "0201", setpoint, Attribute_="0012")
-    checkAndStoreAttributeValue(self, NwkId, "01", "0201", "0012", int(data, 16) * 10)
+    checkAndStoreAttributeValue(self, NwkId, "01", "0201", "0012", round(float(setpoint), 2))
     store_tuya_attribute(self, NwkId, "SetPoint", data)
 
 def receive_temperature(self, Devices, model_target, NwkId, srcEp, ClusterID, dstNWKID, dstEP, dp, datatype, data):

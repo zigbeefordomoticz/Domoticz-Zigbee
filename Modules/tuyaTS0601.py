@@ -611,7 +611,7 @@ def ts0601_sirene_melody(self, Devices, nwkid, ep, value):
 def ts0601_setpoint(self, Devices, nwkid, ep, value):
     self.log.logging("Tuya0601", "Debug", "ts0601_setpoint - After Nwkid: %s/%s Setpoint: %s" % (nwkid, ep, value), nwkid)
     MajDomoDevice(self, Devices, nwkid, ep, "0201", value, Attribute_="0012")
-    checkAndStoreAttributeValue(self, nwkid, "01", "0201", "0012", value)
+    checkAndStoreAttributeValue(self, nwkid, "01", "0201", "0012", round(float(value), 2))
     store_tuya_attribute(self, nwkid, "SetPoint", value)
 
 
