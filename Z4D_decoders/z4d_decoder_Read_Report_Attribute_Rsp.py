@@ -53,6 +53,15 @@ def Decode8102(self, Devices, MsgData, MsgLQI):
     callbackDeviceAwake(self, Devices, MsgSrcAddr, MsgSrcEp, MsgClusterId)
     
     
+def is_frame_from_zigate_firmware(self):
+    """ True when the 8100/8102 frames are built by the ZiGate firmware, False when they are built by the plugin (zigpy, or ZiGate in raw/hybrid mode) """
+    return (
+        self.zigbee_communication == "native"
+        and not self.pluginconf.pluginConf.get("ControllerInRawMode", False)
+        and not self.pluginconf.pluginConf.get("ControllerInHybridMode", False)
+    )
+
+
 def scan_attribute_reponse(self, Devices, MsgSQN, i_sqn, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgData, msgtype):
 
     self.log.logging( "Input", "Debug", "scan_attribute_reponse - Sqn: %s i_sqn: %s Nwkid: %s Ep: %s Cluster: %s MsgData: %s Type: %s" % (
@@ -78,8 +87,10 @@ def scan_attribute_reponse(self, Devices, MsgSQN, i_sqn, MsgSrcAddr, MsgSrcEp, M
             self.log.logging( "Input", "Debug", "scan_attribute_reponse - %s idx: %s Read Attribute Response: [%s:%s] status: %s -> %s" % (
                 msgtype, idx, MsgSrcAddr, MsgSrcEp, MsgAttStatus, MsgData[idx:]), )
 
-            # If the frame is coming from firmware we get only one attribute at a time, with some dumy datas
-            if len(MsgData[idx:]) == 6:
+            # If the frame is coming from the ZiGate firmware we get only one attribute at a time, with some dummy data.
+            # Any other frame is built by Zigbee/zclDecoders.py without padding: 6 characters left are one more
+            # attribute in error (attribute id + status), which must be processed.
+            if len(MsgData[idx:]) == 6 and is_frame_from_zigate_firmware(self):
                 # crap, lets finish it
                 # Domoticz.Log("Crap Data: %s len: %s" %(MsgData[idx:], len(MsgData[idx:])))
                 idx += 6
