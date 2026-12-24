@@ -13,6 +13,7 @@
 import json
 import os
 import struct
+import time
 
 from Modules.basicOutputs import write_attribute
 from Modules.domoMaj import MajDomoDevice
@@ -30,6 +31,16 @@ DEFAULT_IRCODE = "28"
 
 DEVICE_TYPE = "00"
 DEVICE_ID = "01"
+
+# One-key pairing: the device listens to the A/C remote, and answers with the pairing codes matching it.
+# Commands and payloads as published in zigbee-herdsman-converters, src/devices/owon.ts (AC221)
+ONE_KEY_PAIRING_MODELS = ("AC221", "CAC221")
+ONE_KEY_PAIRING_CMD = "52"
+ONE_KEY_PAIRING_RESULT_CMD = "80"
+ONE_KEY_PAIRING_ACTIONS = {"start": "01", "stop": "00"}
+
+# Last one-key pairing of each device, by IEEE. In memory only: nothing is added to the device database.
+ONE_KEY_PAIRING_STATE = {}
 
 # Pairing
 # Hub               Device
@@ -129,7 +140,17 @@ def casaiaReadRawAPS(self, Devices, NwkId, srcEp, ClusterId, dstNWKID, dstEP, Ms
 
     elif ClusterId == CASAIA_AC211_CLUSTER:
         # AC211
-        if Command == "00":
+        if GlobalCommand:
+            if Command == "0b" and Data[:2] == ONE_KEY_PAIRING_CMD:
+                one_key_pairing_default_response(self, NwkId, Data)
+
+        elif Command == ONE_KEY_PAIRING_CMD:
+            one_key_pairing_response(self, NwkId, Data)
+
+        elif Command == ONE_KEY_PAIRING_RESULT_CMD:
+            one_key_pairing_result(self, NwkId, Data)
+
+        elif Command == "00":
             AC211_ReadPairingCodeResponse(self, Devices, NwkId, srcEp, Data)
 
         elif Command == "01":
@@ -489,6 +510,65 @@ def AC211_WritePairingCodeRequest(self, NwkId, pairing_code_value):
     payload = cmd + pairing_code
     ffac_send_manuf_specific_cmd(self, NwkId, payload)
     self.log.logging("CasaIA", "Log", "AC211_WritePairingCodeRequest ++++ %s payload: %s" % (NwkId, payload), NwkId)
+
+
+# One-key pairing (0xFFAC)
+#####################################################################################
+def one_key_pairing_request(self, NwkId, action):
+    """Start or stop the one-key pairing. Returns False when the device or the action is not supported."""
+    device = self.ListOfDevices.get(NwkId)
+    if device is None or device.get("Model") not in ONE_KEY_PAIRING_MODELS or action not in ONE_KEY_PAIRING_ACTIONS:
+        return False
+
+    if action == "start":
+        # Forget the codes of the previous attempt
+        ONE_KEY_PAIRING_STATE[device["IEEE"]] = {}
+    _update_one_key_pairing(self, NwkId, Request=action)
+
+    payload = ONE_KEY_PAIRING_CMD + ONE_KEY_PAIRING_ACTIONS[action]
+    self.log.logging("CasaIA", "Log", "one_key_pairing_request - %s %s payload: %s" % (NwkId, action, payload), NwkId)
+    ffac_send_manuf_specific_cmd(self, NwkId, payload)
+    return True
+
+
+def one_key_pairing_state(self, NwkId):
+    return ONE_KEY_PAIRING_STATE.get(self.ListOfDevices[NwkId]["IEEE"], {})
+
+
+def one_key_pairing_response(self, NwkId, data):
+    # Command 0x52: 00 when the request is accepted
+    self.log.logging("CasaIA", "Log", "one_key_pairing_response - %s data: %s" % (NwkId, data), NwkId)
+    _update_one_key_pairing(self, NwkId, Status="accepted" if data[:2] == "00" else "refused", RawResponse=data)
+
+
+def one_key_pairing_default_response(self, NwkId, data):
+    # Default Response to command 0x52: command id, status. A failure means the firmware does not support it.
+    status = data[2:4]
+    self.log.logging("CasaIA", "Log", "one_key_pairing_default_response - %s status: 0x%s" % (NwkId, status), NwkId)
+    if status != "00":
+        _update_one_key_pairing(self, NwkId, Status="refused", DefaultResponse=status)
+
+
+def one_key_pairing_result(self, NwkId, data):
+    # Command 0x80: number of codes (uint8), then each code (uint16, little-endian)
+    count = int(data[:2], 16) if len(data) >= 2 else 0
+    codes = []
+    for idx in range(2, 2 + 4 * count, 4):
+        code = data[idx : idx + 4]
+        if len(code) < 4:
+            break
+        # In decimal, as "IRCode" is
+        codes.append(str(int(code[2:4] + code[0:2], 16)))
+
+    self.log.logging(
+        "CasaIA", "Log", "one_key_pairing_result - %s count: %s codes: %s data: %s" % (NwkId, count, codes, data), NwkId
+    )
+    _update_one_key_pairing(self, NwkId, Status="completed", Count=count, Codes=codes, RawResult=data)
+
+
+def _update_one_key_pairing(self, NwkId, **values):
+    state = ONE_KEY_PAIRING_STATE.setdefault(self.ListOfDevices[NwkId]["IEEE"], {})
+    state.update(values, TimeStamp=int(time.time()))
 
 
 # 0xFFAD Client to Server

@@ -15,7 +15,8 @@ from time import time
 
 from Classes.WebServer.headerResponse import (prepResponseMessage,
                                               setupHeadersResponse)
-from Modules.casaia import DEVICE_ID
+from Modules.casaia import (DEVICE_ID, one_key_pairing_request,
+                            one_key_pairing_state)
 from Modules.domoticzAbstractLayer import (domoticz_error_api,
                                            domoticz_log_api,
                                            domoticz_status_api)
@@ -95,6 +96,40 @@ def rest_casa_device_ircode_update(self, verb, data, parameters):
     action = {" Name": "IRCode update performed status: %s" % status, "TimeStamp": int(time())}
     _response["Data"] = json.dumps(action, sort_keys=True)
     return _response
+
+
+def rest_casa_one_key_pairing(self, verb, data, parameters):
+    """One-key pairing of an AC221 / CAC221 (diagnostic).
+
+    PUT /casaia-one-key-pairing  {"NwkId": "0a90", "Action": "start"}   ("start" or "stop")
+    GET /casaia-one-key-pairing/0a90   status of the last pairing, and the codes found
+    """
+    _response = prepResponseMessage(self, setupHeadersResponse())
+
+    if verb == "GET":
+        if len(parameters) != 1 or parameters[0] not in self.ListOfDevices:
+            return _one_key_pairing_bad_request(_response, "Unknown device")
+        _response["Data"] = json.dumps(one_key_pairing_state(self, parameters[0]), sort_keys=True)
+        return _response
+
+    try:
+        request = json.loads(data.decode("utf8"))
+        nwkid, action = request["NwkId"], request["Action"]
+        accepted = one_key_pairing_request(self, nwkid, action)
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return _one_key_pairing_bad_request(_response, "NwkId and Action are expected")
+
+    if not accepted:
+        return _one_key_pairing_bad_request(_response, "Device or action not supported")
+
+    _response["Data"] = json.dumps({"NwkId": nwkid, "Action": action}, sort_keys=True)
+    return _response
+
+
+def _one_key_pairing_bad_request(response, reason):
+    response["Status"] = "400 BAD REQUEST"
+    response["Data"] = json.dumps({"Error": reason})
+    return response
 
 
 def list_casaia_ac201(self):

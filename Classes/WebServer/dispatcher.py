@@ -28,6 +28,7 @@ def setup_list_rest_commands( self ):
         {"Name": "binding-table-disp", "Verbs": {"GET"}, "function": self.rest_binding_table_disp},
         {"Name": "binding-group", "Verbs": {"PUT"}, "function": self.rest_group_binding},
         {"Name": "casaia-list-devices", "Verbs": {"GET"}, "function": self.rest_casa_device_list },
+        {"Name": "casaia-one-key-pairing", "Verbs": {"GET", "PUT"}, "function": self.rest_casa_one_key_pairing },
         {"Name": "casaia-update-ircode", "Verbs": {"PUT"}, "function": self.rest_casa_device_ircode_update },
         {"Name": "cfgrpt-ondemand", "Verbs": {"GET"}, "function": self.rest_cfgrpt_ondemand},
         {"Name": "cfgrpt-ondemand-config", "Verbs": { "GET", "PUT", "DELETE" }, "function": self.rest_cfgrpt_ondemand_with_config},
