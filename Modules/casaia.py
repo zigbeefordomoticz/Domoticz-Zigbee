@@ -13,8 +13,10 @@
 import json
 import os
 import struct
+import time
 
 from Modules.basicOutputs import write_attribute
+from Modules.casaiaFeed import CASAIA_FEED
 from Modules.domoMaj import MajDomoDevice
 from Modules.sendZigateCommand import raw_APS_request
 from Modules.tools import (get_and_inc_ZCL_SQN, is_ack_tobe_disabled,
@@ -30,6 +32,74 @@ DEFAULT_IRCODE = "28"
 
 DEVICE_TYPE = "00"
 DEVICE_ID = "01"
+
+# One-key pairing: the device listens to the A/C remote, and answers with the pairing codes matching it.
+# Commands and payloads as published in zigbee-herdsman-converters, src/devices/owon.ts (AC221)
+ONE_KEY_PAIRING_CLUSTERS = {
+    "AC201A": CASAIA_AC201_CLUSTER,
+    "AC221": CASAIA_AC211_CLUSTER,
+    "CAC221": CASAIA_AC211_CLUSTER,
+}
+ONE_KEY_PAIRING_CMD = "52"
+ONE_KEY_PAIRING_RESULT_CMD = "80"
+ONE_KEY_PAIRING_ACTIONS = {"start": "01", "stop": "00"}
+
+# Last one-key pairing of each device, by IEEE. In memory only: nothing is added to the device database.
+ONE_KEY_PAIRING_STATE = {}
+
+IR_CODE_SEARCH_CLUSTERS = {
+    "AC201A": CASAIA_AC201_CLUSTER,
+    "AC211": CASAIA_AC211_CLUSTER,
+    "AC221": CASAIA_AC211_CLUSTER,
+    "CAC221": CASAIA_AC211_CLUSTER,
+}
+IR_CODE_LIST_MODELS = ("AC201A",)
+IR_CODE_LIST_CMD = "50"
+IR_CODE_LIST_STATUS_CMD = "70"
+IR_CODE_LIST_BRAND = "0100"
+IR_CODE_LIST_GROUP = "01"
+IR_CODE_LIST_AUTO = "00"
+IR_CODE_LIST_MAX = 30
+IR_CODE_LIST_LAST_CODE = 1200
+IR_CODE_LIST_ENDED = "03"
+IR_CODE_LIST_STATUS = {
+    "00": "exited",
+    "01": "running",
+    "02": "paused",
+    "03": "ended",
+    "04": "ended",
+    "05": "ended",
+}
+IR_CODE_SEARCH_CMD = "40"
+IR_CODE_SEARCH_STATUS_CMD = "60"
+IR_CODE_SEARCH_ACTIONS = {
+    "start": 0xE000,
+    "stop": 0xF000,
+    "previous": 0xF001,
+    "resume": 0xF002,
+    "next": 0xF003,
+    "save": 0xF004,
+    "cancel": 0xF005,
+}
+IR_CODE_SEARCH_REVERSED_STEPS = {"AC201A": {"previous": "next", "next": "previous"}}
+IR_CODE_SEARCH_STATUS = {
+    "00": "exited",
+    "02": "running",
+    "03": "paused",
+    "05": "running",
+    "06": "paused",
+    "23": "ended",
+    "26": "ended",
+}
+IR_CODE_SEARCH_DENIED = "70"
+IR_CODE_SEARCH_CONFIRMED_BY = {
+    "start": "running",
+    "resume": "running",
+    "stop": "paused",
+    "save": "exited",
+    "cancel": "exited",
+}
+IR_CODE_SEARCH_STATE = {}
 
 # Pairing
 # Hub               Device
@@ -116,8 +186,32 @@ def casaiaReadRawAPS(self, Devices, NwkId, srcEp, ClusterId, dstNWKID, dstEP, Ms
         Command,
         Data,
     ) = retreive_cmd_payload_from_8002(MsgPayload)
+    if ClusterId in (CASAIA_AC201_CLUSTER, CASAIA_AC211_CLUSTER):
+        if GlobalCommand and Command == "0b" and Data[:2] in (IR_CODE_SEARCH_CMD, IR_CODE_LIST_CMD):
+            ir_code_search_default_response(self, NwkId, Data)
+            return
+        if not GlobalCommand and Command == IR_CODE_SEARCH_STATUS_CMD:
+            ir_code_search_status(self, NwkId, Data)
+            return
+        if GlobalCommand and Command == "0b" and Data[:2] == ONE_KEY_PAIRING_CMD:
+            one_key_pairing_default_response(self, NwkId, Data)
+            return
+        if not GlobalCommand and Command == ONE_KEY_PAIRING_CMD:
+            one_key_pairing_response(self, NwkId, Data)
+            return
+        if not GlobalCommand and Command == ONE_KEY_PAIRING_RESULT_CMD:
+            one_key_pairing_result(self, NwkId, Data)
+            return
+
     if ClusterId == CASAIA_AC201_CLUSTER:
         # AC201
+        if not GlobalCommand and Command == IR_CODE_LIST_CMD:
+            ir_code_list_response(self, NwkId, Data)
+            return
+        if not GlobalCommand and Command == IR_CODE_LIST_STATUS_CMD:
+            ir_code_list_status(self, NwkId, Data)
+            return
+
         if Command == "00":
             AC201_read_multi_pairing_response(self, Devices, NwkId, srcEp, Data)
 
@@ -129,6 +223,9 @@ def casaiaReadRawAPS(self, Devices, NwkId, srcEp, ClusterId, dstNWKID, dstEP, Ms
 
     elif ClusterId == CASAIA_AC211_CLUSTER:
         # AC211
+        if GlobalCommand:
+            return
+
         if Command == "00":
             AC211_ReadPairingCodeResponse(self, Devices, NwkId, srcEp, Data)
 
@@ -491,6 +588,237 @@ def AC211_WritePairingCodeRequest(self, NwkId, pairing_code_value):
     self.log.logging("CasaIA", "Log", "AC211_WritePairingCodeRequest ++++ %s payload: %s" % (NwkId, payload), NwkId)
 
 
+# One-key pairing (0xFFAC)
+#####################################################################################
+def one_key_pairing_request(self, NwkId, action):
+    """Start or stop the one-key pairing. Returns False when the device or the action is not supported."""
+    device = self.ListOfDevices.get(NwkId)
+    if device is None or device.get("Model") not in ONE_KEY_PAIRING_CLUSTERS or action not in ONE_KEY_PAIRING_ACTIONS:
+        return False
+
+    if action == "start":
+        # Forget the codes of the previous attempt
+        ONE_KEY_PAIRING_STATE[device["IEEE"]] = {}
+    _update_one_key_pairing(self, NwkId, Request=action)
+
+    on_ac201 = ONE_KEY_PAIRING_CLUSTERS[device["Model"]] == CASAIA_AC201_CLUSTER
+    target = DEVICE_TYPE + DEVICE_ID if on_ac201 else ""
+    payload = ONE_KEY_PAIRING_CMD + target + ONE_KEY_PAIRING_ACTIONS[action]
+    self.log.logging("CasaIA", "Log", "one_key_pairing_request - %s %s payload: %s" % (NwkId, action, payload), NwkId)
+    _feed(self, NwkId, "pairing", "request", payload, Action=action)
+    if on_ac201:
+        ffad_send_manuf_specific_cmd(self, NwkId, payload)
+    else:
+        ffac_send_manuf_specific_cmd(self, NwkId, payload)
+    return True
+
+
+def one_key_pairing_state(self, NwkId):
+    return ONE_KEY_PAIRING_STATE.get(self.ListOfDevices[NwkId]["IEEE"], {})
+
+
+def one_key_pairing_response(self, NwkId, data):
+    # Command 0x52: 00 when the request is accepted
+    self.log.logging("CasaIA", "Log", "one_key_pairing_response - %s data: %s" % (NwkId, data), NwkId)
+    status = "accepted" if data[-2:] == "00" else "refused"
+    _update_one_key_pairing(self, NwkId, Status=status, RawResponse=data)
+    _feed(self, NwkId, "pairing", status, ONE_KEY_PAIRING_CMD + data)
+
+
+def one_key_pairing_default_response(self, NwkId, data):
+    # Default Response to command 0x52: command id, status. A failure means the firmware does not support it.
+    status = data[2:4]
+    self.log.logging("CasaIA", "Log", "one_key_pairing_default_response - %s status: 0x%s" % (NwkId, status), NwkId)
+    if status != "00":
+        _update_one_key_pairing(self, NwkId, Status="refused", DefaultResponse=status)
+        _feed(self, NwkId, "pairing", "refused", "0b" + data)
+
+
+def one_key_pairing_result(self, NwkId, data):
+    # Command 0x80: number of codes (uint8), then each code (uint16, little-endian)
+    count = int(data[:2], 16) if len(data) >= 2 else 0
+    codes = []
+    for idx in range(2, 2 + 4 * count, 4):
+        code = data[idx : idx + 4]
+        if len(code) < 4:
+            break
+        # In decimal, as "IRCode" is
+        codes.append(str(int(code[2:4] + code[0:2], 16)))
+
+    self.log.logging(
+        "CasaIA", "Log", "one_key_pairing_result - %s count: %s codes: %s data: %s" % (NwkId, count, codes, data), NwkId
+    )
+    _update_one_key_pairing(self, NwkId, Status="completed", Count=count, Codes=codes, RawResult=data)
+    _feed(self, NwkId, "pairing", "result", ONE_KEY_PAIRING_RESULT_CMD + data, Codes=codes)
+
+
+def ir_code_search_request(self, NwkId, action, code=None, codes=None):
+    device = self.ListOfDevices.get(NwkId)
+    if device is None or device.get("Model") not in IR_CODE_SEARCH_CLUSTERS or action not in IR_CODE_SEARCH_ACTIONS:
+        return False
+    if code is not None and (action != "start" or type(code) is not int or not 0 <= code < 0xFFFF):
+        return False
+    by_blocks = code is not None and device["Model"] in IR_CODE_LIST_MODELS
+    if by_blocks and code > IR_CODE_LIST_LAST_CODE:
+        return False
+    if codes is not None and (action != "start" or code is not None or not _is_ir_code_list(device["Model"], codes)):
+        return False
+
+    sent_action = IR_CODE_SEARCH_REVERSED_STEPS.get(device["Model"], {}).get(action, action)
+    payload = IR_CODE_SEARCH_CMD + struct.pack("<H", IR_CODE_SEARCH_ACTIONS[sent_action]).hex()
+    if by_blocks:
+        payload = _ir_code_list_payload(_ir_code_block(code))
+    elif code is not None:
+        payload += struct.pack("<H", code).hex()
+    if codes is not None:
+        payload = _ir_code_list_payload(codes)
+
+    if action == "start":
+        IR_CODE_SEARCH_STATE[device["IEEE"]] = {"NextCode": code + IR_CODE_LIST_MAX} if by_blocks else {}
+    _update_ir_code_search(self, NwkId, Action=action, Status="requested")
+
+    self.log.logging("CasaIA", "Log", "ir_code_search_request - %s %s payload: %s" % (NwkId, action, payload), NwkId)
+    requested = {} if code is None else {"Code": str(code)}
+    if codes is not None:
+        requested["Codes"] = [str(x) for x in codes]
+    _feed(self, NwkId, "search", "request", payload, Action=action, **requested)
+    if IR_CODE_SEARCH_CLUSTERS[device["Model"]] == CASAIA_AC201_CLUSTER:
+        ffad_send_manuf_specific_cmd(self, NwkId, payload)
+        if action == "save":
+            AC201_read_AC_status_request(self, NwkId)
+    else:
+        ffac_send_manuf_specific_cmd(self, NwkId, payload, cluster_frame="05")
+        if action == "save":
+            AC211_ReadPairingCodeRequest(self, NwkId)
+    return True
+
+
+def _is_ir_code_list(model, codes):
+    return (
+        model in IR_CODE_LIST_MODELS
+        and isinstance(codes, list)
+        and 0 < len(codes) <= IR_CODE_LIST_MAX
+        and all(type(code) is int and 0 <= code < 0xFFFF for code in codes)
+    )
+
+
+def _ir_code_block(first):
+    return list(range(first, min(first + IR_CODE_LIST_MAX, IR_CODE_LIST_LAST_CODE + 1)))
+
+
+def _ir_code_list_payload(codes):
+    payload = IR_CODE_LIST_CMD + DEVICE_TYPE + DEVICE_ID + IR_CODE_LIST_BRAND + IR_CODE_LIST_GROUP + IR_CODE_LIST_AUTO
+    return payload + struct.pack("<%dH" % len(codes), *codes).hex()
+
+
+def _ir_code_next_block(self, NwkId):
+    state = ir_code_search_state(self, NwkId)
+    first = state.get("NextCode")
+    if first is None or first > IR_CODE_LIST_LAST_CODE or state.get("Action") not in ("start", "resume"):
+        return False
+    payload = _ir_code_list_payload(_ir_code_block(first))
+    self.log.logging("CasaIA", "Log", "ir_code_next_block - %s from %s payload: %s" % (NwkId, first, payload), NwkId)
+    _update_ir_code_search(self, NwkId, Search="running", NextCode=first + IR_CODE_LIST_MAX)
+    _feed(self, NwkId, "search", "request", payload, Action="start", Code=str(first))
+    ffad_send_manuf_specific_cmd(self, NwkId, payload)
+    return True
+
+
+def ir_code_list_response(self, NwkId, data):
+    accepted = data[-2:] == "00"
+    self.log.logging("CasaIA", "Log", "ir_code_list_response - %s data: %s" % (NwkId, data), NwkId)
+    if accepted:
+        _update_ir_code_search(self, NwkId, Status="accepted", Search="running")
+    else:
+        _update_ir_code_search(self, NwkId, Status="refused")
+    _feed(self, NwkId, "search", "accepted" if accepted else "refused", IR_CODE_LIST_CMD + data)
+
+
+def ir_code_list_status(self, NwkId, data):
+    search = IR_CODE_LIST_STATUS.get(data[-2:], "unknown")
+    self.log.logging("CasaIA", "Log", "ir_code_list_status - %s %s data: %s" % (NwkId, search, data), NwkId)
+    if data[-2:] == IR_CODE_LIST_ENDED and _ir_code_next_block(self, NwkId):
+        return
+    _set_ir_code_search_status(self, NwkId, search, IR_CODE_LIST_STATUS_CMD, data)
+
+
+def ir_code_search_state(self, NwkId):
+    return IR_CODE_SEARCH_STATE.get(self.ListOfDevices[NwkId]["IEEE"], {})
+
+
+def ir_code_search_default_response(self, NwkId, data):
+    status = data[2:4]
+    self.log.logging("CasaIA", "Log", "ir_code_search_default_response - %s status: 0x%s" % (NwkId, status), NwkId)
+    _update_ir_code_search(self, NwkId, Status="accepted" if status == "00" else "refused", DefaultResponse=status)
+    state = ir_code_search_state(self, NwkId)
+    action = state.get("Action")
+    if status == "00" and action in IR_CODE_SEARCH_CONFIRMED_BY:
+        _update_ir_code_search(self, NwkId, Search=IR_CODE_SEARCH_CONFIRMED_BY[action])
+    elif status == IR_CODE_SEARCH_DENIED and action == "stop" and state.get("Search") == "running":
+        _update_ir_code_search(self, NwkId, Search="exited")
+    _feed(self, NwkId, "search", "accepted" if status == "00" else "refused", "0b" + data)
+
+
+def ir_code_search_status(self, NwkId, data):
+    search = IR_CODE_SEARCH_STATUS.get(data[:2], "unknown")
+    self.log.logging("CasaIA", "Log", "ir_code_search_status - %s %s data: %s" % (NwkId, search, data), NwkId)
+    _set_ir_code_search_status(self, NwkId, search, IR_CODE_SEARCH_STATUS_CMD, data)
+
+
+def _set_ir_code_search_status(self, NwkId, search, command, data):
+    _update_ir_code_search(self, NwkId, Search=search, RawStatus=data)
+    state = ir_code_search_state(self, NwkId)
+    if state.get("Status") == "requested" and IR_CODE_SEARCH_CONFIRMED_BY.get(state.get("Action")) == search:
+        _update_ir_code_search(self, NwkId, Status="accepted")
+    _feed(self, NwkId, "search", search, command + data)
+
+
+def ir_code_search_saved(self, NwkId, code):
+    state = ir_code_search_state(self, NwkId)
+    if state.get("Action") != "save" or state.get("Status") not in ("requested", "accepted"):
+        return
+    if code in (0x0000, 0xFFFF):
+        _update_ir_code_search(self, NwkId, Status="not saved")
+        _feed(self, NwkId, "search", "not-saved")
+        return
+    store_casaia_attribute(self, NwkId, "IRCode", str(code), device_id=DEVICE_ID)
+    self.log.logging("CasaIA", "Log", "ir_code_search_saved - %s IRCode: %s" % (NwkId, code), NwkId)
+    _update_ir_code_search(self, NwkId, Status="saved", Code=str(code))
+    _feed(self, NwkId, "search", "saved", Code=str(code))
+
+
+def casaia_ir_tools(self):
+    devices = {}
+    for nwkid, device in list(self.ListOfDevices.items()):
+        model = device.get("Model")
+        tools = {}
+        if model in ONE_KEY_PAIRING_CLUSTERS:
+            tools["Pairing"] = dict(one_key_pairing_state(self, nwkid))
+        if model in IR_CODE_SEARCH_CLUSTERS:
+            tools["Search"] = dict(ir_code_search_state(self, nwkid))
+            tools["StartCode"] = True
+            tools["CodeList"] = IR_CODE_LIST_MAX if model in IR_CODE_LIST_MODELS else 0
+        if tools:
+            devices[device["IEEE"]] = {"NwkId": nwkid, **tools}
+    return devices
+
+
+def _feed(self, NwkId, tool, event, payload=None, **fields):
+    if payload is not None:
+        fields["Payload"] = payload
+    CASAIA_FEED.add(NwkId=NwkId, IEEE=self.ListOfDevices[NwkId]["IEEE"], Tool=tool, Event=event, **fields)
+
+
+def _update_ir_code_search(self, NwkId, **values):
+    state = IR_CODE_SEARCH_STATE.setdefault(self.ListOfDevices[NwkId]["IEEE"], {})
+    state.update(values, TimeStamp=int(time.time()))
+
+
+def _update_one_key_pairing(self, NwkId, **values):
+    state = ONE_KEY_PAIRING_STATE.setdefault(self.ListOfDevices[NwkId]["IEEE"], {})
+    state.update(values, TimeStamp=int(time.time()))
+
+
 # 0xFFAD Client to Server
 #####################################################################################
 def AC201_read_multi_pairing_code_request(self, NwkId):
@@ -645,6 +973,8 @@ def AC211_ReadPairingCodeResponse(self, Devices, NwkId, Ep, payload):
     self.log.logging("CasaIA", "Debug", "AC211_read_multi_pairing_response %s payload: %s" % (NwkId, payload), NwkId)
     pairing_code = payload[2:4] + payload[0:2]
     store_casaia_attribute(self, NwkId, "ModuleIRCode", pairing_code, device_id=DEVICE_ID)
+    if len(pairing_code) == 4:
+        ir_code_search_saved(self, NwkId, int(pairing_code, 16))
 
 
 def AC211_ReadLearnedStatesResponse(self, Devices, NwkId, Ep, payload):
@@ -709,6 +1039,8 @@ def AC201_read_AC_status_response(self, Devices, NwkId, Ep, payload):
     store_casaia_attribute(self, NwkId, "DeviceType", device_type)
     store_casaia_attribute(self, NwkId, "ModuleIRCode", str(pairing_code), device_id=device_id)
     store_casaia_attribute(self, NwkId, "DeviceStatus", status, device_id=device_id)
+    if device_id == DEVICE_ID:
+        ir_code_search_saved(self, NwkId, pairing_code)
     store_casaia_attribute(self, NwkId, "CurrentTemp", current_temp, device_id=device_id)
     store_casaia_attribute(self, NwkId, "SystemMode", system_mode, device_id=device_id)
     store_casaia_attribute(self, NwkId, "HeatSetpoint", heat_setpoint, device_id=device_id)
@@ -790,10 +1122,10 @@ def check_hot_cold_setpoint(self, NwkId):
     return None
 
 
-def ffac_send_manuf_specific_cmd(self, NwkId, payload):
+def ffac_send_manuf_specific_cmd(self, NwkId, payload, cluster_frame="15"):
 
     # cluster_frame = "05" # Disable default response False
-    cluster_frame = "15"  # Disable default response True
+    # cluster_frame = "15" # Disable default response True
     sqn = get_and_inc_ZCL_SQN(self, NwkId)
     EPout = get_ffac_endpoint(self, NwkId)
 
