@@ -268,6 +268,7 @@ def casaia_AC201_check_irPairing(self, NwkId):
         if self.ListOfDevices[NwkId]["Model"] in ("AC201A", "AC201"):
             casaia_ac201_ir_pairing(self, NwkId)
             AC201_read_AC_status_request(self, NwkId)
+            return True
 
         else:
             self.log.logging(
