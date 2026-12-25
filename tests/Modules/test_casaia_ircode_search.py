@@ -67,9 +67,20 @@ out["cac221"] = {a: put("2222", a) for a in ACTIONS}
 out["start_from"] = put("1111", "start", Code=600)
 out["accepted"] = receive("1111", "ffad", "18310b4000")
 out["running"] = receive("1111", "ffad", "0d3c11026005")
+put("1111", "stop")
+out["stop_accepted"] = receive("1111", "ffad", "18310b4000")["Search"]
 out["paused"] = receive("1111", "ffad", "0d3c11036006")
 out["unknown_status"] = receive("1111", "ffad", "0d3c1103607f")["Search"]
 out["refused"] = receive("1111", "ffad", "18310b4070")
+receive("1111", "ffad", "0d3c11036006")
+put("1111", "resume")
+out["resume_refused"] = receive("1111", "ffad", "18310b4070")["Search"]
+put("1111", "resume")
+out["resume_accepted"] = receive("1111", "ffad", "18310b4000")["Search"]
+put("1111", "start")
+out["start_refused"] = receive("1111", "ffad", "18310b4070").get("Search")
+put("2222", "start")
+out["cac221_accepted"] = receive("2222", "ffac", "1c3c11310b4000")["Search"]
 
 receive("1111", "ffad", "0d3c110402" + STATUS % "6500")
 out["status_read_without_save"] = DEVICES["1111"]["CASA.IA"]["01"]["IRCode"]
@@ -122,7 +133,7 @@ def out():
 @pytest.mark.parametrize("action", sorted(PARAMETERS))
 def test_frames(out, action):
     ac201 = [["ffad", "053c1140" + PARAMETERS[action]]]
-    cac221 = [["ffac", "153c1140" + PARAMETERS[action]]]
+    cac221 = [["ffac", "053c1140" + PARAMETERS[action]]]
     if action == "save":
         ac201.append(["ffad", "053c11020001"])
         cac221.append(["ffac", "153c110000"])
@@ -136,8 +147,12 @@ def test_start_from_a_code(out):
 
 def test_state_follows_the_device(out):
     assert out["idle"] == {}
-    assert out["accepted"] == {"Action": "start", "Status": "accepted", "DefaultResponse": "00"}
-    assert out["running"] == {**out["accepted"], "Search": "running", "RawStatus": "05"}
+    assert out["accepted"] == {"Action": "start", "Status": "accepted", "DefaultResponse": "00", "Search": "running"}
+    assert out["running"] == {**out["accepted"], "RawStatus": "05"}
+    assert out["stop_accepted"] == "running"
+    assert (out["resume_refused"], out["resume_accepted"]) == ("paused", "running")
+    assert out["start_refused"] is None
+    assert out["cac221_accepted"] == "running"
     assert out["paused"]["Search"] == "paused"
     assert out["unknown_status"] == "unknown"
     assert (out["refused"]["Status"], out["refused"]["DefaultResponse"]) == ("refused", "70")

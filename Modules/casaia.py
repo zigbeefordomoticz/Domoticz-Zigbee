@@ -623,7 +623,7 @@ def ir_code_search_request(self, NwkId, action, code=None):
         if action == "save":
             AC201_read_AC_status_request(self, NwkId)
     else:
-        ffac_send_manuf_specific_cmd(self, NwkId, payload)
+        ffac_send_manuf_specific_cmd(self, NwkId, payload, cluster_frame="05")
         if action == "save":
             AC211_ReadPairingCodeRequest(self, NwkId)
     return True
@@ -637,6 +637,8 @@ def ir_code_search_default_response(self, NwkId, data):
     status = data[2:4]
     self.log.logging("CasaIA", "Log", "ir_code_search_default_response - %s status: 0x%s" % (NwkId, status), NwkId)
     _update_ir_code_search(self, NwkId, Status="accepted" if status == "00" else "refused", DefaultResponse=status)
+    if status == "00" and ir_code_search_state(self, NwkId).get("Action") in ("start", "resume"):
+        _update_ir_code_search(self, NwkId, Search="running")
 
 
 def ir_code_search_status(self, NwkId, data):
@@ -970,10 +972,10 @@ def check_hot_cold_setpoint(self, NwkId):
     return None
 
 
-def ffac_send_manuf_specific_cmd(self, NwkId, payload):
+def ffac_send_manuf_specific_cmd(self, NwkId, payload, cluster_frame="15"):
 
     # cluster_frame = "05" # Disable default response False
-    cluster_frame = "15"  # Disable default response True
+    # cluster_frame = "15" # Disable default response True
     sqn = get_and_inc_ZCL_SQN(self, NwkId)
     EPout = get_ffac_endpoint(self, NwkId)
 
