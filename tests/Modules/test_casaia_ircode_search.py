@@ -133,13 +133,29 @@ put("1111", "start", Codes=[101])
 out["list_unsupported"] = receive("1111", "ffad", "1c3c11250b5081")
 out["feed_codes"] = [e.get("Codes") for e in casaia.CASAIA_FEED.snapshot()["Events"] if e["Event"] == "request"][-1]
 
+def ended():
+    del sent[:]
+    receive("1111", "ffad", "1d3c1126" + "70" + "000101000103")
+    return [list(sent), state("1111").get("Search")]
+
+out["blocks"] = [put("1111", "start", Code=1150)]
+receive("1111", "ffad", "1d3c1127" + "50" + "000101000100")
+out["blocks"] += [ended(), ended()]
+put("1111", "start", Code=750)
+put("1111", "stop")
+out["blocks_stopped"] = ended()
+put("1111", "resume")
+out["blocks_resumed"] = ended()
+put("1111", "start")
+out["blocks_forgotten"] = ended()
+
 out["bad"] = {
     "list_model": put("2222", "start", Codes=[101]), "list_empty": put("1111", "start", Codes=[]),
     "list_long": put("1111", "start", Codes=[1] * 31), "list_text": put("1111", "start", Codes=["101"]),
     "list_not_a_list": put("1111", "start", Codes=101), "list_on_stop": put("1111", "stop", Codes=[101]),
     "list_and_code": put("1111", "start", Code=1, Codes=[101]),
     "model": put("3333", "start"), "device": put("9999", "start"), "action": put("1111", "again"),
-    "code_ac201": put("1111", "start", Code=600),
+    "code_ac201": put("1111", "start", Code=1201),
     "code_text": put("2222", "start", Code="600"), "code_bool": put("2222", "start", Code=True),
     "code_range": put("2222", "start", Code=65535), "code_negative": put("2222", "start", Code=-1),
     "code_on_stop": put("2222", "stop", Code=1), "action_type": put("1111", ["start"]),
@@ -188,6 +204,23 @@ def test_only_some_codes(out):
     assert (out["list_refused"]["Status"], out["list_refused"].get("Search")) == ("refused", None)
     assert (out["list_unsupported"]["Status"], out["list_unsupported"]["DefaultResponse"]) == ("refused", "81")
     assert out["feed_codes"] == ["101"]
+
+
+def _block(first, last):
+    return [["ffad", "053c1150000101000100" + "".join(c.to_bytes(2, "little").hex() for c in range(first, last + 1))]]
+
+
+def test_start_at_a_code_goes_block_by_block(out):
+    first, second, end = out["blocks"]
+    assert first == ["200", _block(1150, 1179)]
+    assert second == [_block(1180, 1200), "running"]
+    assert end == [[], "ended"]
+
+
+def test_next_block_only_while_searching(out):
+    assert out["blocks_stopped"] == [[], "ended"]
+    assert out["blocks_resumed"] == [_block(780, 809), "running"]
+    assert out["blocks_forgotten"] == [[], "ended"]
 
 
 def test_state_follows_the_device(out):

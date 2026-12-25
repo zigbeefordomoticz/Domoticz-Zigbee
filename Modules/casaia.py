@@ -53,7 +53,6 @@ IR_CODE_SEARCH_CLUSTERS = {
     "AC221": CASAIA_AC211_CLUSTER,
     "CAC221": CASAIA_AC211_CLUSTER,
 }
-IR_CODE_SEARCH_WITHOUT_START_CODE = ("AC201A",)
 IR_CODE_LIST_MODELS = ("AC201A",)
 IR_CODE_LIST_CMD = "50"
 IR_CODE_LIST_STATUS_CMD = "70"
@@ -61,6 +60,8 @@ IR_CODE_LIST_BRAND = "0100"
 IR_CODE_LIST_GROUP = "01"
 IR_CODE_LIST_AUTO = "00"
 IR_CODE_LIST_MAX = 30
+IR_CODE_LIST_LAST_CODE = 1200
+IR_CODE_LIST_ENDED = "03"
 IR_CODE_LIST_STATUS = {
     "00": "exited",
     "01": "running",
@@ -658,21 +659,23 @@ def ir_code_search_request(self, NwkId, action, code=None, codes=None):
         return False
     if code is not None and (action != "start" or type(code) is not int or not 0 <= code < 0xFFFF):
         return False
-    if code is not None and device["Model"] in IR_CODE_SEARCH_WITHOUT_START_CODE:
+    by_blocks = code is not None and device["Model"] in IR_CODE_LIST_MODELS
+    if by_blocks and code > IR_CODE_LIST_LAST_CODE:
         return False
     if codes is not None and (action != "start" or code is not None or not _is_ir_code_list(device["Model"], codes)):
         return False
 
     sent_action = IR_CODE_SEARCH_REVERSED_STEPS.get(device["Model"], {}).get(action, action)
     payload = IR_CODE_SEARCH_CMD + struct.pack("<H", IR_CODE_SEARCH_ACTIONS[sent_action]).hex()
-    if code is not None:
+    if by_blocks:
+        payload = _ir_code_list_payload(_ir_code_block(code))
+    elif code is not None:
         payload += struct.pack("<H", code).hex()
     if codes is not None:
-        payload = IR_CODE_LIST_CMD + DEVICE_TYPE + DEVICE_ID + IR_CODE_LIST_BRAND + IR_CODE_LIST_GROUP + IR_CODE_LIST_AUTO
-        payload += struct.pack("<%dH" % len(codes), *codes).hex()
+        payload = _ir_code_list_payload(codes)
 
     if action == "start":
-        IR_CODE_SEARCH_STATE[device["IEEE"]] = {}
+        IR_CODE_SEARCH_STATE[device["IEEE"]] = {"NextCode": code + IR_CODE_LIST_MAX} if by_blocks else {}
     _update_ir_code_search(self, NwkId, Action=action, Status="requested")
 
     self.log.logging("CasaIA", "Log", "ir_code_search_request - %s %s payload: %s" % (NwkId, action, payload), NwkId)
@@ -700,6 +703,28 @@ def _is_ir_code_list(model, codes):
     )
 
 
+def _ir_code_block(first):
+    return list(range(first, min(first + IR_CODE_LIST_MAX, IR_CODE_LIST_LAST_CODE + 1)))
+
+
+def _ir_code_list_payload(codes):
+    payload = IR_CODE_LIST_CMD + DEVICE_TYPE + DEVICE_ID + IR_CODE_LIST_BRAND + IR_CODE_LIST_GROUP + IR_CODE_LIST_AUTO
+    return payload + struct.pack("<%dH" % len(codes), *codes).hex()
+
+
+def _ir_code_next_block(self, NwkId):
+    state = ir_code_search_state(self, NwkId)
+    first = state.get("NextCode")
+    if first is None or first > IR_CODE_LIST_LAST_CODE or state.get("Action") not in ("start", "resume"):
+        return False
+    payload = _ir_code_list_payload(_ir_code_block(first))
+    self.log.logging("CasaIA", "Log", "ir_code_next_block - %s from %s payload: %s" % (NwkId, first, payload), NwkId)
+    _update_ir_code_search(self, NwkId, Search="running", NextCode=first + IR_CODE_LIST_MAX)
+    _feed(self, NwkId, "search", "request", payload, Action="start", Code=str(first))
+    ffad_send_manuf_specific_cmd(self, NwkId, payload)
+    return True
+
+
 def ir_code_list_response(self, NwkId, data):
     accepted = data[-2:] == "00"
     self.log.logging("CasaIA", "Log", "ir_code_list_response - %s data: %s" % (NwkId, data), NwkId)
@@ -713,6 +738,8 @@ def ir_code_list_response(self, NwkId, data):
 def ir_code_list_status(self, NwkId, data):
     search = IR_CODE_LIST_STATUS.get(data[-2:], "unknown")
     self.log.logging("CasaIA", "Log", "ir_code_list_status - %s %s data: %s" % (NwkId, search, data), NwkId)
+    if data[-2:] == IR_CODE_LIST_ENDED and _ir_code_next_block(self, NwkId):
+        return
     _set_ir_code_search_status(self, NwkId, search, IR_CODE_LIST_STATUS_CMD, data)
 
 
@@ -770,7 +797,7 @@ def casaia_ir_tools(self):
             tools["Pairing"] = dict(one_key_pairing_state(self, nwkid))
         if model in IR_CODE_SEARCH_CLUSTERS:
             tools["Search"] = dict(ir_code_search_state(self, nwkid))
-            tools["StartCode"] = model not in IR_CODE_SEARCH_WITHOUT_START_CODE
+            tools["StartCode"] = True
             tools["CodeList"] = IR_CODE_LIST_MAX if model in IR_CODE_LIST_MODELS else 0
         if tools:
             devices[device["IEEE"]] = {"NwkId": nwkid, **tools}
