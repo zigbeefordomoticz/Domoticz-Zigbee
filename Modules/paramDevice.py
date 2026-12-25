@@ -12,6 +12,8 @@
 
 
 from DevicesModules.custom_sonoff import SONOFF_DEVICE_PARAMETERS
+from DevicesModules.custom_sonoff_airguard import \
+    SONOFF_AIRGUARD_DEVICE_PARAMETERS
 from DevicesModules.custom_sunricher import SUNRICHER_DEVICE_PARAMETERS
 from DevicesModules.custom_GammaTroniques import GMMS_TIC_METER_DEVICE_PARAMETERS
 from Modules.ballast_settings import BALLAST_DEVICE_PARAMETERS
@@ -24,6 +26,7 @@ from Modules.lumi import LUMI_DEVICE_PARAMETERS
 from Modules.occupancy_settings import OCCUPANCY_DEVICE_PARAMETERS
 from Modules.onoff_settings import ONOFF_DEVICE_PARAMETERS
 from Modules.philips import PHILIPS_DEVICE_PARAMETERS
+from Modules.room_sensor import ROOM_SENSOR_DEVICE_PARAMETERS
 from Modules.schneider_wiser import SCHNEIDER_DEVICE_PARAMETERS
 from Modules.thermo_settings import THERMOSTAT_DEVICE_PARAMETERS
 from Modules.thermo_ui_setting import THERMOSTAT_UI_DEVICE_PARAMETERS
@@ -47,6 +50,7 @@ def initialize_device_settings(self):
         THERMOSTAT_DEVICE_PARAMETERS,
         LINKY_DEVICE_PARAMETERS,
         HEALTH_DEVICE_PARAMETERS,
+        ROOM_SENSOR_DEVICE_PARAMETERS,
     ]
 
     # Manufacturer-specific device parameters
@@ -56,6 +60,7 @@ def initialize_device_settings(self):
         LUMI_DEVICE_PARAMETERS,
         PHILIPS_DEVICE_PARAMETERS,
         SONOFF_DEVICE_PARAMETERS,
+        SONOFF_AIRGUARD_DEVICE_PARAMETERS,
         SUNRICHER_DEVICE_PARAMETERS,
         TUYA_DEVICE_PARAMETERS,
         TUYA_TS011F_DEVICE_PARAMETERS,
