@@ -119,7 +119,25 @@ out["cac221_saved"] = receive("2222", "ffac", "0d3c110a006500")
 out["cac221_ircode"] = DEVICES["2222"]["CASA.IA"]["01"]["IRCode"]
 out["cac221_running"] = receive("2222", "ffac", "0d3c110b6005")["Search"]
 
+out["list"] = put("1111", "start", Codes=[101, 28])
+out["list_requested"] = state("1111")
+out["list_accepted"] = receive("1111", "ffad", "1d3c1120" + "50" + "000101000100")
+put("1111", "stop")
+out["list_paused"] = receive("1111", "ffad", "1d3c1121" + "70" + "000101000102")
+out["list_ended"] = receive("1111", "ffad", "1d3c1122" + "70" + "000101000103")["Search"]
+put("1111", "start", Codes=[101])
+out["list_short_answer"] = receive("1111", "ffad", "1d3c1123" + "50" + "00")["Search"]
+put("1111", "start", Codes=[101])
+out["list_refused"] = receive("1111", "ffad", "1d3c1124" + "50" + "000101000101")
+put("1111", "start", Codes=[101])
+out["list_unsupported"] = receive("1111", "ffad", "1c3c11250b5081")
+out["feed_codes"] = [e.get("Codes") for e in casaia.CASAIA_FEED.snapshot()["Events"] if e["Event"] == "request"][-1]
+
 out["bad"] = {
+    "list_model": put("2222", "start", Codes=[101]), "list_empty": put("1111", "start", Codes=[]),
+    "list_long": put("1111", "start", Codes=[1] * 31), "list_text": put("1111", "start", Codes=["101"]),
+    "list_not_a_list": put("1111", "start", Codes=101), "list_on_stop": put("1111", "stop", Codes=[101]),
+    "list_and_code": put("1111", "start", Code=1, Codes=[101]),
     "model": put("3333", "start"), "device": put("9999", "start"), "action": put("1111", "again"),
     "code_ac201": put("1111", "start", Code=600),
     "code_text": put("2222", "start", Code="600"), "code_bool": put("2222", "start", Code=True),
@@ -147,7 +165,8 @@ def out():
 
 @pytest.mark.parametrize("action", sorted(PARAMETERS))
 def test_frames(out, action):
-    ac201 = [["ffad", "053c1140" + PARAMETERS[action]]]
+    sent_to_ac201 = {"previous": "next", "next": "previous"}.get(action, action)
+    ac201 = [["ffad", "053c1140" + PARAMETERS[sent_to_ac201]]]
     cac221 = [["ffac", "053c1140" + PARAMETERS[action]]]
     if action == "save":
         ac201.append(["ffad", "053c11020001"])
@@ -158,6 +177,17 @@ def test_frames(out, action):
 
 def test_start_from_a_code(out):
     assert out["start_from"] == ["200", [["ffac", "053c114000e05802"]]]
+
+
+def test_only_some_codes(out):
+    assert out["list"] == ["200", [["ffad", "053c1150000101000100" + "6500" + "1c00"]]]
+    assert out["list_requested"] == {"Action": "start", "Status": "requested"}
+    assert (out["list_accepted"]["Status"], out["list_accepted"]["Search"]) == ("accepted", "running")
+    assert (out["list_paused"]["Status"], out["list_paused"]["Search"]) == ("accepted", "paused")
+    assert (out["list_ended"], out["list_short_answer"]) == ("ended", "running")
+    assert (out["list_refused"]["Status"], out["list_refused"].get("Search")) == ("refused", None)
+    assert (out["list_unsupported"]["Status"], out["list_unsupported"]["DefaultResponse"]) == ("refused", "81")
+    assert out["feed_codes"] == ["101"]
 
 
 def test_state_follows_the_device(out):

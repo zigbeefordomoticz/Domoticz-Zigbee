@@ -54,6 +54,21 @@ IR_CODE_SEARCH_CLUSTERS = {
     "CAC221": CASAIA_AC211_CLUSTER,
 }
 IR_CODE_SEARCH_WITHOUT_START_CODE = ("AC201A",)
+IR_CODE_LIST_MODELS = ("AC201A",)
+IR_CODE_LIST_CMD = "50"
+IR_CODE_LIST_STATUS_CMD = "70"
+IR_CODE_LIST_BRAND = "0100"
+IR_CODE_LIST_GROUP = "01"
+IR_CODE_LIST_AUTO = "00"
+IR_CODE_LIST_MAX = 30
+IR_CODE_LIST_STATUS = {
+    "00": "exited",
+    "01": "running",
+    "02": "paused",
+    "03": "ended",
+    "04": "ended",
+    "05": "ended",
+}
 IR_CODE_SEARCH_CMD = "40"
 IR_CODE_SEARCH_STATUS_CMD = "60"
 IR_CODE_SEARCH_ACTIONS = {
@@ -65,6 +80,7 @@ IR_CODE_SEARCH_ACTIONS = {
     "save": 0xF004,
     "cancel": 0xF005,
 }
+IR_CODE_SEARCH_REVERSED_STEPS = {"AC201A": {"previous": "next", "next": "previous"}}
 IR_CODE_SEARCH_STATUS = {
     "00": "exited",
     "02": "running",
@@ -170,7 +186,7 @@ def casaiaReadRawAPS(self, Devices, NwkId, srcEp, ClusterId, dstNWKID, dstEP, Ms
         Data,
     ) = retreive_cmd_payload_from_8002(MsgPayload)
     if ClusterId in (CASAIA_AC201_CLUSTER, CASAIA_AC211_CLUSTER):
-        if GlobalCommand and Command == "0b" and Data[:2] == IR_CODE_SEARCH_CMD:
+        if GlobalCommand and Command == "0b" and Data[:2] in (IR_CODE_SEARCH_CMD, IR_CODE_LIST_CMD):
             ir_code_search_default_response(self, NwkId, Data)
             return
         if not GlobalCommand and Command == IR_CODE_SEARCH_STATUS_CMD:
@@ -188,6 +204,13 @@ def casaiaReadRawAPS(self, Devices, NwkId, srcEp, ClusterId, dstNWKID, dstEP, Ms
 
     if ClusterId == CASAIA_AC201_CLUSTER:
         # AC201
+        if not GlobalCommand and Command == IR_CODE_LIST_CMD:
+            ir_code_list_response(self, NwkId, Data)
+            return
+        if not GlobalCommand and Command == IR_CODE_LIST_STATUS_CMD:
+            ir_code_list_status(self, NwkId, Data)
+            return
+
         if Command == "00":
             AC201_read_multi_pairing_response(self, Devices, NwkId, srcEp, Data)
 
@@ -628,7 +651,7 @@ def one_key_pairing_result(self, NwkId, data):
     _feed(self, NwkId, "pairing", "result", ONE_KEY_PAIRING_RESULT_CMD + data, Codes=codes)
 
 
-def ir_code_search_request(self, NwkId, action, code=None):
+def ir_code_search_request(self, NwkId, action, code=None, codes=None):
     device = self.ListOfDevices.get(NwkId)
     if device is None or device.get("Model") not in IR_CODE_SEARCH_CLUSTERS or action not in IR_CODE_SEARCH_ACTIONS:
         return False
@@ -636,17 +659,26 @@ def ir_code_search_request(self, NwkId, action, code=None):
         return False
     if code is not None and device["Model"] in IR_CODE_SEARCH_WITHOUT_START_CODE:
         return False
+    if codes is not None and (action != "start" or code is not None or not _is_ir_code_list(device["Model"], codes)):
+        return False
 
-    payload = IR_CODE_SEARCH_CMD + struct.pack("<H", IR_CODE_SEARCH_ACTIONS[action]).hex()
+    sent_action = IR_CODE_SEARCH_REVERSED_STEPS.get(device["Model"], {}).get(action, action)
+    payload = IR_CODE_SEARCH_CMD + struct.pack("<H", IR_CODE_SEARCH_ACTIONS[sent_action]).hex()
     if code is not None:
         payload += struct.pack("<H", code).hex()
+    if codes is not None:
+        payload = IR_CODE_LIST_CMD + DEVICE_TYPE + DEVICE_ID + IR_CODE_LIST_BRAND + IR_CODE_LIST_GROUP + IR_CODE_LIST_AUTO
+        payload += struct.pack("<%dH" % len(codes), *codes).hex()
 
     if action == "start":
         IR_CODE_SEARCH_STATE[device["IEEE"]] = {}
     _update_ir_code_search(self, NwkId, Action=action, Status="requested")
 
     self.log.logging("CasaIA", "Log", "ir_code_search_request - %s %s payload: %s" % (NwkId, action, payload), NwkId)
-    _feed(self, NwkId, "search", "request", payload, Action=action, **({} if code is None else {"Code": str(code)}))
+    requested = {} if code is None else {"Code": str(code)}
+    if codes is not None:
+        requested["Codes"] = [str(x) for x in codes]
+    _feed(self, NwkId, "search", "request", payload, Action=action, **requested)
     if IR_CODE_SEARCH_CLUSTERS[device["Model"]] == CASAIA_AC201_CLUSTER:
         ffad_send_manuf_specific_cmd(self, NwkId, payload)
         if action == "save":
@@ -656,6 +688,31 @@ def ir_code_search_request(self, NwkId, action, code=None):
         if action == "save":
             AC211_ReadPairingCodeRequest(self, NwkId)
     return True
+
+
+def _is_ir_code_list(model, codes):
+    return (
+        model in IR_CODE_LIST_MODELS
+        and isinstance(codes, list)
+        and 0 < len(codes) <= IR_CODE_LIST_MAX
+        and all(type(code) is int and 0 <= code < 0xFFFF for code in codes)
+    )
+
+
+def ir_code_list_response(self, NwkId, data):
+    accepted = data[-2:] == "00"
+    self.log.logging("CasaIA", "Log", "ir_code_list_response - %s data: %s" % (NwkId, data), NwkId)
+    if accepted:
+        _update_ir_code_search(self, NwkId, Status="accepted", Search="running")
+    else:
+        _update_ir_code_search(self, NwkId, Status="refused")
+    _feed(self, NwkId, "search", "accepted" if accepted else "refused", IR_CODE_LIST_CMD + data)
+
+
+def ir_code_list_status(self, NwkId, data):
+    search = IR_CODE_LIST_STATUS.get(data[-2:], "unknown")
+    self.log.logging("CasaIA", "Log", "ir_code_list_status - %s %s data: %s" % (NwkId, search, data), NwkId)
+    _set_ir_code_search_status(self, NwkId, search, IR_CODE_LIST_STATUS_CMD, data)
 
 
 def ir_code_search_state(self, NwkId):
@@ -678,11 +735,15 @@ def ir_code_search_default_response(self, NwkId, data):
 def ir_code_search_status(self, NwkId, data):
     search = IR_CODE_SEARCH_STATUS.get(data[:2], "unknown")
     self.log.logging("CasaIA", "Log", "ir_code_search_status - %s %s data: %s" % (NwkId, search, data), NwkId)
+    _set_ir_code_search_status(self, NwkId, search, IR_CODE_SEARCH_STATUS_CMD, data)
+
+
+def _set_ir_code_search_status(self, NwkId, search, command, data):
     _update_ir_code_search(self, NwkId, Search=search, RawStatus=data)
     state = ir_code_search_state(self, NwkId)
     if state.get("Status") == "requested" and IR_CODE_SEARCH_CONFIRMED_BY.get(state.get("Action")) == search:
         _update_ir_code_search(self, NwkId, Status="accepted")
-    _feed(self, NwkId, "search", search, IR_CODE_SEARCH_STATUS_CMD + data)
+    _feed(self, NwkId, "search", search, command + data)
 
 
 def ir_code_search_saved(self, NwkId, code):
@@ -709,6 +770,7 @@ def casaia_ir_tools(self):
         if model in IR_CODE_SEARCH_CLUSTERS:
             tools["Search"] = dict(ir_code_search_state(self, nwkid))
             tools["StartCode"] = model not in IR_CODE_SEARCH_WITHOUT_START_CODE
+            tools["CodeList"] = IR_CODE_LIST_MAX if model in IR_CODE_LIST_MODELS else 0
         if tools:
             devices[device["IEEE"]] = {"NwkId": nwkid, **tools}
     return devices

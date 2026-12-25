@@ -140,7 +140,7 @@ def rest_casa_ircode_search(self, verb, data, parameters):
     try:
         request = json.loads(data.decode("utf8"))
         nwkid, action = request["NwkId"], request["Action"]
-        accepted = ir_code_search_request(self, nwkid, action, request.get("Code"))
+        accepted = ir_code_search_request(self, nwkid, action, request.get("Code"), request.get("Codes"))
     except (AttributeError, KeyError, TypeError, ValueError):
         return _bad_request(_response, "NwkId and Action are expected")
 

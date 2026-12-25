@@ -92,8 +92,8 @@ def test_devices_and_their_tools(out):
     assert out["empty"]["Seq"] == 0
     assert out["empty"]["Events"] == []
     assert out["empty"]["Devices"] == {
-        "aa": {"NwkId": "1111", "Pairing": {}, "Search": {}, "StartCode": False},
-        "bb": {"NwkId": "2222", "Search": {}, "StartCode": True},
+        "aa": {"NwkId": "1111", "Pairing": {}, "Search": {}, "StartCode": False, "CodeList": 30},
+        "bb": {"NwkId": "2222", "Search": {}, "StartCode": True, "CodeList": 0},
     }
 
 
