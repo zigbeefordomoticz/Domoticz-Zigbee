@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+import json
+import subprocess  # nosec B404
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+SCENARIO = r'''
+import json, sys, types
+from unittest.mock import MagicMock
+for name in ("Domoticz", "DomoticzEx"):
+    mod = types.ModuleType(name)
+    mod.Log = mod.Debug = mod.Error = mod.Status = MagicMock()
+    sys.modules[name] = mod
+
+import Classes.WebServer.WebServer as webserver
+import Modules.casaia as casaia
+from Modules.inRawAps import inRawAps
+from Modules.tools_fcf import retreive_cmd_payload_from_8002
+
+sent = []
+casaia.raw_APS_request = lambda self, nwkid, ep, cluster, profile, payload, **kw: sent.append([cluster, payload[:6] + payload[8:]])
+casaia.MajDomoDevice = lambda *a, **kw: None
+
+DEVICES = {
+    nwkid: {"IEEE": ieee, "Model": model, "Manufacturer": "113c", "Ep": {"01": {"ffac": {}, "ffad": {}}},
+            "CASA.IA": {"01": {"IRCode": "0000"}}}
+    for nwkid, ieee, model in (("1111", "aa", "AC201A"), ("2222", "bb", "CAC221"), ("3333", "cc", "TS0001"))
+}
+server = webserver.WebServer.__new__(webserver.WebServer)
+server.log, server.ListOfDevices = MagicMock(), DEVICES
+server.REST_COMMANDS, server.logging = {}, lambda *a: None
+server.pluginconf = types.SimpleNamespace(pluginConf={"enableKeepalive": True})
+server.setup_list_rest_commands()
+answers = []
+server.sendResponse = lambda connection, response: answers.append([response["Status"][:3], json.loads(response["Data"])])
+
+def rest(verb, body=None, *parameters):
+    data = body if body is None or isinstance(body, bytes) else json.dumps(body).encode()
+    server.do_rest(None, verb, data, "1", "casaia-ircode-search", list(parameters))
+    return answers.pop()
+
+def put(nwkid, action, **more):
+    del sent[:]
+    return [rest("PUT", dict(NwkId=nwkid, Action=action, **more))[0], list(sent)]
+
+def state(nwkid):
+    values = rest("GET", None, nwkid)[1]
+    values.pop("TimeStamp", None)
+    return values
+
+def receive(nwkid, cluster, payload):
+    _, glob, sqn, manuf, cmd, data = retreive_cmd_payload_from_8002(payload)
+    inRawAps(server, {}, nwkid, "01", cluster, "0000", "01", sqn, glob, manuf, cmd, data, payload)
+    return state(nwkid)
+
+ACTIONS = ("start", "stop", "previous", "resume", "next", "save", "cancel")
+STATUS = "000001%s480701d007280a01"
+out = {"idle": state("1111")}
+out["ac201"] = {a: put("1111", a) for a in ACTIONS}
+out["cac221"] = {a: put("2222", a) for a in ACTIONS}
+out["start_from"] = put("1111", "start", Code=600)
+out["accepted"] = receive("1111", "ffad", "18310b4000")
+out["running"] = receive("1111", "ffad", "0d3c11026005")
+out["paused"] = receive("1111", "ffad", "0d3c11036006")
+out["unknown_status"] = receive("1111", "ffad", "0d3c1103607f")["Search"]
+out["refused"] = receive("1111", "ffad", "18310b4070")
+
+receive("1111", "ffad", "0d3c110402" + STATUS % "6500")
+out["status_read_without_save"] = DEVICES["1111"]["CASA.IA"]["01"]["IRCode"]
+
+put("1111", "save")
+receive("1111", "ffad", "18310b4000")
+receive("1111", "ffad", "0d3c11056000")
+out["saved"] = receive("1111", "ffad", "0d3c110602" + STATUS % "6500")
+out["saved_ircode"] = DEVICES["1111"]["CASA.IA"]["01"]["IRCode"]
+receive("1111", "ffad", "0d3c110702" + STATUS % "ca00")
+out["later_status_read"] = DEVICES["1111"]["CASA.IA"]["01"]["IRCode"]
+
+put("1111", "save")
+out["nothing_saved"] = receive("1111", "ffad", "0d3c110802" + STATUS % "ffff")["Status"]
+put("1111", "save")
+receive("1111", "ffad", "18310b4070")
+out["save_refused"] = receive("1111", "ffad", "0d3c110902" + STATUS % "ca00")["Status"]
+out["ircode_after_failures"] = DEVICES["1111"]["CASA.IA"]["01"]["IRCode"]
+
+put("2222", "save")
+out["cac221_saved"] = receive("2222", "ffac", "0d3c110a006500")
+out["cac221_ircode"] = DEVICES["2222"]["CASA.IA"]["01"]["IRCode"]
+out["cac221_running"] = receive("2222", "ffac", "0d3c110b6005")["Search"]
+
+out["bad"] = {
+    "model": put("3333", "start"), "device": put("9999", "start"), "action": put("1111", "again"),
+    "code_text": put("1111", "start", Code="600"), "code_bool": put("1111", "start", Code=True),
+    "code_range": put("1111", "start", Code=65535), "code_negative": put("1111", "start", Code=-1),
+    "code_on_stop": put("1111", "stop", Code=1), "action_type": put("1111", ["start"]),
+}
+out["bad_bodies"] = [rest("PUT", b)[0] for b in (None, b"{", [], {})] + [rest("GET", None, "9999")[0], rest("GET")[0]]
+out["errors"] = [str(c) for c in server.log.logging.call_args_list if c.args[1] == "Error"]
+print(json.dumps(out))
+'''
+
+PARAMETERS = {
+    "start": "00e0", "stop": "00f0", "previous": "01f0", "resume": "02f0", "next": "03f0", "save": "04f0", "cancel": "05f0",
+}
+
+
+@pytest.fixture(scope="module")
+def out():
+    proc = subprocess.run(  # nosec B603
+        [sys.executable, "-c", SCENARIO], cwd=REPO_ROOT, capture_output=True, text=True, timeout=120
+    )
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout.strip().splitlines()[-1])
+
+
+@pytest.mark.parametrize("action", sorted(PARAMETERS))
+def test_frames(out, action):
+    ac201 = [["ffad", "053c1140" + PARAMETERS[action]]]
+    cac221 = [["ffac", "153c1140" + PARAMETERS[action]]]
+    if action == "save":
+        ac201.append(["ffad", "053c11020001"])
+        cac221.append(["ffac", "153c110000"])
+    assert out["ac201"][action] == ["200", ac201]
+    assert out["cac221"][action] == ["200", cac221]
+
+
+def test_start_from_a_code(out):
+    assert out["start_from"] == ["200", [["ffad", "053c114000e05802"]]]
+
+
+def test_state_follows_the_device(out):
+    assert out["idle"] == {}
+    assert out["accepted"] == {"Action": "start", "Status": "accepted", "DefaultResponse": "00"}
+    assert out["running"] == {**out["accepted"], "Search": "running", "RawStatus": "05"}
+    assert out["paused"]["Search"] == "paused"
+    assert out["unknown_status"] == "unknown"
+    assert (out["refused"]["Status"], out["refused"]["DefaultResponse"]) == ("refused", "70")
+
+
+def test_saved_code_becomes_the_ircode(out):
+    assert (out["saved"]["Status"], out["saved"]["Code"], out["saved"]["Search"]) == ("saved", "101", "exited")
+    assert out["saved_ircode"] == "101"
+    assert (out["cac221_saved"]["Status"], out["cac221_ircode"]) == ("saved", "101")
+    assert out["cac221_running"] == "running"
+
+
+def test_ircode_only_changes_on_a_successful_save(out):
+    assert out["status_read_without_save"] == "0000"
+    assert out["later_status_read"] == "101"
+    assert (out["nothing_saved"], out["save_refused"]) == ("not saved", "refused")
+    assert out["ircode_after_failures"] == "101"
+
+
+def test_wrong_requests(out):
+    assert out["bad"] == {name: ["400", []] for name in out["bad"]}
+    assert out["bad_bodies"] == ["400"] * 6
+    assert out["errors"] == []
