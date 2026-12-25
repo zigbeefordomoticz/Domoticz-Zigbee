@@ -64,7 +64,8 @@ STATUS = "000001%s480701d007280a01"
 out = {"idle": state("1111")}
 out["ac201"] = {a: put("1111", a) for a in ACTIONS}
 out["cac221"] = {a: put("2222", a) for a in ACTIONS}
-out["start_from"] = put("1111", "start", Code=600)
+out["start_from"] = put("2222", "start", Code=600)
+put("1111", "start")
 out["accepted"] = receive("1111", "ffad", "18310b4000")
 out["running"] = receive("1111", "ffad", "0d3c11026005")
 put("1111", "stop")
@@ -120,9 +121,10 @@ out["cac221_running"] = receive("2222", "ffac", "0d3c110b6005")["Search"]
 
 out["bad"] = {
     "model": put("3333", "start"), "device": put("9999", "start"), "action": put("1111", "again"),
-    "code_text": put("1111", "start", Code="600"), "code_bool": put("1111", "start", Code=True),
-    "code_range": put("1111", "start", Code=65535), "code_negative": put("1111", "start", Code=-1),
-    "code_on_stop": put("1111", "stop", Code=1), "action_type": put("1111", ["start"]),
+    "code_ac201": put("1111", "start", Code=600),
+    "code_text": put("2222", "start", Code="600"), "code_bool": put("2222", "start", Code=True),
+    "code_range": put("2222", "start", Code=65535), "code_negative": put("2222", "start", Code=-1),
+    "code_on_stop": put("2222", "stop", Code=1), "action_type": put("1111", ["start"]),
 }
 out["bad_bodies"] = [rest("PUT", b)[0] for b in (None, b"{", [], {})] + [rest("GET", None, "9999")[0], rest("GET")[0]]
 out["errors"] = [str(c) for c in server.log.logging.call_args_list if c.args[1] == "Error"]
@@ -155,7 +157,7 @@ def test_frames(out, action):
 
 
 def test_start_from_a_code(out):
-    assert out["start_from"] == ["200", [["ffad", "053c114000e05802"]]]
+    assert out["start_from"] == ["200", [["ffac", "053c114000e05802"]]]
 
 
 def test_state_follows_the_device(out):

@@ -53,6 +53,7 @@ IR_CODE_SEARCH_CLUSTERS = {
     "AC221": CASAIA_AC211_CLUSTER,
     "CAC221": CASAIA_AC211_CLUSTER,
 }
+IR_CODE_SEARCH_WITHOUT_START_CODE = ("AC201A",)
 IR_CODE_SEARCH_CMD = "40"
 IR_CODE_SEARCH_STATUS_CMD = "60"
 IR_CODE_SEARCH_ACTIONS = {
@@ -633,6 +634,8 @@ def ir_code_search_request(self, NwkId, action, code=None):
         return False
     if code is not None and (action != "start" or type(code) is not int or not 0 <= code < 0xFFFF):
         return False
+    if code is not None and device["Model"] in IR_CODE_SEARCH_WITHOUT_START_CODE:
+        return False
 
     payload = IR_CODE_SEARCH_CMD + struct.pack("<H", IR_CODE_SEARCH_ACTIONS[action]).hex()
     if code is not None:
@@ -705,6 +708,7 @@ def casaia_ir_tools(self):
             tools["Pairing"] = dict(one_key_pairing_state(self, nwkid))
         if model in IR_CODE_SEARCH_CLUSTERS:
             tools["Search"] = dict(ir_code_search_state(self, nwkid))
+            tools["StartCode"] = model not in IR_CODE_SEARCH_WITHOUT_START_CODE
         if tools:
             devices[device["IEEE"]] = {"NwkId": nwkid, **tools}
     return devices

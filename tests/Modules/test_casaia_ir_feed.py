@@ -53,7 +53,7 @@ rest("PUT", "casaia-one-key-pairing", {"NwkId": "1111", "Action": "start"})
 receive("1d3c11015200")
 receive("1d3c1102800" + "16500")
 out["pairing"] = rest("GET", "casaia-ir-feed", None, "0")
-rest("PUT", "casaia-ircode-search", {"NwkId": "1111", "Action": "start", "Code": 808})
+rest("PUT", "casaia-ircode-search", {"NwkId": "1111", "Action": "start"})
 receive("0c3c11030b4000")
 rest("PUT", "casaia-ircode-search", {"NwkId": "1111", "Action": "stop"})
 receive("1d3c11046006")
@@ -61,6 +61,7 @@ receive("0c3c11050b4070")
 rest("PUT", "casaia-ircode-search", {"NwkId": "1111", "Action": "save"})
 receive("1d3c1106020000016500490701d007280a01")
 rest("PUT", "casaia-ircode-search", {"NwkId": "3333", "Action": "start"})
+rest("PUT", "casaia-ircode-search", {"NwkId": "2222", "Action": "start", "Code": 808})
 out["search"] = rest("GET", "casaia-ir-feed", None, "3")
 out["wrong_since"] = len(rest("GET", "casaia-ir-feed", None, "x")["Events"])
 small = CasaiaFeed(2)
@@ -91,8 +92,8 @@ def test_devices_and_their_tools(out):
     assert out["empty"]["Seq"] == 0
     assert out["empty"]["Events"] == []
     assert out["empty"]["Devices"] == {
-        "aa": {"NwkId": "1111", "Pairing": {}, "Search": {}},
-        "bb": {"NwkId": "2222", "Search": {}},
+        "aa": {"NwkId": "1111", "Pairing": {}, "Search": {}, "StartCode": False},
+        "bb": {"NwkId": "2222", "Search": {}, "StartCode": True},
     }
 
 
@@ -110,18 +111,20 @@ def test_pairing_lines(out):
 
 def test_search_lines_after_a_seq(out):
     assert lines(out["search"]) == [
-        ("search", "request", "start", "4000e02803"),
+        ("search", "request", "start", "4000e0"),
         ("search", "accepted", None, "0b4000"),
         ("search", "request", "stop", "4000f0"),
         ("search", "paused", None, "6006"),
         ("search", "refused", None, "0b4070"),
         ("search", "request", "save", "4004f0"),
         ("search", "saved", "101", None),
+        ("search", "request", "start", "4000e02803"),
     ]
-    assert out["search"]["Events"][0]["Code"] == "808"
-    assert out["search"]["Seq"] == 10
+    assert "Code" not in out["search"]["Events"][0]
+    assert out["search"]["Events"][-1]["Code"] == "808"
+    assert out["search"]["Seq"] == 11
 
 
 def test_feed_is_bounded(out):
     assert out["bounded"] == [2, 3]
-    assert out["wrong_since"] == 10
+    assert out["wrong_since"] == 11
