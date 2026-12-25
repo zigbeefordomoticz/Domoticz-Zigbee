@@ -73,6 +73,13 @@ IR_CODE_SEARCH_STATUS = {
     "23": "ended",
     "26": "ended",
 }
+IR_CODE_SEARCH_CONFIRMED_BY = {
+    "start": "running",
+    "resume": "running",
+    "stop": "paused",
+    "save": "exited",
+    "cancel": "exited",
+}
 IR_CODE_SEARCH_STATE = {}
 
 # Pairing
@@ -664,6 +671,9 @@ def ir_code_search_status(self, NwkId, data):
     search = IR_CODE_SEARCH_STATUS.get(data[:2], "unknown")
     self.log.logging("CasaIA", "Log", "ir_code_search_status - %s %s data: %s" % (NwkId, search, data), NwkId)
     _update_ir_code_search(self, NwkId, Search=search, RawStatus=data)
+    state = ir_code_search_state(self, NwkId)
+    if state.get("Status") == "requested" and IR_CODE_SEARCH_CONFIRMED_BY.get(state.get("Action")) == search:
+        _update_ir_code_search(self, NwkId, Status="accepted")
     _feed(self, NwkId, "search", search, IR_CODE_SEARCH_STATUS_CMD + data)
 
 

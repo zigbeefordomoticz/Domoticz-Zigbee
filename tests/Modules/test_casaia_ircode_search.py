@@ -79,6 +79,9 @@ put("1111", "resume")
 out["resume_accepted"] = receive("1111", "ffad", "18310b4000")["Search"]
 put("1111", "start")
 out["start_refused"] = receive("1111", "ffad", "18310b4070").get("Search")
+put("1111", "cancel")
+out["not_confirmed_by"] = receive("1111", "ffad", "0d3c11036006")["Status"]
+out["confirmed_by_status"] = receive("1111", "ffad", "1d3c110e6000")
 put("2222", "start")
 out["cac221_accepted"] = receive("2222", "ffac", "1c3c11310b4000")["Search"]
 
@@ -156,6 +159,13 @@ def test_state_follows_the_device(out):
     assert out["paused"]["Search"] == "paused"
     assert out["unknown_status"] == "unknown"
     assert (out["refused"]["Status"], out["refused"]["DefaultResponse"]) == ("refused", "70")
+
+
+def test_status_confirms_without_a_default_response(out):
+    assert out["not_confirmed_by"] == "requested"
+    assert out["confirmed_by_status"] == {
+        "Action": "cancel", "Status": "accepted", "Search": "exited", "RawStatus": "00", "DefaultResponse": "70",
+    }
 
 
 def test_saved_code_becomes_the_ircode(out):
