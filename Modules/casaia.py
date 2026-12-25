@@ -48,18 +48,18 @@ DEVICE_ID = "01"
 # 0x01 00014d03 -->
 #
 AC201_COMMAND = {
-    "Off": "010000",  # Ok 6/11
-    "On": "010100",  # Ok 6/11
-    "Cool": "010300",  # Ok 6/11
-    "Heat": "010400",  # Ok 6/11
-    "Fan": "010700",  # Ok 7/11
-    "Dry": "010800",  # Ok 7/11
+    "Off": "0100",  # Ok 6/11
+    "On": "0101",  # Ok 6/11
+    "Cool": "0103",  # Ok 6/11
+    "Heat": "0104",  # Ok 6/11
+    "Fan": "0107",  # Ok 7/11
+    "Dry": "0108",  # Ok 7/11
     "HeatSetpoint": "02",  # Heat Setpoint Ok 7/11
     "CoolSetpoint": "03",  # Cool Setpoint Ok 7/11
-    "FanLow": "040100",  # Ok 6/11
-    "FanMedium": "040200",  # Ok 6/11
-    "FanHigh": "040300",  # Ok 6/11
-    "FanAuto": "040500",  # Ok 6/11
+    "FanLow": "0401",  # Ok 6/11
+    "FanMedium": "0402",  # Ok 6/11
+    "FanHigh": "0403",  # Ok 6/11
+    "FanAuto": "0405",  # Ok 6/11
 }
 
 
@@ -201,7 +201,7 @@ def casaia_check_irPairing(self, NwkId):
 
     if "Model" in self.ListOfDevices[NwkId]:
         if self.ListOfDevices[NwkId]["Model"] == "AC201A":
-            casaia_AC201_check_irPairing(self, NwkId)
+            return casaia_AC201_check_irPairing(self, NwkId)
         elif self.ListOfDevices[NwkId]["Model"] in ("AC211", "AC221", "CAC221"):
             casaia_AC211_pairing(self, NwkId)
 
@@ -267,6 +267,7 @@ def casaia_AC201_check_irPairing(self, NwkId):
         if self.ListOfDevices[NwkId]["Model"] in ("AC201A", "AC201"):
             casaia_ac201_ir_pairing(self, NwkId)
             AC201_read_AC_status_request(self, NwkId)
+            return True
 
         else:
             self.log.logging(
