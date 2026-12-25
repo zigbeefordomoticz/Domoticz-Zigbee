@@ -14,7 +14,8 @@ Tests of Tools/plugin-auto-upgrade-v1.sh and -v2.sh, run for real in a temporary
 git is the real one. python3, sudo and apt-get are stubs placed first in PATH, so that nothing
 is installed on the machine running the tests: the python3 stub records how it was called.
 
-Covered: the outcome of the upgrade when git pull works, fails, or does not apply (no .git).
+Covered: the outcome of the upgrade when git pull works, fails, or does not apply (no .git),
+and when the system Python refuses pip (PEP 668).
 """
 
 import os
@@ -28,6 +29,7 @@ TOOLS = Path(__file__).resolve().parents[2] / "Tools"
 SCRIPTS = ["plugin-auto-upgrade-v1.sh", "plugin-auto-upgrade-v2.sh"]
 NOT_UPDATED = "the plugin code was NOT updated"
 COMPLETED = "Plugin upgrade process completed"
+MODULES_NOT_UPDATED = "ERROR: the Python modules were NOT updated"
 
 pytestmark = pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("git")), reason="bash and git are required"
@@ -211,3 +213,64 @@ def test_local_branches_and_tags_are_kept(sandbox, script):
 
     sandbox.git(sandbox.plugin, "rev-parse", "--verify", "refs/heads/my-branch")
     sandbox.git(sandbox.plugin, "rev-parse", "--verify", "refs/tags/my-tag")
+
+
+@pytest.fixture
+def externally_managed(sandbox):
+    """python3 refuses pip install and uninstall like Debian 12, unless the user overrides it."""
+    _stub(sandbox.tmp / "stubs" / "python3", """echo "$*" >> "%s"
+case "$*" in
+    *"pip "*install*)
+        if [ -z "$PIP_BREAK_SYSTEM_PACKAGES" ]; then
+            echo "error: externally-managed-environment" >&2
+            exit 1
+        fi ;;
+esac
+exit 0
+""" % sandbox.python_calls)
+    return sandbox
+
+
+@pytest.mark.parametrize("script", SCRIPTS)
+class TestExternallyManagedPython:
+    def test_stops_with_one_clear_message(self, externally_managed, script):
+        result = externally_managed.upgrade(script, Z4D_UPGRADE_FAIL_ON_GIT_PULL="1")
+
+        assert result.returncode == 11
+        assert result.stdout.count(MODULES_NOT_UPDATED) == 1
+        assert "HowTo_PythonVirtualEnv" in result.stdout
+        assert "Is sudo available" not in result.stdout
+        assert COMPLETED.lower() not in result.stdout.lower()
+
+    def test_no_module_is_touched_and_the_code_is_updated(self, externally_managed, script):
+        externally_managed.publish("version 2")
+        externally_managed.upgrade(script)
+
+        assert externally_managed.code == "version 2"
+        assert not externally_managed.modules_upgraded
+        assert "uninstall" not in externally_managed.python_calls.read_text()
+
+    def test_failed_pull_is_reported_too(self, failing_pull, externally_managed, script):
+        result = externally_managed.upgrade(script)
+
+        assert result.returncode == 11
+        assert "would be overwritten by merge" in result.stdout.split(MODULES_NOT_UPDATED)[1]
+
+    def test_user_override_of_pip_is_respected(self, externally_managed, script):
+        result = externally_managed.upgrade(script, PIP_BREAK_SYSTEM_PACKAGES="1")
+
+        assert result.returncode == 0
+        assert externally_managed.modules_upgraded
+
+    def test_venv_is_not_concerned(self, externally_managed, script):
+        venv = externally_managed.tmp / "venv"
+        (venv / "bin").mkdir(parents=True)
+        (venv / "bin" / "activate").write_text("")
+        shutil.copy(externally_managed.tmp / "stubs" / "sudo", venv / "bin" / "sudo")
+        _stub(venv / "bin" / "python3", 'echo "venv $*" >> "%s"\nexit 0\n' % externally_managed.python_calls)
+
+        result = externally_managed.upgrade(script, VIRTUAL_ENV=str(venv), PYTHONPATH=str(venv))
+
+        assert result.returncode == 0
+        assert MODULES_NOT_UPDATED not in result.stdout
+        assert "venv -m pip --no-input install -r requirements.txt" in externally_managed.python_calls.read_text()
