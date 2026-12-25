@@ -2,10 +2,10 @@
 # -*- coding: utf-8 -*-
 
 """
-Unit tests for the one-key pairing of the AC221 / CAC221 (Modules.casaia, cluster 0xffac),
+Unit tests for the one-key pairing of the AC201A, AC221 and CAC221 (Modules.casaia),
 from the REST route down to the ZCL frame sent, and back from the ZCL frame received.
 
-The expected frames follow zigbee-herdsman-converters, src/devices/owon.ts. The radio is the
+The AC221 / CAC221 frames follow zigbee-herdsman-converters, src/devices/owon.ts. The radio is the
 only part replaced. Modules.casaia imports the real Modules.* package, which conflicts with
 the stubs tests/conftest.py installs, so the scenario runs in a subprocess.
 """
@@ -45,7 +45,7 @@ plugin.pluginconf = MagicMock()
 plugin.pluginconf.pluginConf = {}
 plugin.ListOfDevices = {
     nwkid: {"IEEE": ieee, "Model": model, "Manufacturer": "113c", "Manufacturer Name": "OWON", "Ep": {"01": {"ffac": {}}}}
-    for nwkid, ieee, model in (("1111", "aa", "AC221"), ("2222", "bb", "CAC221"), ("3333", "cc", "AC201A"))
+    for nwkid, ieee, model in (("1111", "aa", "AC221"), ("2222", "bb", "CAC221"), ("3333", "cc", "AC201A"), ("4444", "dd", "AC211"))
 }
 
 def rest(verb, body=None, *parameters):
@@ -58,9 +58,9 @@ def put(nwkid, action):
     answer = rest("PUT", {"NwkId": nwkid, "Action": action})
     return {"answer": answer, "sent": [f[:4] + [f[4][:6] + "SQ" + f[4][8:]] for f in sent]}
 
-def receive(payload, nwkid="1111"):
+def receive(payload, nwkid="1111", cluster="ffac"):
     _, glob, sqn, manuf, cmd, data = retreive_cmd_payload_from_8002(payload)
-    inRawAps(plugin, {}, nwkid, "01", "ffac", "0000", "01", sqn, glob, manuf, cmd, data, payload)
+    inRawAps(plugin, {}, nwkid, "01", cluster, "0000", "01", sqn, glob, manuf, cmd, data, payload)
     state = rest("GET", None, nwkid)[1]
     state.pop("TimeStamp", None)
     return state
@@ -81,7 +81,13 @@ out["refused"] = receive("1d3c110a5201")
 out["cac221"] = put("2222", "start")
 out["unsupported"] = receive("1c3c110b0b5281", "2222")
 out["default_response_other_command"] = receive("1c3c110c0b2081", "1111")
+out["ac201_stop"] = put("3333", "stop")
 out["ac201"] = put("3333", "start")
+out["ac201_accepted"] = receive("1d3c110952" + "00", "3333", "ffad")
+out["ac201_nothing"] = receive("1d3c110a80" + "0100", "3333", "ffad")
+put("3333", "start")
+out["ac201_result"] = receive("1d3c110b80" + "026500ca00", "3333", "ffad")
+out["ac211"] = put("4444", "start")
 out["bad_action"] = put("1111", "again")
 out["unknown_device"] = put("9999", "start")
 out["bad_bodies"] = [rest("PUT", b)[0] for b in (None, b"{", [], {}, {"NwkId": ["1111"], "Action": "start"})]
@@ -112,6 +118,15 @@ def test_request_frame(out, name, nwkid, action, payload):
     assert out[name]["sent"] == [[nwkid, "01", "ffac", "0104", "153c11SQ" + payload]]
 
 
+def test_ac201(out):
+    assert out["ac201"]["answer"] == ["200", {"NwkId": "3333", "Action": "start"}]
+    assert out["ac201"]["sent"] == [["3333", "01", "ffad", "0104", "053c11SQ52000101"]]
+    assert out["ac201_stop"]["sent"] == [["3333", "01", "ffad", "0104", "053c11SQ52000100"]]
+    assert out["ac201_accepted"]["Status"] == "accepted"
+    assert (out["ac201_nothing"]["Status"], out["ac201_nothing"]["Codes"]) == ("completed", [])
+    assert out["ac201_result"]["Codes"] == ["101", "202"]
+
+
 def test_response_then_result(out):
     assert out["accepted"] == {"Request": "start", "Status": "accepted", "RawResponse": "00"}
     assert out["result"]["Status"] == "completed"
@@ -139,7 +154,7 @@ def test_refusals(out):
     assert "DefaultResponse" not in out["default_response_other_command"]
 
 
-@pytest.mark.parametrize("name", ["ac201", "bad_action", "unknown_device"])
+@pytest.mark.parametrize("name", ["ac211", "bad_action", "unknown_device"])
 def test_nothing_is_sent_when_not_supported(out, name):
     assert out[name]["answer"][0] == "400"
     assert out[name]["sent"] == []

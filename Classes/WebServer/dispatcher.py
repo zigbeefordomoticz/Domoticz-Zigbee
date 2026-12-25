@@ -27,6 +27,7 @@ def setup_list_rest_commands( self ):
         {"Name": "binding-table-req", "Verbs": {"GET"}, "function": self.rest_binding_table_req},
         {"Name": "binding-table-disp", "Verbs": {"GET"}, "function": self.rest_binding_table_disp},
         {"Name": "binding-group", "Verbs": {"PUT"}, "function": self.rest_group_binding},
+        {"Name": "casaia-ir-feed", "Verbs": {"GET"}, "function": self.rest_casa_ir_feed },
         {"Name": "casaia-ircode-search", "Verbs": {"GET", "PUT"}, "function": self.rest_casa_ircode_search },
         {"Name": "casaia-list-devices", "Verbs": {"GET"}, "function": self.rest_casa_device_list },
         {"Name": "casaia-one-key-pairing", "Verbs": {"GET", "PUT"}, "function": self.rest_casa_one_key_pairing },

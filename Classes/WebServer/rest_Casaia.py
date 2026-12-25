@@ -15,9 +15,10 @@ from time import time
 
 from Classes.WebServer.headerResponse import (prepResponseMessage,
                                               setupHeadersResponse)
-from Modules.casaia import (DEVICE_ID, ir_code_search_request,
-                            ir_code_search_state, one_key_pairing_request,
-                            one_key_pairing_state)
+from Modules.casaia import (DEVICE_ID, casaia_ir_tools,
+                            ir_code_search_request, ir_code_search_state,
+                            one_key_pairing_request, one_key_pairing_state)
+from Modules.casaiaFeed import CASAIA_FEED
 from Modules.domoticzAbstractLayer import (domoticz_error_api,
                                            domoticz_log_api,
                                            domoticz_status_api)
@@ -100,7 +101,7 @@ def rest_casa_device_ircode_update(self, verb, data, parameters):
 
 
 def rest_casa_one_key_pairing(self, verb, data, parameters):
-    """One-key pairing of an AC221 / CAC221 (diagnostic).
+    """One-key pairing of an AC201A / AC221 / CAC221 (diagnostic).
 
     PUT /casaia-one-key-pairing  {"NwkId": "0a90", "Action": "start"}   ("start" or "stop")
     GET /casaia-one-key-pairing/0a90   status of the last pairing, and the codes found
@@ -150,9 +151,20 @@ def rest_casa_ircode_search(self, verb, data, parameters):
     return _response
 
 
+def rest_casa_ir_feed(self, verb, data, parameters):
+    """GET /casaia-ir-feed/<seq>: commands and responses after <seq>, and the state of each controller."""
+    _response = prepResponseMessage(self, setupHeadersResponse())
+    since = int(parameters[0]) if len(parameters) == 1 and parameters[0].isdecimal() else 0
+    answer = CASAIA_FEED.snapshot(since)
+    answer["Now"] = int(time())
+    answer["Devices"] = casaia_ir_tools(self)
+    _response["Data"] = json.dumps(answer, sort_keys=True)
+    return _response
+
+
 def _bad_request(response, reason):
     response["Status"] = "400 BAD REQUEST"
-    response["Data"] = json.dumps({"Error": reason})
+    response["Data"] = json.dumps({"BE_Error": reason})
     return response
 
 
