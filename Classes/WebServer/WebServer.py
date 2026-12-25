@@ -99,7 +99,10 @@ class WebServer(object):
                                                  rest_group_unbinding,
                                                  rest_unbinding)
     from Classes.WebServer.rest_Casaia import (rest_casa_device_ircode_update,
-                                               rest_casa_device_list)
+                                               rest_casa_device_list,
+                                               rest_casa_ir_feed,
+                                               rest_casa_ircode_search,
+                                               rest_casa_one_key_pairing)
     from Classes.WebServer.rest_CfgReporting import (
         rest_cfgrpt_ondemand, rest_cfgrpt_ondemand_with_config,
         rest_cfgrpt_read)
