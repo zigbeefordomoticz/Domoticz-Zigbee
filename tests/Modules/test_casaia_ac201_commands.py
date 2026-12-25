@@ -25,16 +25,16 @@ from Modules.thermostats import thermostat_Setpoint
 
 sent = []
 casaia.raw_APS_request = lambda self, nwkid, ep, cluster, profile, payload, **kw: sent.append(payload[8:])
-casaia.get_pac_code = lambda self, ieee: "813"
+casaia.get_pac_code = lambda self, ieee: "101"
 
 plugin = MagicMock()
 plugin.DeviceConf = {"AC201A": {}}
 
-def run(function, *args, module="813", mode="03", code="813"):
+def run(function, *args, module="101", mode="03", code="101"):
     del sent[:]
     plugin.ListOfDevices = {"1111": {
         "Model": "AC201A", "IEEE": "aa", "Ep": {"01": {"ffad": {}}},
-        "CASA.IA": {"01": {"IRCode": "813", "ModuleIRCode": module, "SystemMode": mode}}}}
+        "CASA.IA": {"01": {"IRCode": "101", "ModuleIRCode": module, "SystemMode": mode}}}}
     if code is None:
         del plugin.ListOfDevices["1111"]["CASA.IA"]["01"]["IRCode"]
     function(plugin, "1111", *args)
@@ -49,7 +49,7 @@ print(json.dumps({
     "fan": [run(fan, level) for level in (10, 20, 30, 40)],
     "cool_setpoint": run(thermostat_Setpoint, 2400),
     "heat_setpoint": run(thermostat_Setpoint, 2150, mode="04"),
-    "other_code": run(casaia.casaia_system_mode, "Cool", module="670"),
+    "other_code": run(casaia.casaia_system_mode, "Cool", module="404"),
     "after_a_restart": run(casaia.casaia_system_mode, "Cool", module="0000"),
     "no_code": run(casaia.casaia_system_mode, "Cool", code=None),
 }))
@@ -83,7 +83,7 @@ def test_setpoint_goes_to_the_current_mode(out):
 
 @pytest.mark.parametrize("case", ["other_code", "after_a_restart"])
 def test_the_code_goes_first_when_the_controller_may_not_have_it(out, case):
-    assert out[case] == ["0100012d03", READ_STATUS, "0300010103", READ_STATUS]
+    assert out[case] == ["0100016500", READ_STATUS, "0300010103", READ_STATUS]
 
 
 def test_nothing_is_sent_without_a_code(out):
