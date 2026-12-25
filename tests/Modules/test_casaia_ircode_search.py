@@ -79,6 +79,16 @@ put("1111", "resume")
 out["resume_accepted"] = receive("1111", "ffad", "18310b4000")["Search"]
 put("1111", "start")
 out["start_refused"] = receive("1111", "ffad", "18310b4070").get("Search")
+put("1111", "start")
+receive("1111", "ffad", "18310b4000")
+put("1111", "cancel")
+out["cancel_accepted"] = receive("1111", "ffad", "18310b4000")["Search"]
+put("1111", "start")
+receive("1111", "ffad", "18310b4000")
+put("1111", "stop")
+out["stop_denied"] = receive("1111", "ffad", "18310b4070")
+put("1111", "start")
+receive("1111", "ffad", "18310b4070")
 put("1111", "cancel")
 out["not_confirmed_by"] = receive("1111", "ffad", "0d3c11036006")["Status"]
 out["confirmed_by_status"] = receive("1111", "ffad", "1d3c110e6000")
@@ -152,13 +162,18 @@ def test_state_follows_the_device(out):
     assert out["idle"] == {}
     assert out["accepted"] == {"Action": "start", "Status": "accepted", "DefaultResponse": "00", "Search": "running"}
     assert out["running"] == {**out["accepted"], "RawStatus": "05"}
-    assert out["stop_accepted"] == "running"
+    assert out["stop_accepted"] == "paused"
     assert (out["resume_refused"], out["resume_accepted"]) == ("paused", "running")
     assert out["start_refused"] is None
     assert out["cac221_accepted"] == "running"
     assert out["paused"]["Search"] == "paused"
     assert out["unknown_status"] == "unknown"
     assert (out["refused"]["Status"], out["refused"]["DefaultResponse"]) == ("refused", "70")
+
+
+def test_search_is_over_without_a_status(out):
+    assert out["cancel_accepted"] == "exited"
+    assert (out["stop_denied"]["Status"], out["stop_denied"]["Search"]) == ("refused", "exited")
 
 
 def test_status_confirms_without_a_default_response(out):

@@ -73,6 +73,7 @@ IR_CODE_SEARCH_STATUS = {
     "23": "ended",
     "26": "ended",
 }
+IR_CODE_SEARCH_DENIED = "70"
 IR_CODE_SEARCH_CONFIRMED_BY = {
     "start": "running",
     "resume": "running",
@@ -662,8 +663,12 @@ def ir_code_search_default_response(self, NwkId, data):
     status = data[2:4]
     self.log.logging("CasaIA", "Log", "ir_code_search_default_response - %s status: 0x%s" % (NwkId, status), NwkId)
     _update_ir_code_search(self, NwkId, Status="accepted" if status == "00" else "refused", DefaultResponse=status)
-    if status == "00" and ir_code_search_state(self, NwkId).get("Action") in ("start", "resume"):
-        _update_ir_code_search(self, NwkId, Search="running")
+    state = ir_code_search_state(self, NwkId)
+    action = state.get("Action")
+    if status == "00" and action in IR_CODE_SEARCH_CONFIRMED_BY:
+        _update_ir_code_search(self, NwkId, Search=IR_CODE_SEARCH_CONFIRMED_BY[action])
+    elif status == IR_CODE_SEARCH_DENIED and action == "stop" and state.get("Search") == "running":
+        _update_ir_code_search(self, NwkId, Search="exited")
     _feed(self, NwkId, "search", "accepted" if status == "00" else "refused", "0b" + data)
 
 
