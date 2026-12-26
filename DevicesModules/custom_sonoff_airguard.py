@@ -11,7 +11,7 @@
 """
 Sonoff AirGuard TH (SNZB-02DR2): show the temperature and humidity of up to two rooms on its screen.
 
-RemoteRoom1 and RemoteRoom2 hold the room numbers, the sensors of a room being those with the same
+RemoteRoom1 and RemoteRoom2 hold the room names or numbers, the sensors of a room being those with the same
 SensorRoom (Modules/room_sensor.py). The AirGuard sleeps, so the values are written when it is heard,
 at most every RemoteRoomFreq seconds.
 
@@ -32,7 +32,7 @@ from DevicesModules.custom_sonoff import (SONOFF_CLUSTER_ID,
 from Modules.basicOutputs import read_attribute, write_attribute
 from Modules.room_sensor import (HUMIDITY_CLUSTER, TEMPERATURE_CLUSTER,
                                  check_room_param, get_room_measure,
-                                 room_number)
+                                 room_id)
 from Modules.zigateConsts import ZIGATE_EP
 
 AIRGUARD_MODEL = "SNZB-02DR2"
@@ -72,7 +72,7 @@ def airguard_update_remote_rooms(self, nwkid):
     ieee = device.get("IEEE")
 
     freq = _update_period(params.get(REMOTE_ROOM_FREQ_PARAM, REMOTE_ROOM_DEFAULT_FREQ))
-    rooms = [room_number(params.get(param)) for param in REMOTE_ROOM_PARAMS] if freq else []
+    rooms = [room_id(params.get(param)) for param in REMOTE_ROOM_PARAMS] if freq else []
     bound = _last_written_status(device) not in (None, STATUS_UNBOUND)
     if not any(rooms) and not bound:
         return
@@ -184,11 +184,11 @@ def _remote_room_setter(param):
 SONOFF_AIRGUARD_DEVICE_PARAMETERS = {
     "RemoteRoom1": {
         "callable": _remote_room_setter("RemoteRoom1"),
-        "description": "SNZB-02DR2: room shown as first remote source, the SensorRoom number of its sensor (0 = none)",
+        "description": "SNZB-02DR2: room shown as first remote source, the SensorRoom of its sensor (0 = none)",
     },
     "RemoteRoom2": {
         "callable": _remote_room_setter("RemoteRoom2"),
-        "description": "SNZB-02DR2: room shown as second remote source, the SensorRoom number of its sensor (0 = none)",
+        "description": "SNZB-02DR2: room shown as second remote source, the SensorRoom of its sensor (0 = none)",
     },
     REMOTE_ROOM_FREQ_PARAM: {
         "callable": _remote_room_setter(REMOTE_ROOM_FREQ_PARAM),
