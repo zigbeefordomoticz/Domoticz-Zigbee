@@ -18,7 +18,8 @@ at most every RemoteRoomFreq seconds.
 fc11 attributes, from zigbee-herdsman-converters src/devices/sonoff.ts "SNZB-02DR2" (firmware 1.0.5):
 - 0x600e uint8, remote source status: 0 unbound, 1 using, 2 offline
 - 0x601e ARRAY(uint8): 01 01 00 03, length, item count, then for each item: type (0 temperature,
-  1 humidity), source (0-1), state (1 online, 2 offline), value length, value (int16 LE, hundredths).
+  1 humidity), source (0-1), state (0 unbound, 1 online, 2 offline), value length, value (int16 LE,
+  hundredths). An item left out keeps its last value on the screen: the four are always sent.
   Refused as long as 0x600e is unbound, hence written second.
 """
 
@@ -42,7 +43,7 @@ AIRGUARD_MIN_FIRMWARE = (1, 0, 5)
 REMOTE_STATUS_ATTRIBUTE = "600e"
 REMOTE_ITEMS_ATTRIBUTE = "601e"
 STATUS_UNBOUND, STATUS_USING, STATUS_OFFLINE = "00", "01", "02"
-ITEM_ONLINE, ITEM_OFFLINE = 0x01, 0x02
+ITEM_UNBOUND, ITEM_ONLINE, ITEM_OFFLINE = 0x00, 0x01, 0x02
 
 REMOTE_ROOM_PARAMS = ("RemoteRoom1", "RemoteRoom2")
 REMOTE_ROOM_FREQ_PARAM = "RemoteRoomFreq"
@@ -92,8 +93,7 @@ def airguard_update_remote_rooms(self, nwkid):
 
     items = []
     for source, room in enumerate(rooms):
-        if room:
-            items += _source_items(self, nwkid, source, room)
+        items += _source_items(self, nwkid, source, room)
     online = any(state == ITEM_ONLINE for _, _, state, _ in items)
     self.log.logging("Sonoff", "Debug", "airguard_update_remote_rooms - %s rooms: %s items: %s" % (nwkid, rooms, items), nwkid)
 
@@ -117,10 +117,12 @@ def remote_items_elements(items):
 
 
 def _source_items(self, nwkid, source, room):
+    """ One item per measure: what the room does not measure is unbound, which clears it from the screen """
     items = []
     for item_type, (cluster, minimum, maximum) in REMOTE_MEASURES.items():
         known, value = get_room_measure(self, room, cluster, exclude=nwkid)
         if not known:
+            items.append((item_type, source, ITEM_UNBOUND, None))
             continue
         if value is None or not minimum <= value <= maximum:
             items.append((item_type, source, ITEM_OFFLINE, None))
@@ -128,8 +130,10 @@ def _source_items(self, nwkid, source, room):
         if cluster == HUMIDITY_CLUSTER:
             value = min(value, REMOTE_HUMIDITY_MAX)
         items.append((item_type, source, ITEM_ONLINE, round(value * 100)))
-    # A room without any sensor: do not leave its last value on the screen
-    return items or [(0x00, source, ITEM_OFFLINE, None)]
+    if room and all(state == ITEM_UNBOUND for _, _, state, _ in items):
+        # A room without any sensor: shown as offline ("---") rather than hidden, to be noticed
+        items[0] = (0x00, source, ITEM_OFFLINE, None)
+    return items
 
 
 def _write_fc11(self, nwkid, attribute, data_type, data):
