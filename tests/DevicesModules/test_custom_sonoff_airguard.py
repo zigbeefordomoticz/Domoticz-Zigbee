@@ -113,11 +113,20 @@ def _array(content):
     return "20" + (len(content) // 2).to_bytes(2, "little").hex() + content
 
 
+# An item left out of 0x601e keeps its last value on the screen: the four are always sent
+T1_UNBOUND, H1_UNBOUND, T2_UNBOUND, H2_UNBOUND = "00000000", "01000000", "00010000", "01010000"
+
+
+def _items(*items):
+    content = "%02x" % len(items) + "".join(items)
+    return _array("01010003" + "%02x" % (len(content) // 2) + content)
+
+
 def test_one_room_status_first_then_items(airguard, make_plugin):
     plugin = make_plugin({"RemoteRoom1": 1}, s1=_sensor(1, 23.45, 51.2))
     assert _awake(airguard, plugin) == [
         ("600e", "20", "01"),
-        ("601e", "48", _array("01010003" + "0d" + "02" + "00000102" + "2909" + "01000102" + "0014")),
+        ("601e", "48", _items("00000102" + "2909", "01000102" + "0014", T2_UNBOUND, H2_UNBOUND)),
     ]
 
 
@@ -136,22 +145,36 @@ def test_room_name_gives_the_same_writes_as_a_number(airguard, make_plugin):
 
 def test_two_rooms_and_a_negative_temperature(airguard, make_plugin):
     plugin = make_plugin({"RemoteRoom1": 1, "RemoteRoom2": "2"}, s1=_sensor(1, 20), s2=_sensor(2, -5.5))
-    assert _awake(airguard, plugin)[1][2] == _array("01010003" + "0d" + "02" + "00000102" + "d007" + "00010102" + "dafd")
+    assert _awake(airguard, plugin)[1][2] == _items("00000102" + "d007", H1_UNBOUND, "00010102" + "dafd", H2_UNBOUND)
+
+
+def test_removed_room_is_cleared_from_the_screen(airguard, make_plugin):
+    params = {"RemoteRoom1": "ext", "RemoteRoom2": "cave"}
+    plugin = make_plugin(params, s1=_sensor("ext", 10.7), s2=_sensor("cave", 13.2, 79.8))
+    assert _awake(airguard, plugin)[1][2] == _items("00000102" + "2e04", H1_UNBOUND, "00010102" + "2805", "01010102" + "2c1f")
+    del params["RemoteRoom2"]
+    airguard._last_update.clear()
+    assert _awake(airguard, plugin)[1][2] == _items("00000102" + "2e04", H1_UNBOUND, T2_UNBOUND, H2_UNBOUND)
+
+
+def test_room_without_sensor_is_offline_and_its_humidity_cleared(airguard, make_plugin):
+    plugin = make_plugin({"RemoteRoom1": "ext", "RemoteRoom2": "typo"}, s1=_sensor("ext", 10.7))
+    assert _awake(airguard, plugin)[1][2] == _items("00000102" + "2e04", H1_UNBOUND, "00010200", H2_UNBOUND)
 
 
 def test_full_humidity_is_limited_to_what_the_screen_shows(airguard, make_plugin):
     plugin = make_plugin({"RemoteRoom1": 1}, s1=_sensor(1, humi=100))
-    assert _awake(airguard, plugin)[1][2] == _array("01010003" + "07" + "01" + "01000102" + (9990).to_bytes(2, "little").hex())
+    assert _awake(airguard, plugin)[1][2] == _items(T1_UNBOUND, "01000102" + (9990).to_bytes(2, "little").hex(), T2_UNBOUND, H2_UNBOUND)
 
 
 def test_silent_sensor_is_offline_beside_a_live_one(airguard, make_plugin):
     plugin = make_plugin({"RemoteRoom1": 1, "RemoteRoom2": 2}, s1=_sensor(1, 20.0), s2=_sensor(2, 21.0, age=86400))
-    assert _awake(airguard, plugin)[1][2] == _array("01010003" + "0b" + "02" + "00000102" + "d007" + "00010200")
+    assert _awake(airguard, plugin)[1][2] == _items("00000102" + "d007", H1_UNBOUND, "00010200", H2_UNBOUND)
 
 
 def test_temperature_out_of_the_accepted_range_is_offline(airguard, make_plugin):
     plugin = make_plugin({"RemoteRoom1": 1}, s1=_sensor(1, -25.0, 80.0))
-    assert _awake(airguard, plugin)[1][2] == _array("01010003" + "0b" + "02" + "00000200" + "01000102" + "401f")
+    assert _awake(airguard, plugin)[1][2] == _items("00000200", "01000102" + "401f", T2_UNBOUND, H2_UNBOUND)
 
 
 @pytest.mark.parametrize("sensors", [{"s1": _sensor(1, 20.0, age=86400)}, {}])
