@@ -127,6 +127,13 @@ def test_array_goes_out_unchanged_on_the_wire(airguard, make_plugin):
     assert decode_endian_data(data, "48") == data
 
 
+def test_room_name_gives_the_same_writes_as_a_number(airguard, make_plugin):
+    by_name = _awake(airguard, make_plugin({"RemoteRoom1": "bedroom"}, s1=_sensor("Bedroom", 23.45, 51.2)))
+    airguard._last_update.clear()
+    assert len(by_name) == 2
+    assert by_name == _awake(airguard, make_plugin({"RemoteRoom1": 1}, s1=_sensor(1, 23.45, 51.2)))
+
+
 def test_two_rooms_and_a_negative_temperature(airguard, make_plugin):
     plugin = make_plugin({"RemoteRoom1": 1, "RemoteRoom2": "2"}, s1=_sensor(1, 20), s2=_sensor(2, -5.5))
     assert _awake(airguard, plugin)[1][2] == _array("01010003" + "0d" + "02" + "00000102" + "d007" + "00010102" + "dafd")

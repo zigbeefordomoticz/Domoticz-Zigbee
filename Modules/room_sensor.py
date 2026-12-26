@@ -11,11 +11,13 @@
 """
 Room sensors: which sensors measure a room, and what they measure.
 
-A sensor belongs to a room when its "SensorRoom" Param holds the room number (1 or above,
-0 = no room). A device which needs the temperature or the humidity of a room asks for it here.
+A sensor belongs to a room when its "SensorRoom" Param holds the name or the number of the room
+(0 = no room). A device which needs the temperature or the humidity of a room asks for it here.
 """
 
+import re
 import time
+import unicodedata
 
 SENSOR_ROOM_PARAM = "SensorRoom"
 
@@ -30,31 +32,39 @@ PLAUSIBLE_VALUES = {TEMPERATURE_CLUSTER: (-100, 200), HUMIDITY_CLUSTER: (0, 100)
 # Sensors commonly report every hour at the latest: allow two missed reports.
 ROOM_SENSOR_MAX_AGE = 3 * 3600
 
+_NUMBER = re.compile(r"[+-]?[0-9]+(\.[0-9]+)?")
 
-def room_number(value):
-    """ Room number of a Param value, 0 (no room) when it is not a whole number above 0 """
-    if isinstance(value, bool):
-        return 0
-    try:
-        room = int(value)
-    except (TypeError, ValueError, OverflowError):
-        return 0
-    return room if room > 0 and room == _as_number(value) else 0
+
+def room_id(value):
+    """
+    Room given by a Param value, as a text to compare: a name, or a whole number above 0.
+
+    Neither the case nor the extra spaces of a name count, and 1 is the same room as "1".
+    "" when there is no room: 0, an empty text or a value which cannot be a room.
+    """
+    if isinstance(value, str):
+        name = " ".join(unicodedata.normalize("NFC", value).split()).casefold()
+        if not _NUMBER.fullmatch(name):
+            return name
+        value = float(name)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return ""
+    return str(int(value)) if 0 < value < float("inf") and value == int(value) else ""
 
 
 def check_room_param(self, nwkid, param, value):
-    """ Log an Error for a room Param which is neither a room number nor 0 """
-    if room_number(value) or (not isinstance(value, bool) and _as_number(value) == 0):
+    """ Log an Error for a room Param which is neither a room nor 0 or empty (no room) """
+    if room_id(value) or (not isinstance(value, bool) and _as_number(value) == 0) or (isinstance(value, str) and not value.strip()):
         return True
     self.log.logging(
-        "DeviceParameter", "Error", "%s invalid value %s, expected a room number (0 = no room)" % (param, value),
+        "DeviceParameter", "Error", "%s invalid value %s, expected a room name or number (0 = no room)" % (param, value),
         nwkid, {"Error code": "ROOM-01", "Param": param, "Value": value})
     return False
 
 
 def get_room_measure(self, room, cluster, exclude=None, max_age=ROOM_SENSOR_MAX_AGE):
     """
-    Average of a measure over the sensors of a room.
+    Average of a measure over the sensors of a room, given by its name or number.
 
     Thermostats are left out: they store their own temperature, measured on the radiator, as 0402.
     So are the sensors not heard for max_age seconds.
@@ -63,6 +73,7 @@ def get_room_measure(self, room, cluster, exclude=None, max_age=ROOM_SENSOR_MAX_
         (known, value): known tells if the room has a sensor for this measure, value is the average
         (°C or %RH), or None when no sensor has a recent one.
     """
+    room = room_id(room)
     if not room:
         return False, None
 
@@ -70,7 +81,7 @@ def get_room_measure(self, room, cluster, exclude=None, max_age=ROOM_SENSOR_MAX_
     values = []
     now = time.time()
     for nwkid, device in list(self.ListOfDevices.items()):
-        if nwkid == exclude or room_number((device.get("Param") or {}).get(SENSOR_ROOM_PARAM)) != room:
+        if nwkid == exclude or room_id((device.get("Param") or {}).get(SENSOR_ROOM_PARAM)) != room:
             continue
         value = _device_measure(device, cluster)
         if value is None:
@@ -112,6 +123,6 @@ def _sensor_room(self, nwkid, value):
 ROOM_SENSOR_DEVICE_PARAMETERS = {
     SENSOR_ROOM_PARAM: {
         "callable": _sensor_room,
-        "description": "Number of the room this sensor measures (0 = none). Devices set to the same room use its temperature and humidity",
+        "description": "Name or number of the room this sensor measures (0 = none). Devices set to the same room use its temperature and humidity",
     },
 }

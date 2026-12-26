@@ -10,7 +10,7 @@ import pytest
 
 from Modules.room_sensor import (HUMIDITY_CLUSTER, ROOM_SENSOR_MAX_AGE,
                                  TEMPERATURE_CLUSTER, check_room_param,
-                                 get_room_measure, room_number)
+                                 get_room_measure, room_id)
 
 
 def _sensor(room, temp=None, humi=None, age=60, **clusters):
@@ -30,14 +30,17 @@ def _plugin(**devices):
 
 
 @pytest.mark.parametrize("value, expected", [
-    (1, 1), ("2", 2), (3.0, 3),
-    (0, 0), ("0", 0), (-1, 0), (1.5, 0), (True, 0), (None, 0), ("", 0), ("kitchen", 0), ({}, 0), (float("inf"), 0),
+    (1, "1"), ("2", "2"), (3.0, "3"), ("3.0", "3"), (" 4 ", "4"),
+    ("kitchen", "kitchen"), ("  Living   Room ", "living room"), ("Chambre d'amis", "chambre d'amis"), ("Room 1", "room 1"),
+    ("V\u00e9randa", "v\u00e9randa"), ("Ve\u0301randa", "v\u00e9randa"), ("nan", "nan"),
+    (0, ""), ("0", ""), (-1, ""), ("-1", ""), (1.5, ""), (True, ""), (None, ""), ("", ""), ("  ", ""), ({}, ""),
+    (float("inf"), ""), (float("nan"), ""),
 ])
-def test_room_number(value, expected):
-    assert room_number(value) == expected
+def test_room_id(value, expected):
+    assert room_id(value) == expected
 
 
-@pytest.mark.parametrize("value, errors", [(1, 0), (0, 0), ("0", 0), ("kitchen", 1), (-1, 1), (True, 1)])
+@pytest.mark.parametrize("value, errors", [(1, 0), (0, 0), ("0", 0), ("", 0), ("kitchen", 0), (-1, 1), ("1.5", 1), (True, 1), ({}, 1)])
 def test_check_room_param_reports_a_bad_value(value, errors):
     self = _plugin()
     assert check_room_param(self, "1234", "SensorRoom", value) is (errors == 0)
@@ -57,6 +60,12 @@ def test_only_the_sensors_of_the_room():
     assert get_room_measure(self, 1, TEMPERATURE_CLUSTER) == (True, 20.0)
     assert get_room_measure(self, 2, HUMIDITY_CLUSTER) == (True, 80.0)
     assert get_room_measure(self, 3, TEMPERATURE_CLUSTER) == (False, None)
+
+
+def test_room_given_by_its_name():
+    self = _plugin(a=_sensor("Living room", 20.0), b=_sensor("living  Room ", 22.0), c=_sensor("Bedroom", 10.0), d=_sensor(1, 5.0))
+    assert get_room_measure(self, "LIVING ROOM", TEMPERATURE_CLUSTER) == (True, 21.0)
+    assert get_room_measure(self, "Garden", TEMPERATURE_CLUSTER) == (False, None)
 
 
 def test_true_average_of_three_sensors():
