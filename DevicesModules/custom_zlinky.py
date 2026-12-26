@@ -373,7 +373,7 @@ def zlinky_cluster_electrical_measurement(self, domoticz_devices, nwkid, ep, clu
             store_ZLinky_infos( self, nwkid, 'ERQ4', value)
 
     elif attribut == "050b":  # Active Power
-        self.log.logging([ "ZLinky", "Cluster"], "Debug", "zlinky_cluster_electrical_measurement %s - %s/%s Power %s" % (cluster, nwkid, ep, value))
+        self.log.logging([ "ZLinky", "Cluster"], "Debug", "zlinky_cluster_electrical_measurement %s - %s/%s Power %s" % (cluster, nwkid, ep, value), nwkid)
         checkAndStoreAttributeValue(self, nwkid, ep, cluster, attribut, value)
         MajDomoDevice(self, domoticz_devices, nwkid, ep, cluster, str(value))
         store_ZLinky_infos( self, nwkid, 'CCASN', value)
@@ -382,7 +382,7 @@ def zlinky_cluster_electrical_measurement(self, domoticz_devices, nwkid, ep, clu
         store_ZLinky_infos( self, nwkid, 'CCASN-1',value)
 
     elif attribut in ("0505", "0905", "0a05"):  # RMS Voltage
-        self.log.logging([ "ZLinky", "Cluster"], "Debug", "zlinky_cluster_electrical_measurement %s - %s/%s Voltage %s" % (cluster, nwkid, ep, value))
+        self.log.logging([ "ZLinky", "Cluster"], "Debug", "zlinky_cluster_electrical_measurement %s - %s/%s Voltage %s" % (cluster, nwkid, ep, value), nwkid)
         if value == 0xFFFF:
             return
         checkAndStoreAttributeValue(self, nwkid, ep, cluster, attribut, value)
@@ -787,18 +787,18 @@ def zlinky_cluster_lixee_private(self, domoticz_devices, nwkid, ep, cluster, att
 
     elif attribut == "0217":
         # Standard : STGE
-        self.log.logging( "ZLinky", "Log", "STGE raw Value: %s" % ( value ))
+        self.log.logging( "ZLinky", "Log", "STGE raw Value: %s" % ( value ), nwkid)
         if isinstance(value,str):
             stge = value
         else:
             try:
                 stge = binascii.unhexlify( value ).decode("utf-8")
-                self.log.logging( "ZLinky", "Log", "STGE unhexlify Value: %s/%s" % ( value, stge ))
+                self.log.logging( "ZLinky", "Log", "STGE unhexlify Value: %s/%s" % ( value, stge ), nwkid)
             except Exception as e:
-                self.log.logging( "ZLinky", "Log", "STGE Value: %s" % ( value ))
+                self.log.logging( "ZLinky", "Log", "STGE Value: %s" % ( value ), nwkid)
                 stge = value
 
-        self.log.logging( "ZLinky", "Log", "STGE decoded %s : %s" % ( stge, decode_STGE( stge ) ))
+        self.log.logging( "ZLinky", "Log", "STGE decoded %s : %s" % ( stge, decode_STGE( stge ) ), nwkid)
         store_ZLinky_infos( self, nwkid, "STGE", decode_STGE( stge ))
         checkAndStoreAttributeValue(self, nwkid, ep, cluster, attribut, stge)
         
@@ -866,7 +866,7 @@ def zlinky_cluster_lixee_private(self, domoticz_devices, nwkid, ep, cluster, att
         
 def process_tomorrow_color(self, domoticz_devices, nwkid):
 
-    self.log.logging( "ZLinky", "Log", f"process_tomorrow_color {nwkid}")
+    self.log.logging( "ZLinky", "Log", f"process_tomorrow_color {nwkid}", nwkid)
     
     # We have receive a STGE info, let's check if the Color has been updated, in that case troger an update
     zlinky_infosstge_infos = self.ListOfDevices[ nwkid].get("ZLinky",{}).get("STGE")
@@ -880,8 +880,8 @@ def process_tomorrow_color(self, domoticz_devices, nwkid):
     couleur_du_jour = zlinky_infosstge_infos.get("couleur_jour")
     couleur_lendemain = zlinky_infosstge_infos.get("couleur_demain")
     
-    self.log.logging( "ZLinky", "Log", f"process_tomorrow_color {nwkid} Jour: {couleur_du_jour} Demain: {couleur_lendemain}")
-    self.log.logging( "ZLinky", "Log", f"process_tomorrow_color {nwkid} Preavis: {preavis_pointe_mobile} Pointe: {pointe_mobile}")
+    self.log.logging( "ZLinky", "Log", f"process_tomorrow_color {nwkid} Jour: {couleur_du_jour} Demain: {couleur_lendemain}", nwkid)
+    self.log.logging( "ZLinky", "Log", f"process_tomorrow_color {nwkid} Preavis: {preavis_pointe_mobile} Pointe: {pointe_mobile}", nwkid)
 
     if couleur_lendemain is None:
         MajDomoDevice(self, domoticz_devices, nwkid, "01", "0009", "00|No information", Attribute_="0001")

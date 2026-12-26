@@ -91,7 +91,7 @@ def sensor_type( self, Devices, NwkId, Ep, value, dp, datatype, data, dps_mappin
     
     # we will overwrite the end point as, we have to force the domo update on a specific ep.add()
     domo_ep = dps_mapping_item.get("domo_ep", Ep)
-    self.log.logging("Tuya0601", "Debug", "                - Ep to be used for domo update %s" %domo_ep) 
+    self.log.logging("Tuya0601", "Debug", "                - Ep to be used for domo update %s" %domo_ep, NwkId) 
   
     divisor = dps_mapping_item.get("domo_divisor", 1)
     value /= divisor
@@ -107,7 +107,7 @@ def sensor_type( self, Devices, NwkId, Ep, value, dp, datatype, data, dps_mappin
 
 def ts0601_actuator( self, NwkId, command, value=None, ep=None):
     self.log.logging("Tuya0601", "Debug", "ts0601_actuator - requesting %s %s" %(
-        command, value))
+        command, value), NwkId)
 
     model_name = self.ListOfDevices[ NwkId ]["Model"] if "Model" in self.ListOfDevices[ NwkId ] else None
     if model_name is None:
@@ -116,28 +116,28 @@ def ts0601_actuator( self, NwkId, command, value=None, ep=None):
     dps_mapping = ts0601_extract_data_point_infos( self, model_name) 
     if dps_mapping is None:
         self.log.logging("Tuya0601", "Error", "ts0601_actuator - No DPS stanza in config file for %s %s %s" %(
-            NwkId, model_name, command))
+            NwkId, model_name, command), NwkId)
         return False
     
     if command not in DP_ACTION_FUNCTION and command not in TS0601_COMMANDS:
-        self.log.logging("Tuya0601", "Error", "ts0601_actuator - unknow command %s in core plugin" % command)
+        self.log.logging("Tuya0601", "Error", "ts0601_actuator - unknow command %s in core plugin" % command, NwkId)
         return False
     
     # Check if we have the command via a TS0601_DP
     str_dp = ts0601_actuator_dp( command, dps_mapping, ep=ep)
     if str_dp is None:
-        self.log.logging("Tuya0601", "Error", "ts0601_actuator - unknow command %s in config file" % command)
+        self.log.logging("Tuya0601", "Error", "ts0601_actuator - unknow command %s in config file" % command, NwkId)
         return False
 
     if "action_Exp" in dps_mapping[ str_dp ]:
         # Correct Value to proper format
         value = evaluate_expression_with_data(self, NwkId, dps_mapping[ str_dp ]["action_Exp"], value)
-        self.log.logging("Tuya0601", "Debug", "      corrected value: %s" % ( value ))
+        self.log.logging("Tuya0601", "Debug", "      corrected value: %s" % ( value ), NwkId)
 
     dp = int(str_dp, 16)
 
     self.log.logging("Tuya0601", "Debug", "ts0601_actuator - requesting %s %s %s" %(
-        command, dp, value))
+        command, dp, value), NwkId)
 
     if command in TS0601_COMMANDS and isinstance(TS0601_COMMANDS[ command ], (list, tuple)):
         dt = TS0601_COMMANDS[ command ][1]
@@ -219,7 +219,7 @@ def evaluate_expression_with_data(self, nwkid, expression, value):
     """
 
     if "__" in expression:
-        self.log.logging("ZclClusters", "Error", "evaluate_expression_with_data - NwkId: %s Forbidden expression %s" % (nwkid, expression))
+        self.log.logging("ZclClusters", "Error", "evaluate_expression_with_data - NwkId: %s Forbidden expression %s" % (nwkid, expression), nwkid)
         return value
 
     try:
@@ -243,7 +243,7 @@ def evaluate_expression_with_data(self, nwkid, expression, value):
             "ZclClusters",
             "Error",
             "evaluate_expression_with_data - NwkId: %s Invalid formula '%s' with value %s (%s)"
-            % (nwkid, expression, value, e),
+            % (nwkid, expression, value, e), nwkid,
         )
         
     return value
@@ -480,7 +480,7 @@ def ts0601_instant_power(self, Devices, nwkid, ep, value):
     signed_int = value
 
     rely_on_eval_expression = get_deviceconf_parameter_value( self, model_name, "RELY_ON_EVAL_EXP", return_default=False )
-    self.log.logging( "Tuya0601", "Debug", "ts0601_instant_power - Rely on Eval Exp : %s" %( rely_on_eval_expression))
+    self.log.logging( "Tuya0601", "Debug", "ts0601_instant_power - Rely on Eval Exp : %s" %( rely_on_eval_expression), nwkid)
 
     if not rely_on_eval_expression:
         signed_int = int( value )
@@ -494,7 +494,7 @@ def ts0601_instant_power(self, Devices, nwkid, ep, value):
         elif (signed_int & 0x00800000) != 0:  # Check the sign bit
             signed_int -= 0x01000000  # If negative, adjust to two's complement
 
-        self.log.logging( "Tuya0601", "Debug", "ts0601_instant_power - Instant Power Two's Complement result signed_int: %s" %signed_int)
+        self.log.logging( "Tuya0601", "Debug", "ts0601_instant_power - Instant Power Two's Complement result signed_int: %s" %signed_int, nwkid)
 
     checkAndStoreAttributeValue(self, nwkid, ep, "0702", "0400", signed_int)
     MajDomoDevice(self, Devices, nwkid, ep, "0702", signed_int)
@@ -516,14 +516,14 @@ def ts0601_trv7_system_mode(self, Devices, nwkid, ep, value):
         2: 0
     }
     if value > 2:
-        self.log.logging("Tuya0601", "Error", "ts0601_trv7_system_mode - After Nwkid: %s/%s Invalid SystemMode: %s" % (nwkid, ep, value))
+        self.log.logging("Tuya0601", "Error", "ts0601_trv7_system_mode - After Nwkid: %s/%s Invalid SystemMode: %s" % (nwkid, ep, value), nwkid)
         return
     
-    self.log.logging("Tuya0601", "Debug", "ts0601_trv7_system_mode - After Nwkid: %s/%s SystemMode: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_trv7_system_mode - After Nwkid: %s/%s SystemMode: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "SystemModel", value)
     if value not in DEVICE_WIDGET_MAP:
         self.log.logging("Tuya0601", "Error", "ts0601_trv7_system_mode - unexepected mode %s/%s mode: %s (%s)" %(
-            nwkid, ep, value, type(value))
+            nwkid, ep, value, type(value)), nwkid
         )
     widget_value = DEVICE_WIDGET_MAP[ value ]
     MajDomoDevice(self, Devices, nwkid, ep, "0201", widget_value, Attribute_="001c")
@@ -546,14 +546,14 @@ def ts0601_trv8_system_mode(self, Devices, nwkid, ep, value):
     # Holiday: 0x01
 
     if value > 4:
-        self.log.logging("Tuya0601", "Error", "ts0601_trv8_system_mode - After Nwkid: %s/%s Invalid SystemMode: %s" % (nwkid, ep, value))
+        self.log.logging("Tuya0601", "Error", "ts0601_trv8_system_mode - After Nwkid: %s/%s Invalid SystemMode: %s" % (nwkid, ep, value), nwkid)
         return
 
-    self.log.logging("Tuya0601", "Debug", "ts0601_trv8_system_mode - After Nwkid: %s/%s SystemMode: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_trv8_system_mode - After Nwkid: %s/%s SystemMode: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "SystemModel", value)
     if value not in WIDGET_BAB_1413Pro_E_RESPONSE:
         self.log.logging("Tuya0601", "Error", "ts0601_trv8_system_mode - unexepected mode %s/%s mode: %s (%s)" %(
-            nwkid, ep, value, type(value))
+            nwkid, ep, value, type(value)), nwkid
         )
     widget_value = WIDGET_BAB_1413Pro_E_RESPONSE[ value ]
     MajDomoDevice(self, Devices, nwkid, ep, "0201", widget_value, Attribute_="001c")
@@ -565,10 +565,10 @@ def ts0601_trv6_system_mode(self, Devices, nwkid, ep, value):
     # Widget 0: Off, 1: Auto, 2: Manual
     
     if value > 2:
-        self.log.logging("Tuya0601", "Error", "ts0601_trv6_system_mode - After Nwkid: %s/%s Invalid SystemMode: %s" % (nwkid, ep, value))
+        self.log.logging("Tuya0601", "Error", "ts0601_trv6_system_mode - After Nwkid: %s/%s Invalid SystemMode: %s" % (nwkid, ep, value), nwkid)
         return
     
-    self.log.logging("Tuya0601", "Debug", "ts0601_trv6_system_mode - After Nwkid: %s/%s SystemMode: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_trv6_system_mode - After Nwkid: %s/%s SystemMode: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "SystemModel", value)
    
     MajDomoDevice(self, Devices, nwkid, ep, "0201", value, Attribute_="001c")
@@ -576,19 +576,19 @@ def ts0601_trv6_system_mode(self, Devices, nwkid, ep, value):
 
 
 def ts0601_child_lock_mode(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_child_lock_mode - After Nwkid: %s/%s Child Lock Mode: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_child_lock_mode - After Nwkid: %s/%s Child Lock Mode: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "KeypadLockout", value)
     MajDomoDevice(self, Devices, nwkid, ep, "0204", value, Attribute_="0001")
 
 
 def ts0601_sirene_switch(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_sirene_switch - After Nwkid: %s/%s Alarm: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_sirene_switch - After Nwkid: %s/%s Alarm: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "Alarm", value)
     MajDomoDevice(self, Devices, nwkid, ep, "0006", value)
 
 
 def ts0601_tamper_switch(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_sirene_switch - After Nwkid: %s/%s Alarm: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_sirene_switch - After Nwkid: %s/%s Alarm: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "Alarm", value)
     MajDomoDevice(self, Devices, nwkid, ep, "0006", value)
 
@@ -599,59 +599,59 @@ def ts0601_sirene_level(self, Devices, nwkid, ep, value):
 
 
 def ts0601_sirene_duration(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_sirene_duration - After Nwkid: %s/%s Alarm: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_sirene_duration - After Nwkid: %s/%s Alarm: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "AlarmDuration", value)
 
 
 def ts0601_sirene_melody(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_sirene_melody - After Nwkid: %s/%s Alarm: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_sirene_melody - After Nwkid: %s/%s Alarm: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "AlarmMelody", value)
 
 
 def ts0601_setpoint(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_setpoint - After Nwkid: %s/%s Setpoint: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_setpoint - After Nwkid: %s/%s Setpoint: %s" % (nwkid, ep, value), nwkid)
     MajDomoDevice(self, Devices, nwkid, ep, "0201", value, Attribute_="0012")
-    checkAndStoreAttributeValue(self, nwkid, "01", "0201", "0012", value)
+    checkAndStoreAttributeValue(self, nwkid, "01", "0201", "0012", round(float(value), 2))
     store_tuya_attribute(self, nwkid, "SetPoint", value)
 
 
 def ts0601_heatingstatus(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_heatingstatus - After Nwkid: %s/%s HeatingStatus: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_heatingstatus - After Nwkid: %s/%s HeatingStatus: %s" % (nwkid, ep, value), nwkid)
     MajDomoDevice(self, Devices, nwkid, ep, "0201", value, Attribute_="0124")
     store_tuya_attribute(self, nwkid, "HeatingMode", value)
 
 
 def ts0601_valveposition(self, Devices, nwkid, ep, value):
-    self.log.logging( "Tuya0601", "Debug", "ts0601_valveposition - Nwkid: %s/%s Valve position: %s" % (nwkid, ep, value))
+    self.log.logging( "Tuya0601", "Debug", "ts0601_valveposition - Nwkid: %s/%s Valve position: %s" % (nwkid, ep, value), nwkid)
     MajDomoDevice(self, Devices, nwkid, ep, "0201", value, Attribute_="026d")
     store_tuya_attribute(self, nwkid, "ValvePosition", value)
 
 
 def ts0601_calibration(self, Devices, nwkid, ep, value):
-    self.log.logging( "Tuya0601", "Debug", "ts0601_calibration - Nwkid: %s/%s Calibration: %s" % (nwkid, ep, value))
+    self.log.logging( "Tuya0601", "Debug", "ts0601_calibration - Nwkid: %s/%s Calibration: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "Calibration", value)
 
 
 def ts0601_windowdetection(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "receive_windowdetection - Nwkid: %s/%s Window Open: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "receive_windowdetection - Nwkid: %s/%s Window Open: %s" % (nwkid, ep, value), nwkid)
     MajDomoDevice(self, Devices, nwkid, ep, "0500", value)
     store_tuya_attribute(self, nwkid, "OpenWindow", value)
 
 
 def ts0601_smoke_detection(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_smoke_detection - Nwkid: %s/%s Smoke State: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_smoke_detection - Nwkid: %s/%s Smoke State: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "SmokeState", value)
     MajDomoDevice(self, Devices, nwkid, ep, "0500", value)
 
 
 def ts0601_smoke_concentration(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_smoke_concentration - Nwkid: %s/%s Smoke Concentration: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_smoke_concentration - Nwkid: %s/%s Smoke Concentration: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "SmokePPM", value)
     MajDomoDevice(self, Devices, nwkid, ep, "042a", value)
 
 
 def ts0601_phMeter(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_phMeter - Nwkid: %s/%s ph meter: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_phMeter - Nwkid: %s/%s ph meter: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "PH", value)
     compensation = get_device_config_param( self, nwkid, "ph7Compensation") or 0
     value += compensation
@@ -659,7 +659,7 @@ def ts0601_phMeter(self, Devices, nwkid, ep, value):
 
 
 def ts0601_ec(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_ec - Nwkid: %s/%s EC: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_ec - Nwkid: %s/%s EC: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "Electric Conductivity", value)
     compensation = get_device_config_param( self, nwkid, "ecCompensation") or 0
     value += compensation
@@ -667,7 +667,7 @@ def ts0601_ec(self, Devices, nwkid, ep, value):
 
 
 def ts0601_orp(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_orp - Nwkid: %s/%s ORP: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_orp - Nwkid: %s/%s ORP: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "Oxydation Reduction Potential", value)
     compensation = get_device_config_param( self, nwkid, "orpCompensation") or 0
     value += compensation
@@ -676,45 +676,45 @@ def ts0601_orp(self, Devices, nwkid, ep, value):
 
 
 def ts0601_freeChlorine(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_freeChlorine - Nwkid: %s/%s Free Chlorine: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_freeChlorine - Nwkid: %s/%s Free Chlorine: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "Free chlorine", value)
     MajDomoDevice(self, Devices, nwkid, ep, "freeChlorine", value)
 
 
 def ts0601_salinity(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_salinity - Nwkid: %s/%s Salinity: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_salinity - Nwkid: %s/%s Salinity: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "Salinity", value)
     MajDomoDevice(self, Devices, nwkid, ep, "salinity", value)
 
 
 def ts0601_tds(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_tds - Nwkid: %s/%s Total Dissolved Solids: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_tds - Nwkid: %s/%s Total Dissolved Solids: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "Total Dissolved Solids", value)
     MajDomoDevice(self, Devices, nwkid, ep, "tds", value)
 
 
 def ts0601_phCalibration1(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_phCalibration1 - Nwkid: %s/%s phCalibration1: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_phCalibration1 - Nwkid: %s/%s phCalibration1: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "ph Calibration1", value)
 
 
 def ts0601_phCalibration2(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_phCalibration2 - Nwkid: %s/%s phCalibration2: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_phCalibration2 - Nwkid: %s/%s phCalibration2: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "ph Calibration2", value)
 
 
 def ts0601_ecCalibration(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_ecCalibration - Nwkid: %s/%s ecCalibration: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_ecCalibration - Nwkid: %s/%s ecCalibration: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "ec Calibration", value)
 
 
 def ts0601_orpCalibration(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_orpCalibration - Nwkid: %s/%s orpCalibration: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_orpCalibration - Nwkid: %s/%s orpCalibration: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "orp Calibration", value)
 
 
 def ts0601_water_consumption(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_water_consumption - Nwkid: %s/%s WaterConsumtpion: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_water_consumption - Nwkid: %s/%s WaterConsumtpion: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "WaterConsumtpion", value)
     # The counter will be treated with the divider which is defined in the parameters in the application settings 
     # (menu setup-settings, tab counters). 
@@ -726,7 +726,7 @@ def ts0601_water_consumption(self, Devices, nwkid, ep, value):
 
 
 def ts0601_sensor_irrigation_mode(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_sensor_irrigation_mode - Nwkid: %s/%s Mode: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_sensor_irrigation_mode - Nwkid: %s/%s Mode: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "Mode", value)
     MajDomoDevice(self, Devices, nwkid, ep, "0008", value)
 
@@ -735,7 +735,7 @@ def ts0601_curtain_state(self, Devices, nwkid, ep, value):
     # 0x02: Off
     # 0x01: Stop
     # 0x00: Open
-    self.log.logging("Tuya0601", "Debug", "ts0601_curtain_state - Nwkid: %s/%s State: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_curtain_state - Nwkid: %s/%s State: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "CurtainState", value)
     STATE_TO_BLIND = {
         0x00: "01",  # Open
@@ -747,36 +747,36 @@ def ts0601_curtain_state(self, Devices, nwkid, ep, value):
 
 
 def ts0601_curtain_level(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_curtain_level - Nwkid: %s/%s Level: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_curtain_level - Nwkid: %s/%s Level: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "CurtainLevel", value)
     
     # It is a bit odd, but MajDomoDevice on "0008" expects an analog value between 0 to 255, so we need to convert the % into analog on a scale of 255
     analog_value = (value * 255) // 100
-    self.log.logging("Tuya0601", "Debug", "ts0601_curtain_level - Nwkid: %s/%s Level: %s analog: %s" % (nwkid, ep, value, analog_value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_curtain_level - Nwkid: %s/%s Level: %s analog: %s" % (nwkid, ep, value, analog_value), nwkid)
     MajDomoDevice(self, Devices, nwkid, ep, "0008", analog_value)
 
 
 def ts0601_curtain_calibration(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_curtain_calibration - Nwkid: %s/%s Mode: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_curtain_calibration - Nwkid: %s/%s Mode: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "CurtainCalibrationMode", value)
 
 
 def ts0601_curtain_motor_steering(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_curtain_motor_steering - Nwkid: %s/%s Steering: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_curtain_motor_steering - Nwkid: %s/%s Steering: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "CurtainMotorSteering", value)
 
 
 def ts0601_cleaning_reminder(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_cleaning_reminder - Nwkid: %s/%s Level: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_cleaning_reminder - Nwkid: %s/%s Level: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "CleaningReminder", value)
-    self.log.logging("Tuya0601", "Debug", "ts0601_cleaning_reminder - Nwkid: %s/%s Level: %s analog: %s" % (nwkid, ep, value, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_cleaning_reminder - Nwkid: %s/%s Level: %s analog: %s" % (nwkid, ep, value, value), nwkid)
     MajDomoDevice(self, Devices, nwkid, ep, "0006", value)
 
 
 def ts0601_rain_intensity(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_rain_intensity - Nwkid: %s/%s Level: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_rain_intensity - Nwkid: %s/%s Level: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "RainIntensity", value)
-    self.log.logging("Tuya0601", "Debug", "ts0601_rain_intensity - Nwkid: %s/%s Level: %s analog: %s" % (nwkid, ep, value, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_rain_intensity - Nwkid: %s/%s Level: %s analog: %s" % (nwkid, ep, value, value), nwkid)
     MajDomoDevice(self, Devices, nwkid, ep, "RainIntensity", value)
 
 
@@ -827,13 +827,13 @@ def _ts0601_vibration_tilt(self, Devices, nwkid, ep, coord_x, coord_y, coord_z):
         coord_y (str or int): Acceleration component on Y-axis (hex string or int).
         coord_z (str or int): Acceleration component on Z-axis (hex string or int).
     """
-    self.log.logging("Tuya0601", "Debug", f"ts0601_vibration_tilt - Nwkid: {nwkid}/{ep} : {coord_x} {coord_y} {coord_z}")
+    self.log.logging("Tuya0601", "Debug", f"ts0601_vibration_tilt - Nwkid: {nwkid}/{ep} : {coord_x} {coord_y} {coord_z}", nwkid)
 
     tilt_angle_degrees = azimuthal_angle_degrees = magnitude = 0.0
 
     # Validate that all coordinates are present
     if coord_x is None or coord_y is None or coord_z is None:
-        self.log.logging("Tuya0601", "Debug", f"ts0601_vibration_tilt - Missing X or Y or Z for Nwkid: {nwkid}/{ep}")
+        self.log.logging("Tuya0601", "Debug", f"ts0601_vibration_tilt - Missing X or Y or Z for Nwkid: {nwkid}/{ep}", nwkid)
         return
 
     # Convert hex strings to integers if needed
@@ -864,7 +864,7 @@ def _ts0601_vibration_tilt(self, Devices, nwkid, ep, coord_x, coord_y, coord_z):
     self.log.logging(
         "Tuya0601", "Debug",
         f"ts0601_vibration_tilt - Nwkid: {nwkid}/{ep} X: {coord_x} Y: {coord_y} Z: {coord_z} "
-        f"Tilt Angle: {tilt_angle_degrees}° Azimuthal Angle: {azimuthal_angle_degrees} Magnitude: {magnitude}"
+        f"Tilt Angle: {tilt_angle_degrees}° Azimuthal Angle: {azimuthal_angle_degrees} Magnitude: {magnitude}", nwkid
     )
 
     store_tuya_attribute(self, nwkid, "VibrationTilt", tilt_angle_degrees)
@@ -879,67 +879,67 @@ def _ts0601_vibration_tilt(self, Devices, nwkid, ep, coord_x, coord_y, coord_z):
 
 
 def ts0601_liquid_state(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_liquid_state - Nwkid: %s/%s State: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_liquid_state - Nwkid: %s/%s State: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "liquid_state", value)
 
 
 def ts0601_liquid_depth(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_liquid_depth - Nwkid: %s/%s Depth: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_liquid_depth - Nwkid: %s/%s Depth: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "liquid_depth", value)
     MajDomoDevice(self, Devices, nwkid, ep, "LiquidDepth", value)
 
 
 def ts0601_param_liquid_max_set(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_param_liquid_max_set - Nwkid: %s/%s liquid_max_set: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_param_liquid_max_set - Nwkid: %s/%s liquid_max_set: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "liquid_max_set", value)
     _update_device_parameter(self, Devices, nwkid, "liquid_max_set", value)
 
 
 def ts0601_param_liquid_mini_set(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_pparam_liquid_mini_set - Nwkid: %s/%s liquid_mini_set: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_pparam_liquid_mini_set - Nwkid: %s/%s liquid_mini_set: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "liquid_mini_set", value)
     _update_device_parameter(self, Devices, nwkid, "liquid_mini_set", value)
 
 
 def ts0601_liquid_installation_height(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_liquid_installation_height - Nwkid: %s/%s installation_height: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_liquid_installation_height - Nwkid: %s/%s installation_height: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "liquid_installation_height", value)
     _update_device_parameter(self, Devices, nwkid, "liquid_installation_height", value)
 
 
 def ts0601_liquid_depth_max(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_liquid_depth_max - Nwkid: %s/%s liquid_depth_max: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_liquid_depth_max - Nwkid: %s/%s liquid_depth_max: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "liquid_depth_max", value)
     _update_device_parameter(self, Devices, nwkid, "liquid_depth_max", value)
 
 
 def ts0601_liquid_level_percent(self, Devices, nwkid, ep, value):
-    self.log.logging("Tuya0601", "Debug", "ts0601_liquid_level_percent - Nwkid: %s/%s liquid_level_percent: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_liquid_level_percent - Nwkid: %s/%s liquid_level_percent: %s" % (nwkid, ep, value), nwkid)
     store_tuya_attribute(self, nwkid, "liquid_level_percent", value)
     MajDomoDevice(self, Devices, nwkid, ep, "LiquidLevel", value)
 
 
 def _update_device_parameter(self, Devices, nwkid, parameter, value):
-    self.log.logging("Tuya0601", "Debug", "_update_device_parameter - Nwkid: %s/%s value: %s" % (nwkid, type(value), value))
+    self.log.logging("Tuya0601", "Debug", "_update_device_parameter - Nwkid: %s/%s value: %s" % (nwkid, type(value), value), nwkid)
 
     device = self.ListOfDevices.get(nwkid)
     if not device:
-        self.log.logging("Tuya0601", "Debug", f"_update_device_parameter - Unknown nwkid: {nwkid}")
+        self.log.logging("Tuya0601", "Debug", f"_update_device_parameter - Unknown nwkid: {nwkid}", nwkid)
         return
 
     param = device.get("Param")
     if not isinstance(param, dict):
-        self.log.logging("Tuya0601", "Debug", f"_update_device_parameter - 'Param' missing or invalid for nwkid: {nwkid}")
+        self.log.logging("Tuya0601", "Debug", f"_update_device_parameter - 'Param' missing or invalid for nwkid: {nwkid}", nwkid)
         return
 
     # Optional: validate value, e.g. if it must be a float:
     if not isinstance(value, (int, float)):
-        self.log.logging("Tuya0601", "Debug", f"_update_device_parameter - Invalid value type for nwkid: {nwkid}: {value}")
+        self.log.logging("Tuya0601", "Debug", f"_update_device_parameter - Invalid value type for nwkid: {nwkid}: {value}", nwkid)
         return
 
     # Update the parameter in the device's parameters
     prev_value = param.get(parameter)
-    self.log.logging("Tuya0601", "Debug", f"_update_device_parameter - nwkid: {nwkid}: from: {prev_value} to {value}")
+    self.log.logging("Tuya0601", "Debug", f"_update_device_parameter - nwkid: {nwkid}: from: {prev_value} to {value}", nwkid)
     param[ parameter ] = value
 
 
@@ -1023,12 +1023,12 @@ DP_SENSOR_FUNCTION = {
 
 
 def ts0601_tuya_cmd(self, NwkId, Ep, action, data):
-    self.log.logging("Tuya0601", "Debug", "ts0601_tuya_cmd - %s %s %s %s" % (NwkId, Ep, action, data))
+    self.log.logging("Tuya0601", "Debug", "ts0601_tuya_cmd - %s %s %s %s" % (NwkId, Ep, action, data), NwkId)
     
     cluster_frame = "11"
     sqn = get_and_inc_ZCL_SQN(self, NwkId)
 
-    self.log.logging("Tuya0601", "Debug", "ts0601_tuya_cmd - %s %s sqn: %s action: %s data: %s" % (NwkId, Ep, sqn, action, data))
+    self.log.logging("Tuya0601", "Debug", "ts0601_tuya_cmd - %s %s sqn: %s action: %s data: %s" % (NwkId, Ep, sqn, action, data), NwkId)
     tuya_cmd(self, NwkId, Ep, cluster_frame, sqn, "00", action, data)
 
 
@@ -1048,7 +1048,7 @@ def ts0601_tuya_action(self, NwkId, Ep, action, dp, dt, value):
         None
 
     """   
-    self.log.logging("Tuya0601", "Debug", "ts0601_tuya_action - %s %s/%s dp: %s dt: %s value: %s" % (action, NwkId, Ep, dp, dt, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_tuya_action - %s %s/%s dp: %s dt: %s value: %s" % (action, NwkId, Ep, dp, dt, value), NwkId)
     if value is None:
         return
 
@@ -1060,27 +1060,27 @@ def ts0601_tuya_action(self, NwkId, Ep, action, dp, dt, value):
 
     action = f"{dp:02x}{dt}"
     data = data_format % value
-    self.log.logging("Tuya0601", "Debug", "ts0601_tuya_action - %s %s/%s action: %s data: %s" %(action, NwkId, Ep, action, data))
+    self.log.logging("Tuya0601", "Debug", "ts0601_tuya_action - %s %s/%s action: %s data: %s" %(action, NwkId, Ep, action, data), NwkId)
     ts0601_tuya_cmd(self, NwkId, Ep, action, data)
 
 
 def ts0601_settings( self, NwkId, dps_mapping, param, value):
     """ Handle in a more generic way TS0601 settings, by extracting Data Type from the config """
 
-    self.log.logging(["Tuya0601", "DeviceParameter"], "Debug", f"ts0601_settings  {NwkId}")
+    self.log.logging(["Tuya0601", "DeviceParameter"], "Debug", f"ts0601_settings  {NwkId}", NwkId)
 
     for key, dps_value in dps_mapping.items():
-        self.log.logging(["Tuya0601", "DeviceParameter"], "Debug", f"ts0601_settings  {key}:{dps_value}")
+        self.log.logging(["Tuya0601", "DeviceParameter"], "Debug", f"ts0601_settings  {key}:{dps_value}", NwkId)
         if "action_type" in dps_value and dps_value["action_type"] == param:
             dt = dps_value[ "data_type"] if "data_type" in dps_value else None
             if dt:
                 dp = int( key, 16)
-                self.log.logging(["Tuya0601", "DeviceParameter"], "Debug", f"ts0601_settings  {param} {dp} {dt} {value}")
+                self.log.logging(["Tuya0601", "DeviceParameter"], "Debug", f"ts0601_settings  {param} {dp} {dt} {value}", NwkId)
                 ts0601_tuya_action(self, NwkId, "01", param, dp, dt, value)
                 return
 
     if param in TS0601_COMMANDS:
-        self.log.logging(["Tuya0601", "DeviceParameter"], "Debug", f"sanity_check_of_param  {param} {value}")
+        self.log.logging(["Tuya0601", "DeviceParameter"], "Debug", f"sanity_check_of_param  {param} {value}", NwkId)
         ts0601_actuator(self, NwkId, param, value)
 
 
@@ -1089,7 +1089,7 @@ def ts0601_action_setpoint(self, NwkId, Ep, dp, value):
     if value is None:
         return
 
-    self.log.logging("Tuya0601", "Debug", "ts0601_action_setpoint - %s Setpoint: %s" % (NwkId, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_action_setpoint - %s Setpoint: %s" % (NwkId, value), NwkId)
     
     action = "%02x02" % dp
     data = "%08x" % value
@@ -1100,7 +1100,7 @@ def ts0601_max_setpoint_temp( self, NwkId, Ep, dp, value=None):
     if value is None:
         return
 
-    self.log.logging("Tuya0601", "Debug", "ts0601_max_setpoint_temp - %s Max SetPoint: %s" % (NwkId, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_max_setpoint_temp - %s Max SetPoint: %s" % (NwkId, value), NwkId)
     action = "%02x02" % dp
     data = "%08x" % value
     ts0601_tuya_cmd(self, NwkId, Ep, action, data)
@@ -1110,7 +1110,7 @@ def ts0601_min_setpoint_temp( self, NwkId, Ep, dp, value=None):
     if value is None:
         return
 
-    self.log.logging("Tuya0601", "Debug", "ts0601_min_setpoint_temp - %s Min SetPoint: %s" % (NwkId, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_min_setpoint_temp - %s Min SetPoint: %s" % (NwkId, value), NwkId)
     action = "%02x02" % dp
     data = "%08x" % value
     ts0601_tuya_cmd(self, NwkId, Ep, action, data)
@@ -1120,7 +1120,7 @@ def ts0601_antiscale(self, NwkId, Ep, dp, value=None):
     if value is None:
         return
 
-    self.log.logging("Tuya0601", "Debug", "ts0601_antiscale - %s AntiScale Mode: %s" % (NwkId, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_antiscale - %s AntiScale Mode: %s" % (NwkId, value), NwkId)
     action = "%02x01" % dp
     data = "%02x" % value
     ts0601_tuya_cmd(self, NwkId, Ep, action, data)
@@ -1130,7 +1130,7 @@ def ts0601_antifrost(self, NwkId, Ep, dp, value=None):
     if value is None:
         return
 
-    self.log.logging("Tuya0601", "Debug", "ts0601_antifrost - %s AntiFrost Mode: %s" % (NwkId, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_antifrost - %s AntiFrost Mode: %s" % (NwkId, value), NwkId)
     action = "%02x01" % dp
     data = "%02x" % value
     ts0601_tuya_cmd(self, NwkId, Ep, action, data)
@@ -1138,7 +1138,7 @@ def ts0601_antifrost(self, NwkId, Ep, dp, value=None):
 
 def ts0601_action_calibration_legacy(self, NwkId, Ep, dp, calibration=None):
     
-    self.log.logging("Tuya0601", "Debug", "ts0601_action_calibration - %s Calibration: %s" % (NwkId, calibration))
+    self.log.logging("Tuya0601", "Debug", "ts0601_action_calibration - %s Calibration: %s" % (NwkId, calibration), NwkId)
 
     target_calibration = 0
     target_calibration = int(self.ListOfDevices[NwkId].get("Param", {}).get("Calibration", 0))
@@ -1155,7 +1155,7 @@ def ts0601_action_calibration_legacy(self, NwkId, Ep, dp, calibration=None):
 
 def ts0601_action_calibration_corrected(self, NwkId, Ep, dp, calibration=None):
 
-    self.log.logging("Tuya0601", "Debug", "ts0601_action_calibration_corrected - %s Calibration: %s" % (NwkId, calibration))
+    self.log.logging("Tuya0601", "Debug", "ts0601_action_calibration_corrected - %s Calibration: %s" % (NwkId, calibration), NwkId)
 
     target_calibration = int(self.ListOfDevices[NwkId].get("Param", {}).get("Calibration", 0))
     calibration = target_calibration if calibration is None else calibration
@@ -1169,7 +1169,7 @@ def ts0601_window_detection_mode( self, NwkId, Ep, dp, value=None):
     if value is None:
         return
 
-    self.log.logging("Tuya0601", "Debug", "ts0601_window_detection_mode - %s Window Detection mode: %s" % (NwkId, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_window_detection_mode - %s Window Detection mode: %s" % (NwkId, value), NwkId)
     action = "%02x01" % dp
     data = "%02x" % value
     ts0601_tuya_cmd(self, NwkId, Ep, action, data)
@@ -1178,7 +1178,7 @@ def ts0601_window_detection_mode( self, NwkId, Ep, dp, value=None):
 def ts0601_action_child_lock_mode( self, NwkId, Ep, dp, value=None):
     if value is None:
         return
-    self.log.logging("Tuya0601", "Debug", "ts0601_action_child_lock_mode - %s ChildLock mode: %s" % (NwkId, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_action_child_lock_mode - %s ChildLock mode: %s" % (NwkId, value), NwkId)
     action = "%02x01" % dp
     data = "%02x" % value
     ts0601_tuya_cmd(self, NwkId, Ep, action, data)
@@ -1188,7 +1188,7 @@ def ts0601_action_trv7_system_mode(self, NwkId, Ep, dp, value=None):
     if value is None:
         return
 
-    self.log.logging("Tuya0601", "Debug", "ts0601_action_trv7_system_mode - %s System mode: %s" % (NwkId, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_action_trv7_system_mode - %s System mode: %s" % (NwkId, value), NwkId)
     WIDGET_DEVICE_MAP = {
         1: 0,
         2: 1,
@@ -1196,7 +1196,7 @@ def ts0601_action_trv7_system_mode(self, NwkId, Ep, dp, value=None):
     }
     if value not in WIDGET_DEVICE_MAP:
         self.log.logging("Tuya0601", "Error", "ts0601_trv7_system_mode - unexepected mode %s/%s mode: %s (%s)" %(
-            NwkId, Ep, value, type(value))
+            NwkId, Ep, value, type(value)), NwkId
         )
     device_value = WIDGET_DEVICE_MAP[ value ]
    
@@ -1209,7 +1209,7 @@ def ts0601_action_trv6_system_mode(self, NwkId, Ep, dp, value=None):
     if value is None:
         return
 
-    self.log.logging("Tuya0601", "Debug", "ts0601_action_trv6_system_mode - %s System mode: %s" % (NwkId, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_action_trv6_system_mode - %s System mode: %s" % (NwkId, value), NwkId)
     WIDGET_DEVICE_MAP = {
         0: 2,
         1: 1,
@@ -1217,7 +1217,7 @@ def ts0601_action_trv6_system_mode(self, NwkId, Ep, dp, value=None):
     }
     if value not in WIDGET_DEVICE_MAP:
         self.log.logging("Tuya0601", "Error", "ts0601_action_trv6_system_mode - unexepected mode %s/%s mode: %s (%s)" %(
-            NwkId, Ep, value, type(value))
+            NwkId, Ep, value, type(value)), NwkId
         )
     device_value = WIDGET_DEVICE_MAP[ value ]
    
@@ -1244,7 +1244,7 @@ def ts0601_irrigation_mode(self, NwkId, Ep, dp, value=None):
         return
 
     self.log.logging("Tuya0601", "Debug", "ts0601_irrigation_mode - %s Switch Action: dp:%s value: %s" % (
-        NwkId, dp, value))
+        NwkId, dp, value), NwkId)
     device_value = value
 
     action = "%02x01" % dp  # Mode
@@ -1273,10 +1273,10 @@ def ts0601_action_trv8_system_mode(self, NwkId, Ep, dp, value=None):
     if value is None:
         return
 
-    self.log.logging("Tuya0601", "Debug", "ts0601_action_trv6bis_system_mode - %s System mode: %s" % (NwkId, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_action_trv6bis_system_mode - %s System mode: %s" % (NwkId, value), NwkId)
     if value not in WIDGET_BAB_1413Pro_E_COMMAND:
         self.log.logging("Tuya0601", "Error", "ts0601_action_trv6_system_mode - unexepected mode %s/%s mode: %s (%s)" %(
-            NwkId, Ep, value, type(value))
+            NwkId, Ep, value, type(value)), NwkId
         )
     device_value = WIDGET_BAB_1413Pro_E_COMMAND[ value ]
 
@@ -1290,7 +1290,7 @@ def ts0601_action_siren_switch(self, NwkId, Ep, dp, value=None):
         return
 
     self.log.logging("Tuya0601", "Debug", "ts0601_action_siren_switch - %s Switch Action: dp:%s value: %s" % (
-        NwkId, dp, value))
+        NwkId, dp, value), NwkId)
     device_value = value
    
     action = "%02x01" % dp  # Mode
@@ -1303,7 +1303,7 @@ def ts0601_tamper_siren_switch(self, NwkId, Ep, dp, value=None):
         return
 
     self.log.logging("Tuya0601", "Debug", "ts0601_tamper_siren_switch - %s Tamper Switch Action: dp:%s value: %s" % (
-        NwkId, dp, value))
+        NwkId, dp, value), NwkId)
     device_value = value
    
     action = "%02x01" % dp  # Mode
@@ -1316,7 +1316,7 @@ def ts0601_action_switch(self, NwkId, Ep, dp, value=None):
         return
 
     self.log.logging("Tuya0601", "Debug", "ts0601_action_switch - %s Switch Action: dp:%s value: %s" % (
-        NwkId, dp, value))
+        NwkId, dp, value), NwkId)
     device_value = value
 
     action = "%02x01" % dp  # State
@@ -1329,7 +1329,7 @@ def ts0601_irrigation_valve_target( self, NwkId, Ep, dp, value=None):
         return
 
     self.log.logging("Tuya0601", "Debug", "ts0601_irrigation_valve_target - %s Switch Action: dp:%s value: %s" % (
-        NwkId, dp, value))
+        NwkId, dp, value), NwkId)
 
     mode = get_tuya_attribute(self, NwkId, 'Mode')
     if mode:
@@ -1345,7 +1345,7 @@ def ts0601_solar_siren_alarm_melody( self, NwkId, Ep, dp, melody=None):
     if melody is None:
         return
     self.log.logging("Tuya0601", "Debug", "ts0601_solar_siren_alarm_melody - %s Switch Action: dp:%s value: %s" % (
-        NwkId, dp, melody))
+        NwkId, dp, melody), NwkId)
     if melody is None:
         return
     action = "%02x04" % dp  # I
@@ -1357,7 +1357,7 @@ def ts0601_solar_siren_alarm_mode( self, NwkId, Ep, dp, mode=None):
     if mode is None:
         return
     self.log.logging("Tuya0601", "Debug", "ts0601_solar_siren_alarm_mode - %s Switch Action: dp:%s value: %s" % (
-        NwkId, dp, mode))
+        NwkId, dp, mode), NwkId)
     if mode is None:
         return
     action = "%02x04" % dp  # I
@@ -1369,7 +1369,7 @@ def ts0601_solar_siren_alarm_duration( self, NwkId, Ep, dp, duration=None):
     if duration is None:
         return
     self.log.logging("Tuya0601", "Debug", "ts0601_solar_siren_alarm_duration - %s Switch Action: dp:%s value: %s" % (
-        NwkId, dp, duration))
+        NwkId, dp, duration), NwkId)
     action = "%02x02" % dp  # I
     data = "%08x" % (duration)
     ts0601_tuya_cmd(self, NwkId, Ep, action, data)
@@ -1379,7 +1379,7 @@ def ts0601_curtain_state_cmd( self, NwkId, Ep, dp, openclose=None):
     if openclose is None:
         return
     self.log.logging("Tuya0601", "Debug", "ts0601_curtain_state_cmd - %s Switch Action: dp:%s value: %s" % (
-        NwkId, dp, openclose))
+        NwkId, dp, openclose), NwkId)
     action = "%02x04" % dp  # I
     data = "%02x" % (openclose)
     ts0601_tuya_cmd(self, NwkId, Ep, action, data)
@@ -1389,7 +1389,7 @@ def ts0601_curtain_level_cmd( self, NwkId, Ep, dp, percent=None):
     if percent is None:
         return
     self.log.logging("Tuya0601", "Debug", "ts0601_curtain_level_cmd - %s Switch Action: dp:%s value: %s" % (
-        NwkId, dp, percent))
+        NwkId, dp, percent), NwkId)
     action = "%02x02" % dp  # I
     data = "%08x" % (percent)
     ts0601_tuya_cmd(self, NwkId, Ep, action, data)
@@ -1400,7 +1400,7 @@ def ts0601_curtain_calibration_cmd( self, NwkId, Ep, dp, mode=None):
     if mode is None:
         return
     self.log.logging("Tuya0601", "Debug", "ts0601_curtain_calibration_cmd - %ss dp:%s value: %s" % (
-        NwkId, dp, mode))
+        NwkId, dp, mode), NwkId)
     action = "%02x01" % dp  # I
     data = "%02x" % (mode)
     ts0601_tuya_cmd(self, NwkId, Ep, action, data)
@@ -1412,7 +1412,7 @@ def ts0601_curtain_motor_steering_cmd( self, NwkId, Ep, dp, mode=None):
     if mode is None:
         return
     self.log.logging("Tuya0601", "Debug", "ts0601_curtain_motor_steering_cmd - %s Switch Action: dp:%s value: %s" % (
-        NwkId, dp, mode))
+        NwkId, dp, mode), NwkId)
     action = "%02x02" % dp  # I
     data = "%08x" % (mode)
     ts0601_tuya_cmd(self, NwkId, Ep, action, data)
@@ -1429,7 +1429,7 @@ def ts0601_curtain_accurate_calibration_cmd( self, NwkId, Ep, dp, mode=None):
     if mode is None:
         return
     self.log.logging("Tuya0601", "Debug", "ts0601_curtain_accurate_calibration_cmd - %s Quick Calibration: dp:%s value: %s" % (
-        NwkId, dp, mode))
+        NwkId, dp, mode), NwkId)
     action = "%02x04" % dp  # I
     data = "%02x" % (mode)
     ts0601_tuya_cmd(self, NwkId, Ep, action, data)
@@ -1440,7 +1440,7 @@ def ts0601_curtain_quick_calibration_cmd( self, NwkId, Ep, dp, duration=None):
     if duration is None:
         return
     self.log.logging("Tuya0601", "Debug", "ts0601_curtain_quick_calibration_cmd - %s Quick Calibration: dp:%s value: %s" % (
-        NwkId, dp, duration))
+        NwkId, dp, duration), NwkId)
     action = "%02x04" % dp  # I
     data = "%02x" % (duration)
     ts0601_tuya_cmd(self, NwkId, Ep, action, data)
@@ -1453,7 +1453,7 @@ def ts0601_curtain_indicator_status(self, NwkId, Ep, dp, mode=None):
     if mode is None:
         return
     self.log.logging("Tuya0601", "Debug", "ts0601_curtain_indicator_status - %s Quick Calibration: dp:%s value: %s" % (
-        NwkId, dp, mode))
+        NwkId, dp, mode), NwkId)
     action = "%02x04" % dp  # I
     data = "%02x" % (mode)
     ts0601_tuya_cmd(self, NwkId, Ep, action, data)
@@ -1547,7 +1547,7 @@ def ts0601_action_vibration_sensitivity(self, nwkid, ep, dp, value=None):
 
 
 def ts0601_action_param_liquid_max_set(self, nwkid, ep, dp, value=None):
-    self.log.logging("Tuya0601", "Debug", "ts0601_action_param_liquid_max_set - Nwkid: %s/%s liquid_max_set: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_action_param_liquid_max_set - Nwkid: %s/%s liquid_max_set: %s" % (nwkid, ep, value), nwkid)
     if value == -1 or value is None:
         return
     action = "%02x02" %dp
@@ -1556,7 +1556,7 @@ def ts0601_action_param_liquid_max_set(self, nwkid, ep, dp, value=None):
 
 
 def ts0601_action_param_liquid_mini_set(self, nwkid, ep, dp, value=None):
-    self.log.logging("Tuya0601", "Debug", "ts0601_action_param_liquid_mini_set - Nwkid: %s/%s liquid_mini_set: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_action_param_liquid_mini_set - Nwkid: %s/%s liquid_mini_set: %s" % (nwkid, ep, value), nwkid)
     if value == -1 or value is None:
         return
     action = "%02x02" %dp
@@ -1565,7 +1565,7 @@ def ts0601_action_param_liquid_mini_set(self, nwkid, ep, dp, value=None):
 
 
 def ts0601_action_liquid_installation_height(self, nwkid, ep, dp, value=None):
-    self.log.logging("Tuya0601", "Debug", "ts0601_action_liquid_installation_height - Nwkid: %s/%s installation_height: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_action_liquid_installation_height - Nwkid: %s/%s installation_height: %s" % (nwkid, ep, value), nwkid)
     if value == -1 or value is None:
         return
     action = "%02x02" %dp
@@ -1574,7 +1574,7 @@ def ts0601_action_liquid_installation_height(self, nwkid, ep, dp, value=None):
 
 
 def ts0601_action_liquid_depth_max(self, nwkid, ep, dp, value=None):
-    self.log.logging("Tuya0601", "Debug", "ts0601_action_liquid_depth_max - Nwkid: %s/%s liquid_depth_max: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_action_liquid_depth_max - Nwkid: %s/%s liquid_depth_max: %s" % (nwkid, ep, value), nwkid)
     if value == -1 or value is None:
         return
     action = "%02x02" %dp
@@ -1583,7 +1583,7 @@ def ts0601_action_liquid_depth_max(self, nwkid, ep, dp, value=None):
 
 
 def ts0601_action_liquid_level_percent(self, nwkid, ep, dp, value=None):
-    self.log.logging("Tuya0601", "Debug", "ts0601_action_liquid_level_percent - Nwkid: %s/%s liquid_level_percent: %s" % (nwkid, ep, value))
+    self.log.logging("Tuya0601", "Debug", "ts0601_action_liquid_level_percent - Nwkid: %s/%s liquid_level_percent: %s" % (nwkid, ep, value), nwkid)
     if value == -1 or value is None:
         return
     action = "%02x02" %dp

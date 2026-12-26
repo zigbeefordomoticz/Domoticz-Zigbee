@@ -44,7 +44,7 @@ def Decode0100(self, Devices, MsgData, MsgLQI):
     manufacturer_name = self.ListOfDevices[MsgSrcAddr].get('Manufacturer Name', '')
     # Handle Livolo specific devices
     if (model_name == 'TI0001') or (manufacturer_name == 'LIVOLO'):
-        self.log.logging('Input', 'Debug', 'Decode0100 - (Livolo) Read Attribute Request %s/%s Data %s' % (MsgSrcAddr, MsgSrcEp, MsgData))
+        self.log.logging('Input', 'Debug', 'Decode0100 - (Livolo) Read Attribute Request %s/%s Data %s' % (MsgSrcAddr, MsgSrcEp, MsgData), MsgSrcAddr)
         livolo_read_attribute_request(self, Devices, MsgSrcAddr, MsgSrcEp, MsgData[30:32])
         return
 
@@ -57,7 +57,7 @@ def Decode0100(self, Devices, MsgData, MsgLQI):
 
     # Log the decoded message details
     self.log.logging('Input', 'Debug', 'Decode0100 - Mode: %s NwkId: %s SrcEP: %s DstEp: %s ClusterId: %s Direction: %s ManufSpec: %s ManufCode: %s nbAttribute: %s' %
-                     (MsgSqn, MsgSrcAddr, MsgSrcEp, MsgDstEp, MsgClusterId, MsgDirection, MsgManufSpec, MsgManufCode, nbAttribute))
+                     (MsgSqn, MsgSrcAddr, MsgSrcEp, MsgDstEp, MsgClusterId, MsgDirection, MsgManufSpec, MsgManufCode, nbAttribute), MsgSrcAddr)
 
     # Update sequence number for the source address
     updSQN(self, MsgSrcAddr, MsgSqn)
@@ -67,12 +67,12 @@ def Decode0100(self, Devices, MsgData, MsgLQI):
     manuf_name = self.ListOfDevices[MsgSrcAddr].get('Manufacturer Name', '')
 
     if MsgClusterId == '0201' and (manuf == '105e' or manuf_name in ('Schneider', 'Schneider Electric')) and int(nbAttribute) > 1:
-        self.log.logging(['Input', 'Schneider'], 'Debug', 'Decode0100 - specific ---- schneider_multiple_read_attribute_request')
+        self.log.logging(['Input', 'Schneider'], 'Debug', 'Decode0100 - specific ---- schneider_multiple_read_attribute_request', MsgSrcAddr)
         schneider_multiple_read_attribute_request(self, Devices, MsgSrcAddr, MsgSrcEp, MsgDstEp, MsgSqn, MsgClusterId, MsgManufSpec, MsgManufCode, MsgData[24:], nbAttribute)  
         return
     
     if MsgClusterId == '000a':
-        self.log.logging(['Input', 'TimeServer'], 'Debug', 'Decode0100 - Time Server Cluster %s/%s nbAttribute: %s' % (MsgSrcAddr, MsgSrcEp, nbAttribute))
+        self.log.logging(['Input', 'TimeServer'], 'Debug', 'Decode0100 - Time Server Cluster %s/%s nbAttribute: %s' % (MsgSrcAddr, MsgSrcEp, nbAttribute), MsgSrcAddr)
         timeserver_multiple_read_attribute_request(self, Devices, MsgSrcAddr, MsgSrcEp, MsgDstEp, MsgSqn, MsgClusterId, MsgManufSpec, MsgManufCode, MsgData[24:], nbAttribute)  
         return
 
@@ -92,7 +92,7 @@ def Decode0100(self, Devices, MsgData, MsgLQI):
         if MsgClusterId == '0201' and (manuf == '105e' or manuf_name in ('Schneider', 'Schneider Electric')):
             wiser_read_attribute_request(self, Devices, MsgSrcAddr, MsgSrcEp, MsgSqn, MsgClusterId, Attribute)
             self.log.logging('Schneider', 'Debug', 'Decode0100 - Sqn: %s NwkId: %s SrcEP: %s DstEp: %s ClusterId: %s Direction: %s ManufSpec: %s ManufCode: %s nbAttribute: %s' %
-                             (MsgSqn, MsgSrcAddr, MsgSrcEp, MsgDstEp, MsgClusterId, MsgDirection, MsgManufSpec, MsgManufCode, nbAttribute))
+                             (MsgSqn, MsgSrcAddr, MsgSrcEp, MsgDstEp, MsgClusterId, MsgDirection, MsgManufSpec, MsgManufCode, nbAttribute), MsgSrcAddr)
 
         # Identify Legrand from the request itself first: the manufacturer code is in the
         # frame, while 'Manufacturer Name' is read from Basic attribute 0004 and may not
@@ -102,7 +102,7 @@ def Decode0100(self, Devices, MsgData, MsgLQI):
         # the name, as the Schneider branches above do.
         elif MsgClusterId == '0000' and Attribute == 'f000' and (MsgManufCode == '1021' or manuf == '1021' or manuf_name == 'Legrand'):
             self.log.logging('Legrand', 'Debug', 'Decode0100 - Sqn: %s NwkId: %s SrcEP: %s DstEp: %s ClusterId: %s Direction: %s ManufSpec: %s ManufCode: %s nbAttribute: %s' %
-                             (MsgSqn, MsgSrcAddr, MsgSrcEp, MsgDstEp, MsgClusterId, MsgDirection, MsgManufSpec, MsgManufCode, nbAttribute))
+                             (MsgSqn, MsgSrcAddr, MsgSrcEp, MsgDstEp, MsgClusterId, MsgDirection, MsgManufSpec, MsgManufCode, nbAttribute), MsgSrcAddr)
             if self.pluginconf.pluginConf['LegrandCompatibilityMode']:
                 operation_time = int(time.time() - self.statistics._start)
                 self.log.logging('Legrand', 'Debug', '------> Operation time: %s' % operation_time, MsgSrcAddr)
@@ -113,4 +113,4 @@ def Decode0100(self, Devices, MsgData, MsgLQI):
 
         else:
             self.log.logging('Input', 'Log', 'Decode0100 - Read Attribute Request %s/%s Cluster %s Attribute %s' %
-                             (MsgSrcAddr, MsgSrcEp, MsgClusterId, Attribute))
+                             (MsgSrcAddr, MsgSrcEp, MsgClusterId, Attribute), MsgSrcAddr)

@@ -28,6 +28,8 @@ from Modules.domoMaj import MajDomoDevice
 from Modules.pluginDbAttributes import STORE_CONFIGURE_REPORTING
 from Modules.readAttributes import ReadAttributeRequest_0001
 from Modules.sendZigateCommand import raw_APS_request
+from Modules.thermostat_temperature import (centidegrees_to_stored,
+                                            stored_centidegrees)
 from Modules.tools import (checkAndStoreAttributeValue, get_and_inc_ZCL_SQN,
                            get_device_config_param, get_device_nickname,
                            getAttributeValue, is_ack_tobe_disabled,
@@ -176,7 +178,7 @@ def callbackDeviceAwake_Schneider(self, Devices, nwk_id, ep, cluster):
         and (schneider_data.get("ReportingMode") == "Fast" )
         and (schneider_data.get("Registration", 0) + FAST_REPORTING_INTERVAL) <= now
     ):
-        self.log.logging("Schneider", "Status", f"{nwk_id}/{ep} switches Reporting to NORMAL mode")
+        self.log.logging("Schneider", "Status", f"{nwk_id}/{ep} switches Reporting to NORMAL mode", nwk_id)
         vact_config_reporting_normal(self, nwk_id, ep)
 
     # Handle override setpoint check for thermostats
@@ -298,17 +300,14 @@ def callbackDeviceAwake_Schneider_SetPoints(self, NwkId, EndPoint, cluster):
         schneider_data = self.ListOfDevices.setdefault(NwkId, {}).setdefault(SCHNEIDER_META_DATA, {})
         target_setpoint = schneider_data.get(TARGET_SETPOINT)
         timestamp_setpoint = schneider_data.get(TIMESTAMP_SETPOINT)
-        try:
-            # Check if the current setpoint is a valid integer
-            _ = int(thermostat_cluster_data[OCCUPIED_SETPOINT])
-        except ValueError:
-            self.ListOfDevices[NwkId]["Ep"][EndPoint][THERMOSTAT_CLUSTER][OCCUPIED_SETPOINT] = 2000  # default to 20.00°C
-        
+        # Default to 20.00°C when the stored setpoint is not usable
+        current_setpoint = schneider_get_temperature(self, NwkId, EndPoint, OCCUPIED_SETPOINT, 2000, itrv_on_ep01=False)
+
         if target_setpoint is not None:
             if timestamp_setpoint is None:
                 schneider_setpoint(self, NwkId, target_setpoint, call_back=True)
             elif (
-                target_setpoint != int(self.ListOfDevices[NwkId]["Ep"][EndPoint][THERMOSTAT_CLUSTER][OCCUPIED_SETPOINT])
+                target_setpoint != current_setpoint
                 and now > (timestamp_setpoint + 15)
             ):
                 self.log.logging("Schneider", "Debug", "callbackDeviceAwake_Schneider_SetPoints - time to send a setpoint command", NwkId)
@@ -391,7 +390,7 @@ def schneider_wiser_registration(self, Devices, key):
         cluster_id = "%04x" % 0x0201
         Hattribute = "%04x" % 0x0012
         default_temperature = 2000
-        setpoint = schneider_find_attribute_and_set(self, key, EPout, cluster_id, Hattribute, default_temperature)
+        setpoint = schneider_get_temperature(self, key, EPout, Hattribute, default_temperature)
         schneider_update_ThermostatDevice(self, Devices, key, EPout, cluster_id, setpoint)
 
     # Bind thermostat if needed
@@ -488,7 +487,7 @@ def wiser_set_calibration(self, key, EPout):  # 0x0201/0x0010
         # in two’s complement form
         calibration = int(hex(-calibration - pow(2, 32))[9:], 16)
 
-    self.log.logging( "Schneider", "Log", "Calibration: 0x%02x" % calibration)
+    self.log.logging( "Schneider", "Log", "Calibration: 0x%02x" % calibration, key)
 
     manuf_id = "0000"
     manuf_spec = "00"
@@ -579,7 +578,7 @@ def wiser_set_thermostat_default_temp(self, Devices, key, ep_out):  # 0x0201/0x0
     model_name = self.ListOfDevices[key].get("Model")
     default_temperature = 400 if model_name == "CCTFR6700" else 2000
 
-    setpoint = schneider_find_attribute_and_set(self, key, ep_out, cluster_id, attribute, default_temperature)
+    setpoint = schneider_get_temperature(self, key, ep_out, attribute, default_temperature)
     schneider_update_ThermostatDevice(self, Devices, key, ep_out, cluster_id, setpoint)
 
 
@@ -910,7 +909,7 @@ def schneider_setpoint_thermostat(self, key, setpoint):
     NWKID = key
 
     if model_name not in ( "EH-ZB-VACT", ):
-        schneider_find_attribute_and_set(self, NWKID, EPout, ClusterID, attr, OCCUPIED_SETPOINT, setpoint)
+        schneider_store_temperature(self, NWKID, EPout, attr, setpoint)
 
     importSchneiderZoning(self)
     schneider_thermostat_check_and_bind(self, NWKID)
@@ -954,7 +953,7 @@ def schneider_setpoint_actuator(self, key, setpoint,send_command=True):
     #                                                   |--|-------------------------------------> Cluster Frame
 
     if key not in self.ListOfDevices:
-        self.log.logging("Schneider", "Debug", f"schneider_setpoint_actuator - unknown key: {key} in ListOfDevices!")
+        self.log.logging("Schneider", "Debug", f"schneider_setpoint_actuator - unknown key: {key} in ListOfDevices!", key)
 
         return
 
@@ -996,12 +995,12 @@ def schneider_setpoint_actuator(self, key, setpoint,send_command=True):
 def schneider_setpoint(self, NwkId, setpoint, call_back=False):
 
     if NwkId not in self.ListOfDevices:
-        self.log.logging("Schneider", "Debug", f"schneider_setpoint - unknown NwkId: {NwkId} in ListOfDevices!")
+        self.log.logging("Schneider", "Debug", f"schneider_setpoint - unknown NwkId: {NwkId} in ListOfDevices!", NwkId)
         return
 
     model_name = self.ListOfDevices[NwkId].get("Model")
     if model_name == "EH-ZB-VACT":
-        self.log.logging("Schneider", "Debug", f"schneider_setpoint - Call_Back : {call_back} setpoint {setpoint} for {NwkId} model EH-ZB-VACT")
+        self.log.logging("Schneider", "Debug", f"schneider_setpoint - Call_Back : {call_back} setpoint {setpoint} for {NwkId} model EH-ZB-VACT", NwkId)
         
         wiser_set_calibration(self, NwkId, WISER_LEGACY_BASE_EP)
         #schneider_setpoint_thermostat(self, NwkId, setpoint)
@@ -1030,7 +1029,7 @@ def schneider_temp_Setcurrent(self, key, setpoint):
     #                                                   |--|-------------------------------------> Cluster Frame
 
     if key not in self.ListOfDevices:
-        self.log.logging("Schneider", "Debug", f"schneider_temp_Setcurrent - unknown key: {key} in ListOfDevices!")
+        self.log.logging("Schneider", "Debug", f"schneider_temp_Setcurrent - unknown key: {key} in ListOfDevices!", key)
 
         return
 
@@ -1083,7 +1082,7 @@ def schneider_EHZBRTS_thermoMode(self, key, mode):
     }
 
     if key not in self.ListOfDevices:
-        self.log.logging("Schneider", "Debug", f"schneider_EHZBRTS_thermoMode - unknown key: {key} in ListOfDevices!")
+        self.log.logging("Schneider", "Debug", f"schneider_EHZBRTS_thermoMode - unknown key: {key} in ListOfDevices!", key)
 
         return
 
@@ -1123,7 +1122,7 @@ def schneider_EHZBRTS_thermoMode(self, key, mode):
 def schneiderRenforceent(self, NWKID):
 
     if NWKID not in self.ListOfDevices:
-        self.log.logging("Schneider", "Debug", f"schneiderRenforceent - unknown key: {NWKID} in ListOfDevices!")
+        self.log.logging("Schneider", "Debug", f"schneiderRenforceent - unknown key: {NWKID} in ListOfDevices!", NWKID)
 
         return
 
@@ -1243,7 +1242,7 @@ def get_response_data_for_schneider_thermostat_request(self, Devices, NWKID, EPo
             # In case we have an iTRV alone (no room sensor, then we just return 0x8000)
             data = '%04x' %iTRV_local_temperature(self, NWKID)
         else:
-            data = "%04x" % int(100 * schneider_find_attribute(self, NWKID, "01", THERMOSTAT_CLUSTER, LOCAL_TEMPERATURE))
+            data = "%04x" % (schneider_get_temperature(self, NWKID, "01", LOCAL_TEMPERATURE, 0, itrv_on_ep01=False) & 0xFFFF)
 
     elif attr == SCHNEIDER_ZONE_MODE:  # mode of operation
         data_type = "30"
@@ -1262,7 +1261,7 @@ def get_response_data_for_schneider_thermostat_request(self, Devices, NWKID, EPo
             del self.ListOfDevices[NWKID][SCHNEIDER_META_DATA]["BoostDemand"]
 
         data_type = "29"
-        setpoint_value = schneider_find_attribute_and_set(self, NWKID, EPout, THERMOSTAT_CLUSTER, OCCUPIED_SETPOINT, 2000)
+        setpoint_value = schneider_get_temperature(self, NWKID, EPout, OCCUPIED_SETPOINT, 2000)
         if setpoint_value < 0:
             # If Setpoint is negative, this is not a valid value, let's return 20°C
             setpoint_value = 2000
@@ -1313,18 +1312,18 @@ def define_heating_demand_for_iTRV(self, Devices, nwkid):
     if self.ListOfDevices.get(nwkid, {}).get("Model") not in {"Wiser2-Thermostat", "iTRV"}:
         return
 
-    current_setpoint = int(schneider_find_attribute(self, nwkid, "01", THERMOSTAT_CLUSTER, OCCUPIED_SETPOINT))
+    current_setpoint = schneider_get_temperature(self, nwkid, "01", OCCUPIED_SETPOINT, 2000, itrv_on_ep01=False)
     current_demand = schneider_find_attribute_and_set(self, nwkid, "01", THERMOSTAT_CLUSTER, PI_HEATING_DEMAND, 0)
 
     local_temp = iTRV_local_temperature(self, nwkid)
     if local_temp == 0x8000:
         # We use the inside Temp sensor, let's get local sensor temp (instead of the room sensor)
-        local_temp = int( 100 * schneider_find_attribute(self, nwkid, "01", THERMOSTAT_CLUSTER, LOCAL_TEMPERATURE) )
+        local_temp = schneider_get_temperature(self, nwkid, "01", LOCAL_TEMPERATURE, 0, itrv_on_ep01=False)
 
     self.log.logging( "Schneider", "Debug", f"define_heating_demand_for_iTRV: local temp {local_temp} current setpoint {current_setpoint} current demand {current_demand}", nwkid)
 
     gap_temp = local_temp - current_setpoint
-    self.log.logging("Schneider", "Debug", f'define_heating_demand_for_iTRV: gap: {gap_temp}')
+    self.log.logging("Schneider", "Debug", f'define_heating_demand_for_iTRV: gap: {gap_temp}', nwkid)
 
     # Define the ranges and corresponding pi_demand values
 
@@ -1333,7 +1332,7 @@ def define_heating_demand_for_iTRV(self, Devices, nwkid):
         GAP_TO_DEMAND[threshold] for threshold in sorted(GAP_TO_DEMAND) if gap_temp < threshold
     )
 
-    self.log.logging("Schneider", "Debug", f'define_heating_demand_for_iTRV: pi_demand: {pi_demand}')
+    self.log.logging("Schneider", "Debug", f'define_heating_demand_for_iTRV: pi_demand: {pi_demand}', nwkid)
 
     if ( current_demand != 0 and gap_temp > 0):
         self.ListOfDevices[nwkid]["Ep"]["01"][THERMOSTAT_CLUSTER][PI_HEATING_DEMAND] = 0
@@ -1359,7 +1358,7 @@ def schneider_update_ThermostatDevice(self, Devices, NWKID, srcEp, ClusterID, ne
         return
 
     # modify attribute of thermostat to store the new temperature requested
-    schneider_find_attribute_and_set(self, NWKID, srcEp, ClusterID, OCCUPIED_SETPOINT, new_setpoint, new_setpoint)
+    schneider_store_temperature(self, NWKID, srcEp, OCCUPIED_SETPOINT, new_setpoint)
     MajDomoDevice(self, Devices, NWKID, srcEp, ClusterID, round(new_setpoint / 100, 1), Attribute_=OCCUPIED_SETPOINT)
 
     importSchneiderZoning(self)
@@ -1555,18 +1554,18 @@ def wiser2_setpoint_raiserlower(self, Devices, NwkId, mode, amount):
     amount = int((struct.unpack("b", struct.pack(">B", int(amount, 16)))[0])) * 10
 
     if mode == "00":  # Heat adjust Heat Setpoint
-        current_setpoint = schneider_find_attribute_and_set(self, NwkId, "01", THERMOSTAT_CLUSTER, OCCUPIED_SETPOINT, 2000)
+        current_setpoint = schneider_get_temperature(self, NwkId, "01", OCCUPIED_SETPOINT, 2000)
         new_setpoint = int(((current_setpoint + amount) * 20) / 20)  # Round to °.5
-        self.log.logging("Schneider", "Debug", f"wiser2_setpoint_raiserlower cmd Mode [Heat] amount: {amount} {current_setpoint} => {new_setpoint}")
+        self.log.logging("Schneider", "Debug", f"wiser2_setpoint_raiserlower cmd Mode [Heat] amount: {amount} {current_setpoint} => {new_setpoint}", NwkId)
         schneider_update_ThermostatDevice(self, Devices, NwkId, "01", THERMOSTAT_CLUSTER, new_setpoint)
 
     elif mode == "01":  # Cool (adjust Cool Setpoint)
-        self.log.logging("Schneider", "Debug", "wiser2_setpoint_raiserlower cmd Mode [Cool] amount: %s" % amount)
-        value = schneider_find_attribute_and_set(self, NwkId, "01", THERMOSTAT_CLUSTER, "0011", 2000)
-        schneider_find_attribute_and_set(self, NwkId, "01", THERMOSTAT_CLUSTER, "0011", 2000, newValue=value + amount)
+        self.log.logging("Schneider", "Debug", "wiser2_setpoint_raiserlower cmd Mode [Cool] amount: %s" % amount, NwkId)
+        value = schneider_get_temperature(self, NwkId, "01", "0011", 2000)
+        schneider_store_temperature(self, NwkId, "01", "0011", value + amount)
 
     elif mode == "02":  # Both ( adjust Heat Setpoint and Cool Setpoint)
-        self.log.logging("Schneider", "Debug", f"wiser2_setpoint_raiserlower cmd Mode [Heat+Cool] amount: {amount}")
+        self.log.logging("Schneider", "Debug", f"wiser2_setpoint_raiserlower cmd Mode [Heat+Cool] amount: {amount}", NwkId)
 
 
 def wiserhome_ZCLVersion_response(self, Devices, srcNWKID, srcEp, Sqn):
@@ -1785,6 +1784,35 @@ def schneider_find_attribute_and_set(self, NWKID, EP, ClusterID, attr, defaultVa
     return found
 
 
+def _schneider_thermostat_cluster(self, NwkId, Ep, itrv_on_ep01):
+    if itrv_on_ep01 and self.ListOfDevices.get(NwkId, {}).get("Model") == "iTRV":
+        Ep = "01"  # Store all iTRV attributes on Ep 0x01, as schneider_find_attribute_and_set does
+    ep_data = self.ListOfDevices.setdefault(NwkId, {}).setdefault("Ep", {}).setdefault(Ep, {})
+    if not isinstance(ep_data.get(THERMOSTAT_CLUSTER), dict):
+        ep_data[THERMOSTAT_CLUSTER] = {}
+    return ep_data[THERMOSTAT_CLUSTER]
+
+
+def schneider_get_temperature(self, NwkId, Ep, attr, default, itrv_on_ep01=True):
+    """Return a temperature of the Thermostat cluster in hundredths of °C.
+
+    The store keeps it in °C (see Modules/thermostat_temperature.py). When nothing usable
+    is stored, default (in hundredths) is stored and returned.
+    """
+    cluster = _schneider_thermostat_cluster(self, NwkId, Ep, itrv_on_ep01)
+    value = stored_centidegrees(cluster.get(attr), None)
+    if value is None:
+        value = default
+        cluster[attr] = centidegrees_to_stored(default)
+    return value
+
+
+def schneider_store_temperature(self, NwkId, Ep, attr, centidegrees, itrv_on_ep01=True):
+    """Store a temperature of the Thermostat cluster given in hundredths of °C, in °C."""
+    cluster = _schneider_thermostat_cluster(self, NwkId, Ep, itrv_on_ep01)
+    cluster[attr] = centidegrees_to_stored(centidegrees)
+
+
 def schneider_bms_change_reporting(self, NWKID, srcEp, fast):
     
     if fast:
@@ -1868,7 +1896,7 @@ def schneider_UpdateConfigureReporting(self, NwkId, Ep, ClusterId=None, Attribut
 
     ListOfAttributesToConfigure = AttributesConfig.keys()
     self.log.logging( "Schneider", "Debug", "schneider_UpdateConfigureReporting - ClusterId: %s ClusterList: %s ListOfAttribute: %s" %(
-        ClusterId, str(AttributesConfig), str(ListOfAttributesToConfigure)))
+        ClusterId, str(AttributesConfig), str(ListOfAttributesToConfigure)), NwkId)
     if self.configureReporting:
         self.configureReporting.prepare_and_send_configure_reporting(
             NwkId, Ep, AttributesConfig, ClusterId, "00", "00", "0000", ListOfAttributesToConfigure)
@@ -1895,13 +1923,14 @@ def is_boost_in_progress(self, NwkId):
   
 def receiving_heatingdemand_attribute( self, Devices, NwkId, Ep, value, MsgClusterId, MsgAttrID):
     
-    self.log.logging("Schneider", "Debug", f"receiving_heatingdemand_attribute -- for device {NwkId} / {Ep}")
+    self.log.logging("Schneider", "Debug", f"receiving_heatingdemand_attribute -- for device {NwkId} / {Ep}", NwkId)
     if is_boost_in_progress(self, NwkId ):
         return
     checkAndStoreAttributeValue(self, NwkId, Ep, MsgClusterId, MsgAttrID, value)
 
 
-def receiving_heatingpoint_attribute( self, Devices, NwkId, Ep, ValueTemp, value, ClusterId, AttributeId):
+def receiving_heatingpoint_attribute( self, Devices, NwkId, Ep, ValueTemp, ClusterId, AttributeId):
+    """ValueTemp is the setpoint the device reported, in °C."""
 
     if is_boost_in_progress(self, NwkId):
         self.log.logging("Schneider", "Debug", "receiving_heatingpoint_attribute - boost in progress", NwkId)
@@ -1910,32 +1939,32 @@ def receiving_heatingpoint_attribute( self, Devices, NwkId, Ep, ValueTemp, value
     self.log.logging("Schneider", "Debug", f"receiving_heatingpoint_attribute - ValueTemp: {ValueTemp} -> {int(((ValueTemp * 100) * 2) / 2)}", NwkId)
 
     if SCHNEIDER_META_DATA not in self.ListOfDevices[NwkId]:
-        self.log.logging( "Schneider", "Debug", "receiving_heatingpoint_attribute - Updating because Schneider do not exist")
+        self.log.logging( "Schneider", "Debug", "receiving_heatingpoint_attribute - Updating because Schneider do not exist", NwkId)
         # No Schneider section, so we assumed Setpoint has been updated manualy.
         self.ListOfDevices[NwkId][SCHNEIDER_META_DATA] = {TARGET_SETPOINT: None, TIMESTAMP_SETPOINT: None}
-        checkAndStoreAttributeValue(self, NwkId, Ep, ClusterId, AttributeId, int(value))
+        checkAndStoreAttributeValue(self, NwkId, Ep, ClusterId, AttributeId, ValueTemp)
         MajDomoDevice(self, Devices, NwkId, Ep, ClusterId, ValueTemp, Attribute_=AttributeId)
         return
 
     if TARGET_SETPOINT not in self.ListOfDevices[NwkId][SCHNEIDER_META_DATA]:
-        self.log.logging( "Schneider", "Debug", "receiving_heatingpoint_attribute - Updating because Target SetPoint do not exist")
+        self.log.logging( "Schneider", "Debug", "receiving_heatingpoint_attribute - Updating because Target SetPoint do not exist", NwkId)
         # No Target Setpoint, so we assumed Setpoint has been updated manualy.
-        checkAndStoreAttributeValue(self, NwkId, Ep, ClusterId, AttributeId, int(value))
+        checkAndStoreAttributeValue(self, NwkId, Ep, ClusterId, AttributeId, ValueTemp)
         self.ListOfDevices[NwkId][SCHNEIDER_META_DATA][TARGET_SETPOINT] = None
         self.ListOfDevices[NwkId][SCHNEIDER_META_DATA][TIMESTAMP_SETPOINT] = None
         MajDomoDevice(self, Devices, NwkId, Ep, ClusterId, ValueTemp, Attribute_=AttributeId)
         return
 
     if self.ListOfDevices[NwkId][SCHNEIDER_META_DATA][TARGET_SETPOINT] is None:
-        self.log.logging( "Schneider", "Debug", "receiving_heatingpoint_attribute - Updating because Target SetPoint is None")
+        self.log.logging( "Schneider", "Debug", "receiving_heatingpoint_attribute - Updating because Target SetPoint is None", NwkId)
         # Target is None
-        checkAndStoreAttributeValue(self, NwkId, Ep, ClusterId, AttributeId, int(value))
+        checkAndStoreAttributeValue(self, NwkId, Ep, ClusterId, AttributeId, ValueTemp)
         MajDomoDevice(self, Devices, NwkId, Ep, ClusterId, ValueTemp, Attribute_=AttributeId)
         return
 
     if self.ListOfDevices[NwkId][SCHNEIDER_META_DATA][TARGET_SETPOINT] == int(((ValueTemp * 100) * 2) / 2):
         # Existing Target equal Local Setpoint in Device
-        checkAndStoreAttributeValue(self, NwkId, Ep, ClusterId, AttributeId, int(value))
+        checkAndStoreAttributeValue(self, NwkId, Ep, ClusterId, AttributeId, ValueTemp)
         self.ListOfDevices[NwkId][SCHNEIDER_META_DATA][TARGET_SETPOINT] = None
         self.ListOfDevices[NwkId][SCHNEIDER_META_DATA][TIMESTAMP_SETPOINT] = None
         MajDomoDevice(self, Devices, NwkId, Ep, ClusterId, ValueTemp, Attribute_=AttributeId)
@@ -1950,8 +1979,8 @@ def receiving_heatingpoint_attribute( self, Devices, NwkId, Ep, ValueTemp, value
         # Most likely we have tried to set a new setpoint, but didn't go through
         # It could also happen if the SetPoint has been set manualy.
         # Let's use a time window of 5 minutes, after that, we drop
-        self.log.logging("Schneider", "Debug", f"receiving_heatingpoint_attribute - ValueTemp: {int(value)} diff from plugin, so we save it", NwkId)
-        checkAndStoreAttributeValue(self, NwkId, Ep, ClusterId, AttributeId, int(value))
+        self.log.logging("Schneider", "Debug", f"receiving_heatingpoint_attribute - ValueTemp: {ValueTemp} diff from plugin, so we save it", NwkId)
+        checkAndStoreAttributeValue(self, NwkId, Ep, ClusterId, AttributeId, ValueTemp)
         MajDomoDevice(self, Devices, NwkId, Ep, ClusterId, ValueTemp, Attribute_=AttributeId)
 
 
@@ -1962,7 +1991,7 @@ def receiving_heatingpoint_attribute( self, Devices, NwkId, Ep, ValueTemp, value
 # Wiser New Version
 def wiser_home_lockout_thermostat(self, NwkId, mode):
 
-    self.log.logging("Schneider", "Debug", f"wiser_home_lockout_thermostat -- mode: {mode}")
+    self.log.logging("Schneider", "Debug", f"wiser_home_lockout_thermostat -- mode: {mode}", NwkId)
 
     mode = int(mode)
     if mode in {0, 1}:
@@ -1998,13 +2027,13 @@ def change_setpoint_for_time(self, Devices, nwkid, srcEp, ClusterID, dstNWKID, d
     ep_out = "01" if self.ListOfDevices.get(nwkid, {}).get("Model") == "iTRV" else srcEp
 
     if action in BOOST:
-        self.log.logging("Schneider", "Debug", f"change_setpoint_for_time -- Setpoint to {setpoint} for {duration} min")
+        self.log.logging("Schneider", "Debug", f"change_setpoint_for_time -- Setpoint to {setpoint} for {duration} min", nwkid)
         setpoint = override_setpoint(self, nwkid, ep_out, setpoint, duration)
         schneider_update_ThermostatDevice(self, Devices, nwkid, ep_out, ClusterID, setpoint)
         schneider_data["BoostDemand"] = True
 
     elif action == CANCEL_BOOST :
-        self.log.logging("Schneider", "Debug", "change_setpoint_for_time -- Cancel setpoint")
+        self.log.logging("Schneider", "Debug", "change_setpoint_for_time -- Cancel setpoint", nwkid)
         cancel_override_attribute( self, nwkid )
         thermostat_override_current_setpoint = schneider_data.get("ThermostatOverride", {}).get("CurrentSetpoint")
         if thermostat_override_current_setpoint:
@@ -2039,14 +2068,14 @@ def check_end_of_override_setpoint(self, Devices, NwkId, Ep):
     if None in (thermostat_override_override_setpoint, thermostat_override_start_time, thermostat_override_duration, thermostat_override_current_setpoint):
         return  # Missing required override data, exit early
 
-    current_setpoint = device.get("Ep", {}).get(Ep, {}).get(THERMOSTAT_CLUSTER, {}).get(OCCUPIED_SETPOINT)
+    current_setpoint = stored_centidegrees(device.get("Ep", {}).get(Ep, {}).get(THERMOSTAT_CLUSTER, {}).get(OCCUPIED_SETPOINT), None)
 
     remaining_time = int(thermostat_override_start_time + thermostat_override_duration - time.time())
 
     self.log.logging(
         "Schneider",
         "Debug",
-        f"check_end_of_override_setpoint remains {remaining_time} sec before reverting Setpoint to {thermostat_override_current_setpoint} (from override {thermostat_override_override_setpoint})"
+        f"check_end_of_override_setpoint remains {remaining_time} sec before reverting Setpoint to {thermostat_override_current_setpoint} (from override {thermostat_override_override_setpoint})", NwkId
     )
 
     if remaining_time > 0 and current_setpoint != thermostat_override_override_setpoint:
@@ -2057,7 +2086,7 @@ def check_end_of_override_setpoint(self, Devices, NwkId, Ep):
         self.log.logging(
             "Schneider",
             "Debug",
-            f"check_end_of_override_setpoint -- Time to update the Thermostat back from {thermostat_override_override_setpoint} to {thermostat_override_current_setpoint}"
+            f"check_end_of_override_setpoint -- Time to update the Thermostat back from {thermostat_override_override_setpoint} to {thermostat_override_current_setpoint}", NwkId
         )
         schneider_setpoint_thermostat(self, NwkId, thermostat_override_current_setpoint)
         schneider_update_ThermostatDevice(self, Devices, NwkId, Ep, THERMOSTAT_CLUSTER, thermostat_override_current_setpoint)
@@ -2067,7 +2096,7 @@ def check_end_of_override_setpoint(self, Devices, NwkId, Ep):
 def override_setpoint(self, nwkid, ep, override, duration):
     """ Override the setpoint of a thermostat device for a specified duration. """
 
-    self.log.logging("Schneider", "Debug", f"override_setpoint -- NwkId: {nwkid} Ep: {ep} Override: {override} Duration: {duration}")
+    self.log.logging("Schneider", "Debug", f"override_setpoint -- NwkId: {nwkid} Ep: {ep} Override: {override} Duration: {duration}", nwkid)
 
     device = self.ListOfDevices.get(nwkid)
     if device is None:
@@ -2077,14 +2106,12 @@ def override_setpoint(self, nwkid, ep, override, duration):
     thermostat_override = schneider_meta_data.setdefault("ThermostatOverride", {})
 
     # Get current Setpoint
-    current_setpoint = schneider_find_attribute(self, nwkid, ep, THERMOSTAT_CLUSTER, OCCUPIED_SETPOINT)
-    if current_setpoint == {}:
-        current_setpoint = 2000
+    current_setpoint = schneider_get_temperature(self, nwkid, ep, OCCUPIED_SETPOINT, 2000, itrv_on_ep01=False)
 
     if "Param" in device:
         if "OverrideDurationInMinutes" in device["Param"]:
             duration = device["Param"]["OverrideDurationInMinutes"]
-            self.log.logging("Schneider", "Debug", f"override_setpoint -- Get from Device Param Duration: {duration}")
+            self.log.logging("Schneider", "Debug", f"override_setpoint -- Get from Device Param Duration: {duration}", nwkid)
 
         if "OverrideTempInDegree" in device["Param"]:
             if current_setpoint < override:
@@ -2093,7 +2120,7 @@ def override_setpoint(self, nwkid, ep, override, duration):
             else:
                 override = current_setpoint - ( device["Param"]["OverrideTempInDegree"] * 100)
                 override = max(override, 700)
-            self.log.logging("Schneider", "Debug", f"override_setpoint -- override: {override}")
+            self.log.logging("Schneider", "Debug", f"override_setpoint -- override: {override}", nwkid)
 
     thermostat_override["CurrentSetpoint"] = current_setpoint
     thermostat_override["OverrideSetpoint"] = override
@@ -2109,7 +2136,7 @@ def override_setpoint(self, nwkid, ep, override, duration):
 
 def iTRV_open_window_detection(self, NwkId, enable=False):
 
-    self.log.logging("Schneider", "Debug", f"iTRV_open_window_detection enable: {enable}")
+    self.log.logging("Schneider", "Debug", f"iTRV_open_window_detection enable: {enable}", NwkId)
 
 
     manuf_id = SCHNEIDER_MANUF_ID
@@ -2147,13 +2174,13 @@ def iTRV_open_window_detection(self, NwkId, enable=False):
 def iTRV_local_temperature(self, nwk_id):
     """Retrieve the local temperature for an iTRV device in the WiserRoom."""
     
-    self.log.logging("Schneider", "Debug", f"iTRV_local_temperature for: {nwk_id}")
+    self.log.logging("Schneider", "Debug", f"iTRV_local_temperature for: {nwk_id}", nwk_id)
 
     # Get room temperature from a related device
     wiser_room = get_wiserroom(self, nwk_id)
     room_temperature = get_local_temperature_from_wiserroom(self, nwk_id, wiser_room)
 
-    self.log.logging("Schneider", "Debug", f"iTRV_local_temperature for: {nwk_id} room temp: {room_temperature}")
+    self.log.logging("Schneider", "Debug", f"iTRV_local_temperature for: {nwk_id} room temp: {room_temperature}", nwk_id)
 
     # If no room temperature is found and the device is a Wiser2-Thermostat, fetch stored temperature
     if room_temperature is None and self.ListOfDevices.get(nwk_id, {}).get("Model") == "Wiser2-Thermostat":
@@ -2164,12 +2191,12 @@ def iTRV_local_temperature(self, nwk_id):
 
 def get_wiserroom(self, NwkId):
     """Retrieve the WiserRoomNumber for a given device if available."""
-    self.log.logging("Schneider", "Debug", f"get_wiserroom for: {NwkId}")
+    self.log.logging("Schneider", "Debug", f"get_wiserroom for: {NwkId}", NwkId)
 
     wiser_room = self.ListOfDevices.get(NwkId, {}).get("Param", {}).get("WiserRoomNumber")
     
     if wiser_room is not None:
-        self.log.logging("Schneider", "Debug", f"get_wiserroom for: {NwkId} is room: {wiser_room}")
+        self.log.logging("Schneider", "Debug", f"get_wiserroom for: {NwkId} is room: {wiser_room}", NwkId)
     
     return wiser_room
 
@@ -2177,7 +2204,7 @@ def get_wiserroom(self, NwkId):
 def get_local_temperature_from_wiserroom(self, NwkId, room=None):
     """Retrieve the local temperature from a device in the same WiserRoomNumber."""
     
-    self.log.logging("Schneider", "Debug", f"get_local_temperature_from_wiserroom for: {NwkId} and room: {room}")
+    self.log.logging("Schneider", "Debug", f"get_local_temperature_from_wiserroom for: {NwkId} and room: {room}", NwkId)
     
     if room is None:
         return None
@@ -2192,7 +2219,7 @@ def get_local_temperature_from_wiserroom(self, NwkId, room=None):
             continue
 
         # We have a matching device in the same room
-        self.log.logging("Schneider", "Debug", f"get_local_temperature_from_wiserroom: potential candidate {x}")
+        self.log.logging("Schneider", "Debug", f"get_local_temperature_from_wiserroom: potential candidate {x}", NwkId)
 
         # Ignore iTRV models
         if device.get("Model") in ("iTRV",):
@@ -2203,7 +2230,7 @@ def get_local_temperature_from_wiserroom(self, NwkId, room=None):
             temp_cluster = ep_data.get(TEMPERATURE_CLUSTER, {})
             if TEMPERATURE_VALUE in temp_cluster:
                 local_temp = temp_cluster[TEMPERATURE_VALUE]
-                self.log.logging("Schneider", "Debug", f"get_local_temperature_from_wiserroom: confirmed candidate {x} with temp: {local_temp}")
+                self.log.logging("Schneider", "Debug", f"get_local_temperature_from_wiserroom: confirmed candidate {x} with temp: {local_temp}", NwkId)
 
                 if isinstance(local_temp, (int, float)):
                     return int(local_temp * 100)

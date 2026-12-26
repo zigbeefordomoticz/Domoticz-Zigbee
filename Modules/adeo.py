@@ -18,7 +18,7 @@ def adeo_fip(self, NwkId, EpOut, fip_level):
     # Thanks to Nodon support
 
     if fip_level not in ( 0x00, 0x01, 0x02, 0x03, 0x04, 0x05 ):
-        self.log.logging( "Command", "Log", "adeo_fip : Fil Pilote mode error %s" %fip_level)
+        self.log.logging( "Command", "Log", "adeo_fip : Fil Pilote mode error %s" %fip_level, NwkId)
     self.log.logging( "Command", "Log", "adeo_fip : Fil Pilote mode: %s " % ( fip_level, ), NwkId, )
 
     Cluster = "fc00"

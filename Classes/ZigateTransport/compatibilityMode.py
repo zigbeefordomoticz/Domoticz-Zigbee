@@ -30,11 +30,11 @@ def decode8011_31c(self, msgtype, decoded_frame):
         return
 
     isqn = sqn_get_internal_sqn_from_app_sqn(self, MsgSQN, TYPE_APP_ZCL)
-    self.logging_proto("Debug", "decode8011_31c -  isqn: %s from esqn: %s" % (isqn, MsgSQN))
+    self.logging_proto("Debug", "decode8011_31c -  isqn: %s from esqn: %s" % (isqn, MsgSQN), MsgSrcAddr)
     if isqn in self.ListOfCommands:
         cmd = int(self.ListOfCommands[isqn]["cmd"], 16)
         if is_nwkid_available(self, cmd) and get_nwkid_from_datas_for_zcl_command(self, isqn) != MsgSrcAddr:
-            self.logging_proto("Debug", "decode8011_31c -  Command found ==> release %s" % (isqn))
+            self.logging_proto("Debug", "decode8011_31c -  Command found ==> release %s" % (isqn), MsgSrcAddr)
             self.ListOfCommands[isqn]["Status"] = msgtype
             print_listofcommands(self, isqn)
             release_command(self, isqn)

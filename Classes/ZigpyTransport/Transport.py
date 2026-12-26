@@ -28,6 +28,7 @@ from Classes.ZigpyTransport.forwarderThread import (start_forwarder_thread,
                                                     stop_forwarder_thread)
 from Classes.ZigpyTransport.instrumentation import (
     instrument_log_command_open, instrument_sendData, open_capture_rx_frames)
+from Classes.ZigpyTransport.workerLoop import wake_worker_loop
 from Classes.ZigpyTransport.zigpyThread import (
     cleanup_unused_concurrency_state, start_zigpy_thread, stop_zigpy_thread)
 from Zigbee.encoder_tools import loggable_plugin_frame
@@ -73,7 +74,9 @@ class ZigpyTransport(object):
         self._concurrent_requests_semaphores_list = {}
         self._currently_waiting_requests_list = {}  
         self._currently_not_reachable = []
-        self._not_reachable_dropped = {}  # IEEE: requests dropped since the device was found not reachable
+        self._not_reachable_dropped = {}  # IEEE: requests dropped since the last one acknowledged
+        self._last_send_failure = {}  # IEEE: why the last failed send failed, for the log
+        self._last_hops = {}  # nwkid: router the last frame of the device came through, for the log (ZNP only)
 
         # Requests not sent since the radio link went down, 0 when the link is up
         self._radio_down_requests = 0
@@ -86,6 +89,7 @@ class ZigpyTransport(object):
         self.app: zigpy.application.ControllerApplication | None = None
         
         self.writer_queue = None
+        self._command_queued = None     # asyncio.Event, owned by worker_loop: a command is in writer_queue
         self.forwarder_queue = None
         
         # Zigpy health state
@@ -228,9 +232,9 @@ class ZigpyTransport(object):
             self.statistics._MaxLoad = _queue
 
         if self.pluginconf.pluginConf.get("coordinatorCmd", False):
-            self.log.logging( "Transport", "Log", f"sendData       - [{sqn}] {cmd} {datas} {NwkId} Queue Length: {_queue}" )
+            self.log.logging( "Transport", "Log", f"sendData       - [{sqn}] {cmd} {datas} {NwkId} Queue Length: {_queue}", NwkId )
 
-        self.log.logging( "Transport", "Debug", f"===> sendData - Cmd: {cmd} Datas: {datas}" )
+        self.log.logging( "Transport", "Debug", f"===> sendData - Cmd: {cmd} Datas: {datas}", NwkId )
 
         message = {
             "cmd": cmd,
@@ -242,6 +246,7 @@ class ZigpyTransport(object):
         }
 
         self.writer_queue.put_nowait(json.dumps(message))
+        wake_worker_loop(self)
 
         instrument_sendData(
             self,
@@ -265,6 +270,22 @@ class ZigpyTransport(object):
 
     def get_device_ieee( self, nwkid):
         return self.app.get_device_ieee( nwkid )
+
+
+    def get_radio_identity(self):
+        """Return what the radio says about itself, as attributes of the coordinator record.
+
+        zigpy is the common interface: every radio library fills state.node_info. How precise
+        it is depends on the library (bellows gives the board, zigpy-znp the chip family only).
+        None for a value the radio did not give.
+        """
+        node_info = getattr(getattr(self.app, "state", None), "node_info", None)
+        return {
+            "Radio Type": self._radiomodule,
+            "Radio Manufacturer": getattr(node_info, "manufacturer", None),
+            "Radio Board Name": getattr(node_info, "model", None),
+            "Radio Firmware Version": getattr(node_info, "version", None),
+        }
 
 
     # TO be cleaned . This is to make the plugin working

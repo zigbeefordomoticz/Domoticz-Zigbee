@@ -65,7 +65,7 @@ def rest_cfgrpt_read(self, verb, data, parameters):
         return _response
 
     if self.configureReporting is None:
-        self.logging("Log", f"rest_cfgrpt_read - [CFGR0202] configure reporting not ready {verb} {parameters}")
+        self.logging("Log", f"rest_cfgrpt_read - [CFGR0202] configure reporting not ready {verb} {parameters}", nwkid)
         _response["Status"] = "503 SERVICE UNAVAILABLE"
         _response["Data"] = json.dumps({"Error": "NOT_READY"})
         return _response
@@ -212,14 +212,14 @@ def rest_cfgrpt_ondemand_with_config_put(self, verb, data, parameters , _respons
     cluster_config_reporting = {}
     cluster_list = data[ "Clusters" ]
     if nwkid not in self.ListOfDevices:
-        self.logging("Error", f"rest_cfgrpt_ondemand_with_config unknown devices NwkId: {nwkid} !!! ")
+        self.logging("Error", f"rest_cfgrpt_ondemand_with_config unknown devices NwkId: {nwkid} !!! ", nwkid)
         return _response
 
     if STORE_CUSTOM_CONFIGURE_REPORTING in self.ListOfDevices[ nwkid ]:
-        self.logging("Debug", f"rest_cfgrpt_ondemand_with_config will override Config Reporting for {nwkid} !!! ")
+        self.logging("Debug", f"rest_cfgrpt_ondemand_with_config will override Config Reporting for {nwkid} !!! ", nwkid)
 
     # Sanity check on the cluster list
-    self.logging("Debug", f"rest_cfgrpt_ondemand_with_config_put  let's do the work on {cluster_list} for {nwkid}")
+    self.logging("Debug", f"rest_cfgrpt_ondemand_with_config_put  let's do the work on {cluster_list} for {nwkid}", nwkid)
     for cluster_info in cluster_list:
         if "ClusterId" not in cluster_info:
             continue

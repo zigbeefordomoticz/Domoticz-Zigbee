@@ -187,12 +187,12 @@ def test_4003_without_stored_0012_updates_widget(rc, spirit):
 
 
 def test_non_spirit_0012_report_unchanged(rc, spirit):
-    """Regression guard: other thermostats still store int(value) and update the widget."""
+    """Regression guard: other thermostats store the setpoint in °C (#2420) and update the widget."""
     p, maj_domo = spirit
     p.ListOfDevices[NWKID]["Model"] = "SomeThermostat"
     p.ListOfDevices[NWKID]["Manufacturer"] = "1234"
     p.ListOfDevices[NWKID]["Manufacturer Name"] = "Other"
     _report(rc, p, "0012", "04b0")
 
-    assert _stored(p, "0012") == 1200
+    assert _stored(p, "0012") == 12.0
     maj_domo.assert_called_once_with(p, {}, NWKID, EP, CLUSTER, 12.0, Attribute_="0012")

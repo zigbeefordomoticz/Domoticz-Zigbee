@@ -442,7 +442,7 @@ def zcl_group_level_move_to_level(self, nwkid, epin, EPout, OnOff, level, transi
 
 
 def zcl_move_to_level_without_onoff(self, nwkid, EPout, level, transition="0000", ackIsDisabled=DEFAULT_ACK_MODE):
-    self.log.logging("zclCommand", "Debug", "zcl_move_to_level_without_onoff %s %s %s %s %s" % (nwkid, EPout, "00", level, transition))
+    self.log.logging("zclCommand", "Debug", "zcl_move_to_level_without_onoff %s %s %s %s %s" % (nwkid, EPout, "00", level, transition), nwkid)
     zcl_command_formated_logging( self, "Group_Move_to_level_no_effect", nwkid, EPout, "0008", level, transition, ackIsDisabled)
     
     if "ControllerInRawMode" in self.pluginconf.pluginConf and self.pluginconf.pluginConf["ControllerInRawMode"]:
@@ -515,7 +515,7 @@ def zcl_group_window_covering_stop(self, nwkid, epin, EPout):
 
 def zcl_window_covering_on(self, nwkid, EPout, ackIsDisabled=DEFAULT_ACK_MODE):
     # https://github.com/fairecasoimeme/ZiGate/issues/125#issuecomment-456085847
-    self.log.logging("zclCommand", "Debug", "zcl_window_covering_on %s %s" % (nwkid, EPout))
+    self.log.logging("zclCommand", "Debug", "zcl_window_covering_on %s %s" % (nwkid, EPout), nwkid)
     zcl_command_formated_logging( self, "On", nwkid, EPout, "0102", ackIsDisabled)
     
     if "ControllerInRawMode" in self.pluginconf.pluginConf and self.pluginconf.pluginConf["ControllerInRawMode"]:

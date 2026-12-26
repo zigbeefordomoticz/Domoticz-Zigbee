@@ -15,7 +15,10 @@ from time import time
 
 from Classes.WebServer.headerResponse import (prepResponseMessage,
                                               setupHeadersResponse)
-from Modules.casaia import DEVICE_ID
+from Modules.casaia import (DEVICE_ID, casaia_ir_tools,
+                            ir_code_search_request, ir_code_search_state,
+                            one_key_pairing_request, one_key_pairing_state)
+from Modules.casaiaFeed import CASAIA_FEED
 from Modules.domoticzAbstractLayer import (domoticz_error_api,
                                            domoticz_log_api,
                                            domoticz_status_api)
@@ -95,6 +98,74 @@ def rest_casa_device_ircode_update(self, verb, data, parameters):
     action = {" Name": "IRCode update performed status: %s" % status, "TimeStamp": int(time())}
     _response["Data"] = json.dumps(action, sort_keys=True)
     return _response
+
+
+def rest_casa_one_key_pairing(self, verb, data, parameters):
+    """One-key pairing of an AC201A / AC221 / CAC221.
+
+    PUT /casaia-one-key-pairing  {"NwkId": "0a90", "Action": "start"}   ("start" or "stop")
+    GET /casaia-one-key-pairing/0a90   status of the last pairing, and the codes found
+    """
+    _response = prepResponseMessage(self, setupHeadersResponse())
+
+    if verb == "GET":
+        if len(parameters) != 1 or parameters[0] not in self.ListOfDevices:
+            return _bad_request(_response, "Unknown device")
+        _response["Data"] = json.dumps(one_key_pairing_state(self, parameters[0]), sort_keys=True)
+        return _response
+
+    try:
+        request = json.loads(data.decode("utf8"))
+        nwkid, action = request["NwkId"], request["Action"]
+        accepted = one_key_pairing_request(self, nwkid, action)
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return _bad_request(_response, "NwkId and Action are expected")
+
+    if not accepted:
+        return _bad_request(_response, "Device or action not supported")
+
+    _response["Data"] = json.dumps({"NwkId": nwkid, "Action": action}, sort_keys=True)
+    return _response
+
+
+def rest_casa_ircode_search(self, verb, data, parameters):
+    _response = prepResponseMessage(self, setupHeadersResponse())
+
+    if verb == "GET":
+        if len(parameters) != 1 or parameters[0] not in self.ListOfDevices:
+            return _bad_request(_response, "Unknown device")
+        _response["Data"] = json.dumps(ir_code_search_state(self, parameters[0]), sort_keys=True)
+        return _response
+
+    try:
+        request = json.loads(data.decode("utf8"))
+        nwkid, action = request["NwkId"], request["Action"]
+        accepted = ir_code_search_request(self, nwkid, action, request.get("Code"), request.get("Codes"))
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return _bad_request(_response, "NwkId and Action are expected")
+
+    if not accepted:
+        return _bad_request(_response, "Device, action or code not supported")
+
+    _response["Data"] = json.dumps({"NwkId": nwkid, "Action": action}, sort_keys=True)
+    return _response
+
+
+def rest_casa_ir_feed(self, verb, data, parameters):
+    """GET /casaia-ir-feed/<seq>: commands and responses after <seq>, and the state of each controller."""
+    _response = prepResponseMessage(self, setupHeadersResponse())
+    since = int(parameters[0]) if len(parameters) == 1 and parameters[0].isdecimal() else 0
+    answer = CASAIA_FEED.snapshot(since)
+    answer["Now"] = int(time())
+    answer["Devices"] = casaia_ir_tools(self)
+    _response["Data"] = json.dumps(answer, sort_keys=True)
+    return _response
+
+
+def _bad_request(response, reason):
+    response["Status"] = "400 BAD REQUEST"
+    response["Data"] = json.dumps({"BE_Error": reason})
+    return response
 
 
 def list_casaia_ac201(self):

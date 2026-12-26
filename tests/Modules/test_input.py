@@ -332,6 +332,35 @@ def test_unknown_type_logs_error(input_module, plugin):
     assert "Error" in plugin.log.logging.call_args.args
 
 
+def test_unknown_type_logs_payload_and_context(input_module, plugin):
+    """#2419: the error names the payload and LQI, and gives an INPT0002 context."""
+    input_module._decode_message(plugin, "ffff", {}, "raw", "0a1b2c", "ff")
+
+    args, kwargs = plugin.log.logging.call_args
+    assert args[:2] == ("Input", "Error")
+    assert "MsgType ffff" in args[2]
+    assert "Data: 0a1b2c" in args[2]
+    assert "LQI: ff" in args[2]
+    assert kwargs["context"] == {
+        "Error code": "INPT0002",
+        "MsgType": "ffff",
+        "MsgData": "0a1b2c",
+        "MsgLQI": "ff",
+    }
+
+
+def test_unknown_sensitive_type_masks_payload(input_module, plugin, monkeypatch):
+    """A sensitive frame type that reaches the no-decoder branch never logs its payload."""
+    monkeypatch.delitem(input_module.DECODERS, "9e00")
+
+    input_module._decode_message(plugin, "9e00", {}, "raw", "00112233445566778899aabbccddeeff", "ff")
+
+    args, kwargs = plugin.log.logging.call_args
+    assert "00112233" not in args[2]
+    assert "<masked>" in args[2]
+    assert kwargs["context"]["MsgData"] == "<masked>"
+
+
 def test_decoder_exception_is_caught(input_module, plugin):
     decoder = input_module.DECODERS["8045"]
     decoder.side_effect = RuntimeError("boom")
@@ -437,6 +466,8 @@ def test_decoder_exception_type_without_address_offset(input_module, plugin):
 
 
 @pytest.mark.parametrize("msg_type, msg_data", [
+    ("8011", "00" + "cbc4" + "00" + "0006" + "01"),
+    ("8011", "-1" + "cbc4" + "00" + "0006" + "01"),
     ("8102", "1a" + "cbc4" + "01" + "0402"),
     ("8110", "1a" + "cbc4" + "01" + "0006"),
     ("8120", "1a" + "cbc4" + "01" + "0006"),
@@ -456,4 +487,18 @@ def test_source_nwkid_offsets(input_module, plugin, msg_type, msg_data):
 
 
 def test_src_nwkid_slice_types_are_dispatched(input_module):
-    assert set(input_module.SRC_NWKID_SLICE) <= set(input_module.DECODERS)
+    # 8011 is dispatched on its own, see test_8011_not_in_decoders
+    assert set(input_module.SRC_NWKID_SLICE) <= set(input_module.DECODERS) | {"8011"}
+
+
+@pytest.mark.parametrize("devices, nwkid", [({"cbc4": {}}, "cbc4"), ({}, None)])
+def test_the_line_of_an_aps_ack_is_about_its_device(input_module, plugin, monkeypatch, devices, nwkid):
+    """Without the nwkid, MatchingNwkId showed the APS ACK of every device."""
+    plugin.ListOfDevices = devices
+    monkeypatch.setattr(input_module, "extract_message_infos", MagicMock(return_value=("8011", "00cbc400000601", "00")))
+    monkeypatch.setattr(input_module, "_decode_message", MagicMock())
+
+    input_module.zigbee_receive_message(plugin, {}, VALID_DATA)
+
+    line, = [call.args for call in plugin.log.logging.call_args_list if "MsgType: 8011" in call.args[2]]
+    assert line[3] == nwkid

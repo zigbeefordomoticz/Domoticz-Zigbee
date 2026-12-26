@@ -5,14 +5,14 @@ from Modules.tools import (timeStamped, updLQI, updSQN,
 
 
 def Decode8120(self, Devices, MsgData, MsgLQI):
-    self.log.logging('Input', 'Debug', 'Decode8120 - Configure reporting response: %s' % MsgData)
+    self.log.logging('Input', 'Debug', 'Decode8120 - Configure reporting response: %s' % MsgData, MsgData[2:6])
     if len(MsgData) < 14:
-        self.log.logging('Input', 'Error', 'Decode8120 - uncomplet message %s ' % MsgData)
+        self.log.logging('Input', 'Error', 'Decode8120 - uncomplet message %s ' % MsgData, MsgData[2:6])
         return
     MsgSQN = MsgData[:2]
     MsgSrcAddr = MsgData[2:6]
     if MsgSrcAddr not in self.ListOfDevices:
-        self.log.logging('Input', 'Error', 'Decode8120 - receiving Configure reporting response from unknown %s' % MsgSrcAddr)
+        self.log.logging('Input', 'Error', 'Decode8120 - receiving Configure reporting response from unknown %s' % MsgSrcAddr, MsgSrcAddr)
         if not zigpy_plugin_sanity_check(self, MsgSrcAddr):
             handle_unknow_device(self, MsgSrcAddr)
         return

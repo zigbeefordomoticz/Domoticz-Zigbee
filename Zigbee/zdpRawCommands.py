@@ -92,10 +92,10 @@ def zdp_raw_IEEE_address_request(self, router, nwkid, u8RequestType, u8StartInde
     payload = sqn + "%04x" % struct.unpack(">H", struct.pack("H", int(nwkid, 16)))[0] + u8RequestType + u8StartIndex
     if self.pluginconf.pluginConf["coordinatorCmd"]:
         _zdp_log(self, "Log", "zdp_raw_IEEE_address_request  - [%s] %s Queue Length: %s" % (
-            sqn, nwkid, self.ControllerLink.loadTransmit()), )
+            sqn, nwkid, self.ControllerLink.loadTransmit()), nwkid, )
     else:
         _zdp_log(self, "Debug", "zdp_raw_IEEE_address_request  - [%s] %s Queue Length: %s" % (
-            sqn, nwkid, self.ControllerLink.loadTransmit()), )
+            sqn, nwkid, self.ControllerLink.loadTransmit()), nwkid, )
 
     raw_APS_request(
         self,
@@ -113,7 +113,7 @@ def zdp_raw_IEEE_address_request(self, router, nwkid, u8RequestType, u8StartInde
 
 
 def zdp_raw_node_descriptor_request(self, nwkid):
-    _zdp_log(self, "Debug", "zdp_raw_node_descriptor_request %s" % (nwkid,))
+    _zdp_log(self, "Debug", "zdp_raw_node_descriptor_request %s" % (nwkid,), nwkid)
     Cluster = "0002"
     zdp_command_formated_logging( self, "Node_Descriptor_req (raw)", nwkid, Cluster)
     
@@ -121,7 +121,7 @@ def zdp_raw_node_descriptor_request(self, nwkid):
     payload = sqn + "%04x" % struct.unpack(">H", struct.pack("H", int(nwkid, 16)))[0]
     if self.pluginconf.pluginConf["coordinatorCmd"]:
         _zdp_log(self, "Log", "zdp_raw_node_descriptor_request  - [%s] %s Queue Length: %s" % (
-            sqn, nwkid, self.ControllerLink.loadTransmit()), )
+            sqn, nwkid, self.ControllerLink.loadTransmit()), nwkid, )
     raw_APS_request(
         self,
         nwkid,
@@ -138,7 +138,7 @@ def zdp_raw_node_descriptor_request(self, nwkid):
 
 
 def zdp_power_descriptor_request(self, nwkid):
-    _zdp_log(self, "Debug", "zdp_power_descriptor_request %s" % (nwkid,))
+    _zdp_log(self, "Debug", "zdp_power_descriptor_request %s" % (nwkid,), nwkid)
     Cluster = "0003"
     zdp_command_formated_logging( self, "Power_Descriptor_req (raw)", nwkid, Cluster)
     
@@ -146,7 +146,7 @@ def zdp_power_descriptor_request(self, nwkid):
     payload = sqn + "%04x" % struct.unpack(">H", struct.pack("H", int(nwkid, 16)))[0]
     if self.pluginconf.pluginConf["coordinatorCmd"]:
         _zdp_log(self, "Log", "zdp_power_descriptor_request  - [%s] %s Queue Length: %s" % (
-            sqn, nwkid, self.ControllerLink.loadTransmit()), )
+            sqn, nwkid, self.ControllerLink.loadTransmit()), nwkid, )
 
     raw_APS_request(
         self,
@@ -164,7 +164,7 @@ def zdp_power_descriptor_request(self, nwkid):
 
 
 def zdp_raw_simple_descriptor_request(self, nwkid, endpoint):
-    _zdp_log(self, "Debug", "zdp_raw_simple_descriptor_request %s %s" % (nwkid, endpoint))
+    _zdp_log(self, "Debug", "zdp_raw_simple_descriptor_request %s %s" % (nwkid, endpoint), nwkid)
     Cluster = "0004"
     zdp_command_formated_logging( self, "Simple_Descriptor_req (raw)", nwkid, Cluster, endpoint)
 
@@ -172,7 +172,7 @@ def zdp_raw_simple_descriptor_request(self, nwkid, endpoint):
     payload = sqn + "%04x" % struct.unpack(">H", struct.pack("H", int(nwkid, 16)))[0] + endpoint
     if self.pluginconf.pluginConf["coordinatorCmd"]:
         _zdp_log(self, "Log", "zdp_raw_simple_descriptor_request  - [%s] %s %s Queue Length: %s" % (
-            sqn, nwkid, endpoint, self.ControllerLink.loadTransmit()), )
+            sqn, nwkid, endpoint, self.ControllerLink.loadTransmit()), nwkid, )
 
     raw_APS_request(
         self,
@@ -193,7 +193,7 @@ def zdp_raw_active_endpoint_request(
     self,
     nwkid,
 ):
-    _zdp_log(self, "Debug", "zdp_raw_active_endpoint_request %s" % (nwkid,))
+    _zdp_log(self, "Debug", "zdp_raw_active_endpoint_request %s" % (nwkid,), nwkid)
     Cluster = "0005"
     zdp_command_formated_logging( self, "Active_Endpoint_req (raw)", nwkid, Cluster)
     
@@ -201,7 +201,7 @@ def zdp_raw_active_endpoint_request(
     payload = sqn + "%04x" % struct.unpack(">H", struct.pack("H", int(nwkid, 16)))[0]
     if self.pluginconf.pluginConf["coordinatorCmd"]:
         _zdp_log(self, "Log", "zdp_raw_active_endpoint_request  - [%s] %s Queue Length: %s" % (
-            sqn, nwkid, self.ControllerLink.loadTransmit()), )
+            sqn, nwkid, self.ControllerLink.loadTransmit()), nwkid, )
 
     raw_APS_request(
         self,
@@ -232,10 +232,10 @@ def zdp_raw_match_desc_req_0500(self, nwkid):
     payload = sqn + nwkid_of_interest + profileid + numInClusters + InClusterList + NumOutClusters
     if self.pluginconf.pluginConf["coordinatorCmd"]:
         _zdp_log(self, "Log", "zdp_raw_match_desc_req  - [%s] %s Queue Length: %s" % (
-            sqn, nwkid, self.ControllerLink.loadTransmit()),)
+            sqn, nwkid, self.ControllerLink.loadTransmit()), nwkid,)
     else:
         _zdp_log(self, "Debug", "zdp_raw_match_desc_req_0500  - [%s] %s Queue Length: %s" % (
-            sqn, nwkid, self.ControllerLink.loadTransmit()),)
+            sqn, nwkid, self.ControllerLink.loadTransmit()), nwkid,)
 
     if self.iaszonemgt:
         # The response doesn't hold the cluster: Decode8046 recognises it with the SQN
@@ -260,7 +260,7 @@ def zdp_raw_complex_descriptor_request(
     self,
     nwkid,
 ):
-    _zdp_log(self, "Debug", "zdp_raw_complex_descriptor_request %s" % (nwkid,))
+    _zdp_log(self, "Debug", "zdp_raw_complex_descriptor_request %s" % (nwkid,), nwkid)
     Cluster = "0010"
     zdp_command_formated_logging( self, "Complex_Descriptor_Request (raw)", nwkid, Cluster)
     
@@ -268,7 +268,7 @@ def zdp_raw_complex_descriptor_request(
     payload = sqn + "%04x" % struct.unpack(">H", struct.pack("H", int(nwkid, 16)))[0]
     if self.pluginconf.pluginConf["coordinatorCmd"]:
         _zdp_log(self, "Log", "zdp_raw_complex_descriptor_request  - [%s] %s Queue Length: %s" % (
-            sqn, nwkid, self.ControllerLink.loadTransmit()), )
+            sqn, nwkid, self.ControllerLink.loadTransmit()), nwkid, )
 
     raw_APS_request(
         self,
@@ -289,7 +289,7 @@ def zdp_raw_user_descriptor_request(
     self,
     nwkid,
 ):
-    _zdp_log(self, "Debug", "zdp_raw_user_descriptor_request %s" % (nwkid,))
+    _zdp_log(self, "Debug", "zdp_raw_user_descriptor_request %s" % (nwkid,), nwkid)
     Cluster = "0011"
     zdp_command_formated_logging( self, "User_Descriptor_req (raw)", nwkid, Cluster)
     
@@ -297,7 +297,7 @@ def zdp_raw_user_descriptor_request(
     payload = sqn + "%04x" % struct.unpack(">H", struct.pack("H", int(nwkid, 16)))[0]
     if self.pluginconf.pluginConf["coordinatorCmd"]:
         _zdp_log(self, "Log", "zdp_raw_user_descriptor_request  - [%s] %s Queue Length: %s" % (
-            sqn, nwkid, self.ControllerLink.loadTransmit()), )
+            sqn, nwkid, self.ControllerLink.loadTransmit()), nwkid, )
 
     raw_APS_request(
         self,
@@ -315,7 +315,7 @@ def zdp_raw_user_descriptor_request(
 
 
 def zdp_raw_discovery_cache_req(self, nwkid):
-    _zdp_log(self, "Debug", "zdp_raw_discovery_cache_req %s" % ("NOT IMPLEMENTED",))
+    _zdp_log(self, "Debug", "zdp_raw_discovery_cache_req %s" % ("NOT IMPLEMENTED",), nwkid)
     return
 
 # Bindings primitive
@@ -410,7 +410,7 @@ def zdp_raw_unbinding_device(self, source, src_ep, cluster, addrmode, destinatio
 
 
 def zdp_raw_nwk_lqi_request(self, nwkid, start_index):
-    _zdp_log(self, "Debug", "zdp_raw_nwk_lqi_request %s" % (start_index,))
+    _zdp_log(self, "Debug", "zdp_raw_nwk_lqi_request %s" % (start_index,), nwkid)
     Cluster = "0031"
     zdp_command_formated_logging( self, "LQI_Req (raw)", nwkid, Cluster, start_index)
     
@@ -418,7 +418,7 @@ def zdp_raw_nwk_lqi_request(self, nwkid, start_index):
     payload = sqn + start_index
     if self.pluginconf.pluginConf["coordinatorCmd"]:
         _zdp_log(self, "Log", "zdp_raw_nwk_lqi_request  - [%s] %s Queue Length: %s" % (
-            sqn, nwkid, self.ControllerLink.loadTransmit()), )
+            sqn, nwkid, self.ControllerLink.loadTransmit()), nwkid, )
 
     raw_APS_request(
         self,
@@ -436,14 +436,14 @@ def zdp_raw_nwk_lqi_request(self, nwkid, start_index):
 
 
 def zdp_management_routing_table_request(self, nwkid, payload):
-    _zdp_log(self, "Debug", "zdp_management_routing_table_request %s" % (payload,))
+    _zdp_log(self, "Debug", "zdp_management_routing_table_request %s" % (payload,), nwkid)
     Cluster = "0032"
     zdp_command_formated_logging( self, "Routing_Table_Req (raw)", nwkid, Cluster, payload)
     
     sqn = get_and_inc_ZDP_SQN(self, nwkid)
     if self.pluginconf.pluginConf["coordinatorCmd"]:
         _zdp_log(self, "Log", "zdp_management_routing_table_request  - [%s] %s Queue Length: %s" % (
-            sqn, nwkid, self.ControllerLink.loadTransmit()), )
+            sqn, nwkid, self.ControllerLink.loadTransmit()), nwkid, )
 
     raw_APS_request(
         self,
@@ -461,14 +461,14 @@ def zdp_management_routing_table_request(self, nwkid, payload):
 
 
 def zdp_management_binding_table_request(self, nwkid, payload):
-    _zdp_log(self, "Debug", "zdp_management_binding_table_request %s" % (payload,))
+    _zdp_log(self, "Debug", "zdp_management_binding_table_request %s" % (payload,), nwkid)
     Cluster = "0033"
     zdp_command_formated_logging( self, "Binding_Table_Req (raw)", nwkid, Cluster, payload)
     
     sqn = get_and_inc_ZDP_SQN(self, nwkid)
     if self.pluginconf.pluginConf["coordinatorCmd"]:
         _zdp_log(self, "Log", "zdp_management_binding_table_request  - [%s] %s Queue Length: %s" % (
-            sqn, nwkid, self.ControllerLink.loadTransmit()), )
+            sqn, nwkid, self.ControllerLink.loadTransmit()), nwkid, )
 
     raw_APS_request(
         self,
@@ -505,11 +505,11 @@ def zdp_raw_permit_joining_request(self, tgtnwkid, duration, significance):
 
 def zdp_raw_management_permit_joining_req(self, nwkid, duration, significance):
     _zdp_log(self, "Debug", "zdp_raw_management_permit_joining_req %s %s %s NOT IMPLEMENTED" % ( 
-        nwkid, duration, significance, ), )
+        nwkid, duration, significance, ), nwkid, )
 
 
 def zdp_raw_leave_request(self, nwkid, ieee, rejoin="00", remove_children="00"):
-    _zdp_log(self, "Debug", "zdp_raw_leave_request %s %s %s %s" % (nwkid, ieee, remove_children, rejoin))
+    _zdp_log(self, "Debug", "zdp_raw_leave_request %s %s %s %s" % (nwkid, ieee, remove_children, rejoin), nwkid)
     Cluster = "0034"
     zdp_command_formated_logging( self, "Leave_Req (raw)", nwkid, Cluster, ieee, rejoin, remove_children)
     
@@ -522,11 +522,11 @@ def zdp_raw_leave_request(self, nwkid, ieee, rejoin="00", remove_children="00"):
     flag = f"{bitfield:02x}"
 
     payload = sqn + "%016x" % struct.unpack("Q", struct.pack(">Q", int(ieee, 16)))[0] + flag
-    _zdp_log(self, "Debug", "zdp_raw_leave_request Payload: %s" % ( payload))
+    _zdp_log(self, "Debug", "zdp_raw_leave_request Payload: %s" % ( payload), nwkid)
     
     if self.pluginconf.pluginConf["coordinatorCmd"]:
         _zdp_log(self, "Log", "zdp_raw_leave_request  - [%s] %s Queue Length: %s" % (
-            sqn, nwkid, self.ControllerLink.loadTransmit()), )
+            sqn, nwkid, self.ControllerLink.loadTransmit()), nwkid, )
 
     raw_APS_request(
         self,
@@ -545,7 +545,7 @@ def zdp_raw_leave_request(self, nwkid, ieee, rejoin="00", remove_children="00"):
 
 def zdp_raw_nwk_update_request(self, nwkid, scanchannel, scanduration, scancount="", nwkupdateid="", nwkmanageraddr=""):
     _zdp_log(self, "Debug", "zdp_raw_nwk_update_request %s %s %s %s %s %s" % (
-        nwkid, scanchannel, scanduration, scancount, nwkupdateid, nwkmanageraddr))
+        nwkid, scanchannel, scanduration, scancount, nwkupdateid, nwkmanageraddr), nwkid)
 
     Cluster = "0038"
     zdp_command_formated_logging( self, "NWK_Update_Req (raw)", nwkid, Cluster, scanchannel, scanduration, scancount, nwkupdateid, nwkmanageraddr)
@@ -564,13 +564,13 @@ def zdp_raw_nwk_update_request(self, nwkid, scanchannel, scanduration, scancount
         
         
     else:
-        _zdp_log(self, "Debug", "zdp_raw_nwk_update_request invalid scan duration: %s" % ( scanduration))
+        _zdp_log(self, "Debug", "zdp_raw_nwk_update_request invalid scan duration: %s" % ( scanduration), nwkid)
         return sqn
         
-    _zdp_log(self, "Debug", "zdp_raw_nwk_update_request Payload: %s" % ( payload))
+    _zdp_log(self, "Debug", "zdp_raw_nwk_update_request Payload: %s" % ( payload), nwkid)
     if self.pluginconf.pluginConf["coordinatorCmd"]:
         _zdp_log(self, "Log", "zdp_raw_nwk_update_request  - [%s] %s %s Queue Length: %s" % (
-            sqn, nwkid, payload, self.ControllerLink.loadTransmit()), )
+            sqn, nwkid, payload, self.ControllerLink.loadTransmit()), nwkid, )
        
     raw_APS_request(
         self,
@@ -608,8 +608,8 @@ def zdp_command_formated_logging( self, command, nwkid, cluster, *args):
         for arg in args:
             formatted_message += "| %s" %arg
         
-    _zdp_log(self, "Log", formatted_message)
+    _zdp_log(self, "Log", formatted_message, nwkid)
 
 
-def _zdp_log(self, level_flag, message):
-    self.log.logging("zdpCommand", level_flag, message)
+def _zdp_log(self, level_flag, message, nwkid=None):
+    self.log.logging("zdpCommand", level_flag, message, nwkid)

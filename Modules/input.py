@@ -186,11 +186,12 @@ DECODERS: dict = {
 }
 
 # Position of the source short address (nwkid) in MsgData, for the message
-# types where it sits at a fixed offset. Used only to give context when a
-# decoder raises, so the Error can be related to a device.
+# types where it sits at a fixed offset. Used to relate a log line to its device:
+# the one of each received message, and the Error when a decoder raises.
 SRC_NWKID_SLICE = {
     "0100": (2, 6),
     "0400": (2, 6),
+    "8011": (2, 6),
     "8100": (2, 6),
     "8102": (2, 6),
     "8110": (2, 6),
@@ -253,6 +254,8 @@ def zigbee_receive_message(self, Devices, Data):
         "Input", "Debug",
         f"zigbee_receive_message - MsgType: {MsgType}, Data: {'<masked>' if MsgType in SENSITIVE_FRAME_TYPES else MsgData}, "
         f"LQI: {int(MsgLQI, 16)}",
+        # 8002 carries its source after the profile, cluster, endpoints and address mode
+        MsgData[16:20] if MsgType == "8002" else _source_nwkid(self, MsgType, MsgData),
     )
 
     if MsgType == "8002":
@@ -307,9 +310,17 @@ def _decode_message(self, MsgType, Devices, Data, MsgData, MsgLQI):
             Decode8011(self, Devices, MsgData, MsgLQI)
 
         else:
+            loggable_data = "<masked>" if MsgType in SENSITIVE_FRAME_TYPES else MsgData
             self.log.logging(
                 "Input", "Error",
-                f"_decode_message - no decoder registered for MsgType {MsgType}",
+                f"_decode_message - no decoder registered for MsgType {MsgType} "
+                f"Data: {loggable_data} LQI: {MsgLQI}",
+                context={
+                    "Error code": "INPT0002",
+                    "MsgType": MsgType,
+                    "MsgData": loggable_data,
+                    "MsgLQI": MsgLQI,
+                },
             )
 
     except Exception as exc:  # noqa: BLE001
