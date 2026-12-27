@@ -1124,6 +1124,46 @@ def get_device(self, ieee=None, nwk=None):
     raise KeyError
 
 
+def _is_permit_to_join_open(self) -> bool:
+    timer = self.permit_to_join_timer
+    return bool(
+        timer
+        and timer["Timer"]
+        and timer["Duration"]
+        and timer["Timer"] + timer["Duration"] > time.time()
+    )
+
+
+def _close_pending_removal(self, ieee: zigpy_t.EUI64) -> None:
+    """
+    Stop the removal of a device which is being paired again.
+
+    zigpy's remove() waits for the answer to the Leave in a task, up to 30 s for an
+    end device, then drops whatever device holds this IEEE. The task has no public
+    handle: it is found by the name zigpy gives it. The old device is dropped here,
+    as _remove_device() does at its end, and the join registers a new one.
+    """
+    tasks = [
+        task for task in self._tasks
+        if task.get_name().startswith("remove_device-")
+        and task.get_name().endswith("-ieee=%r" % ieee)
+        and not task.done()
+    ]
+    if not tasks:
+        return
+
+    for task in tasks:
+        task.cancel()
+
+    device = self.devices.pop(ieee, None)
+    if hasattr(self, "device_stores"):  # zigpy >= 2.5.0
+        self.device_stores.pop(ieee)
+    if device is not None:
+        device.on_remove()
+
+    self.log.logging("TransportZigpy", "Status", "Device %s is paired again, its pending removal is cancelled" % ieee)
+
+
 def handle_join( self, nwk: zigpy_t.NWK, ieee: zigpy_t.EUI64, parent_nwk: zigpy_t.NWK, handle_rejoin: bool = True, ) -> None:
     """
     Handle a device join or rejoin announcement on the Zigbee network.
@@ -1132,6 +1172,8 @@ def handle_join( self, nwk: zigpy_t.NWK, ieee: zigpy_t.EUI64, parent_nwk: zigpy_
     behaviour:
 
     - Drops joins from invalid IEEE addresses (all-zeros or all-ones).
+    - Paired again while its removal is pending: closes the removal first, so the
+      join is handled as a first join.
     - On first join, registers the device via add_device().
     - On rejoin, updates last_seen, cancels any pending requests that were
       waiting on the old session, and logs the event.
@@ -1154,6 +1196,9 @@ def handle_join( self, nwk: zigpy_t.NWK, ieee: zigpy_t.EUI64, parent_nwk: zigpy_
         return
 
     ieee = zigpy_t.EUI64(ieee)
+
+    if handle_rejoin and _is_permit_to_join_open(self):
+        _close_pending_removal(self, ieee)
 
     try:
         dev = self.get_device(ieee)
