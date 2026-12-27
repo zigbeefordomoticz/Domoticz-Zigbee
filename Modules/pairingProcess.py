@@ -48,7 +48,8 @@ from Modules.schneider_wiser import (WISER_LEGACY_MODEL_NAME_PREFIX,
 from Modules.thermostats import thermostat_Calibration, thermostat_Setpoint
 from Modules.tools import (get_device_config_param,
                            get_deviceconf_parameter_value,
-                           getListOfEpForCluster, is_fake_ep)
+                           get_status_datastruct, getListOfEpForCluster,
+                           is_fake_ep)
 from Modules.tools_log import device_for_log
 from Modules.tuya import (tuya_cmd_ts004F, tuya_command_f0,
                           tuya_lighting_color_control, tuya_polling,
@@ -63,6 +64,12 @@ from Zigbee.zdpCommands import (zdp_active_endpoint_request,
                                 zdp_node_descriptor_request,
                                 zdp_simple_descriptor_request)
 from Zigbee.zdpRawCommands import zdp_raw_match_desc_req_0500
+
+
+# A battery device can fall asleep before it gives its Model Name. Seconds during which the plugin keeps asking for it,
+# before it creates the widgets from the clusters only, and seconds between 2 requests.
+MODEL_NAME_WAIT = 120
+MODEL_NAME_RETRY = 30
 
 
 def processNotinDBDevices(self, Devices, NWKID, status, RIA):
@@ -103,6 +110,9 @@ def processNotinDBDevices(self, Devices, NWKID, status, RIA):
 
     if knownModel and "NoDeviceInterview" in self.DeviceConf[self.ListOfDevices[NWKID]["Model"]] and self.DeviceConf[self.ListOfDevices[NWKID]["Model"]]["NoDeviceInterview"]:
         status = "CreateDB"
+
+    if RIA > 2 and status in ("0043", "8043") and wait_for_model_name(self, Devices, NWKID):
+        return
 
     if status == "8043":  # We have at least receive 1 EndPoint
         status = interview_state_8043(self, NWKID, RIA, knownModel, status)
@@ -155,6 +165,69 @@ def do_we_have_key_clusters( self, NWKID ):
     return False
     
     
+def is_model_name_missing(self, NWKID):
+    """
+    Is it a sleeping device which has not answered yet when asked for its Model Name?
+
+    A device which answered without giving a name (attribute not supported, empty) has none to give.
+    """
+    device = self.ListOfDevices[NWKID]
+    if device.get("Model") not in ({}, "", None):
+        return False
+
+    if device.get("Manufacturer") == "1110":
+        # Profalux: the Model Name is made up by the plugin when the widgets are created
+        return False
+
+    try:
+        mac_capability = int(device.get("MacCapa"), 16)
+    except (TypeError, ValueError):
+        return False
+    if mac_capability & 0x0C:
+        # Main powered, or receiver on when idle
+        return False
+
+    return all(
+        get_status_datastruct(self, "ReadAttributes", NWKID, ep, "0000", "0005") in (None, "", {})
+        for ep in list(device.get("Ep", {}))
+    )
+
+
+def wait_for_model_name(self, Devices, NWKID):
+    """
+    Hold the creation of the widgets while a sleeping device has not given its Model Name.
+
+    Without it the device gets one generic widget per cluster and endpoint instead of its certified configuration.
+    Return True while waiting, False when the pairing can go on (nothing to wait for, or MODEL_NAME_WAIT elapsed).
+    """
+    if not is_model_name_missing(self, NWKID):
+        return False
+
+    device = self.ListOfDevices[NWKID]
+    now = time.time()
+    waiting = device.get("ModelNameWait")
+    if waiting is None:
+        # The requests of the previous steps are still in the queue
+        device["ModelNameWait"] = {"Since": now, "LastRequest": now}
+        message = "%s (%s) has not given its Model Name, it is probably asleep. Wake it up (press a button, trigger it)" % (
+            NWKID, device.get("IEEE"))
+        self.log.logging("Pairing", "Status", message, NWKID)
+        self.adminWidgets.updateNotificationWidget(Devices, message)
+        return True
+
+    if now - waiting["Since"] >= MODEL_NAME_WAIT:
+        if not waiting.get("Expired"):
+            waiting["Expired"] = True
+            self.log.logging("Pairing", "Status", "%s (%s) did not give its Model Name, widgets are created from its clusters" % (
+                NWKID, device.get("IEEE")), NWKID)
+        return False
+
+    if now - waiting["LastRequest"] >= MODEL_NAME_RETRY:
+        waiting["LastRequest"] = now
+        ReadAttributeRequest_0000(self, NWKID, fullScope=False)
+    return True
+
+
 def interview_state_004d(self, NWKID, RIA=None, status=None):
     self.log.logging( "Pairing", "Debug", "interview_state_004d - NWKID: %s, Status: %s, RIA: %s," % ( 
         NWKID, status, RIA, ), NWKID, )
@@ -318,6 +391,7 @@ def interview_timeout(self, Devices, NWKID, RIA, status):
     self.pairing_in_progress = False
     if "ReqEpv2" in self.ListOfDevices[NWKID]:
         del self.ListOfDevices[NWKID]["ReqEpv2"]
+    self.ListOfDevices[NWKID].pop("ModelNameWait", None)
 
     return "UNKNOW"
 
@@ -491,6 +565,7 @@ def zigbee_provision_device(self, Devices, NWKID, RIA, status):
     # Cleanup if needed
     if "ReqEpv2" in self.ListOfDevices[NWKID]:
         del self.ListOfDevices[NWKID]["ReqEpv2"]
+    self.ListOfDevices[NWKID].pop("ModelNameWait", None)
 
 
 def binding_needed_clusters_with_coordinator(self, NWKID):
