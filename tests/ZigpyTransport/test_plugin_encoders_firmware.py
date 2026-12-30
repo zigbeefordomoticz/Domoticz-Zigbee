@@ -113,6 +113,19 @@ class TestZnpExtractVersioning(unittest.TestCase):
         self.assertIsInstance(version, str)
         self.assertIsInstance(build, str)
 
+    def test_zstack_3_30_plus_unknown_chip_model(self):
+        """zigpy-znp >= 1.2.0 reports the real chip name: it must not stop the startup."""
+        from Classes.ZigpyTransport.firmwareversionHelper import znp_extract_versioning_for_plugin
+
+        for model in ("CC2652P", "CC2674P10", "", None):
+            with self.subTest(model=model):
+                branch, version, build = znp_extract_versioning_for_plugin(
+                    make_self(), model, "Texas Instruments", "Z-Stack 20240710"
+                )
+                self.assertEqual(branch, "20")
+                self.assertEqual(version, "Z-Stack 3.30+ (build 20240710)")
+                self.assertEqual(build, "20240710")
+
     def test_znp_result_feeds_build_plugin_8010_without_raising(self):
         from Classes.ZigpyTransport.firmwareversionHelper import znp_extract_versioning_for_plugin
         from Classes.ZigpyTransport.plugin_encoders import build_plugin_8010_frame_content
@@ -122,6 +135,7 @@ class TestZnpExtractVersioning(unittest.TestCase):
             ("CC2531", "Z-Stack Home 1.2.2a 20210708"),
             ("CC2531", "Z-Stack 3.0.x 20210708"),
             ("CC2652", "Z-Stack 20210708"),
+            ("CC2674P10", "Z-Stack 20240710"),
         ):
             branch, firmware_version, build = znp_extract_versioning_for_plugin(
                 self_mock, model, "Texas Instruments", version
