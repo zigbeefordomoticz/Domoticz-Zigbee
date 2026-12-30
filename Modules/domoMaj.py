@@ -1093,6 +1093,11 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
         elif WidgetType == "LvlControl" and ClusterType == "Switch":
             self.log.logging("Widget", "Debug", f"------> ClusterId: 0x0006 but we have to update a Dimmer value: {value}", NwkId)
 
+            if value in ("00", "01") and is_profalux_shutter(self, NwkId):
+                # Moved with a plain Move to Level, its OnOff stays Off even fully open: only the level gives the position
+                self.log.logging("Widget", "Debug", f"------> Profalux shutter, OnOff {value} is not its position: ignored", NwkId)
+                return
+
             nValue = int(value, 16)
             sValue = prev_sValue
 
@@ -1831,6 +1836,12 @@ def _domo_convert_level_control( self, Devices, DeviceId, Unit, value, NwkId, sw
         return nValue, sValue, False
 
     return None
+
+
+def is_profalux_shutter(self, NwkId):
+    """ Same criteria as in command.py, where such a device gets a Move to Level without OnOff """
+    device = self.ListOfDevices.get(NwkId, {})
+    return device.get("Manufacturer") == "1110" and device.get("ZDeviceID") in ("0200", "0202")
 
 
 def handle_normalized_value_off(self, dimm_blind_nvalue, switchType, prev_nValue, prev_sValue, normalized_value, NwkId):
