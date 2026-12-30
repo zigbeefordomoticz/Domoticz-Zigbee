@@ -1094,15 +1094,15 @@ def _domo_maj_one_cluster_type_entry( self, Devices, NwkId, Ep, device_id_ieee, 
         elif WidgetType == "LvlControl" and ClusterType == "Switch":
             self.log.logging("Widget", "Debug", f"------> ClusterId: 0x0006 but we have to update a Dimmer value: {value}", NwkId)
 
+            if value in ("00", "01") and is_profalux_shutter(self, NwkId):
+                # Moved with a plain Move to Level, its OnOff stays Off even fully open: only the level gives the position
+                self.log.logging("Widget", "Debug", f"------> Profalux shutter, OnOff {value} is not its position: ignored", NwkId)
+                return
+
             nValue = int(value, 16)
             sValue = prev_sValue
 
             if is_dimmable_blind(self, Devices, device_id_ieee, device_unit):
-                if value in ("00", "01") and is_profalux_shutter(self, NwkId):
-                    # Moved with a plain Move to Level, its OnOff stays Off even fully open: only the level gives the position
-                    self.log.logging("Widget", "Debug", f"------> Profalux shutter, OnOff {value} is not its position: ignored", NwkId)
-                    return
-
                 # Handle dimmable blinds with percentage display
                 if value == "00":
                     nValue, sValue = 0, "0"
