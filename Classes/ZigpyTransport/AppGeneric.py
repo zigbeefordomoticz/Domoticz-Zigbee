@@ -244,7 +244,7 @@ async def initialize(self, *, auto_form: bool = False, force_form: bool = False)
     """
     Start the Zigbee network on the connected radio.
 
-    Overrides ControllerApplication.initialize() (reference: zigpy 2.5.2;
+    Overrides ControllerApplication.initialize() (reference: zigpy 2.5.3;
     2.4.0 added green_power.startup(), see below). Sequence, with the deltas
     to upstream:
 

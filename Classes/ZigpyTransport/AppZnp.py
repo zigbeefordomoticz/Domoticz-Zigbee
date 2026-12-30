@@ -146,9 +146,9 @@ class App_znp(zigpy_znp.zigbee.application.ControllerApplication):
         """
         Ask Z-Stack to put a coordinator endpoint in a group.
 
-        zigpy-znp does not implement this hook of ControllerApplication (zigpy >
-        2.3.0), so zigpy's Green Power manager, which joins the Green Power group
-        at startup and after each commissioning, did nothing on ZNP.
+        Called by zigpy's Green Power manager, which joins the Green Power group at
+        startup and after each commissioning. zigpy-znp implements this hook since
+        1.2.0, in the same way; this one is kept for its logs and its error context.
         """
         await znp_add_endpoint_to_group(self, endpoint_id, group_id)
 
