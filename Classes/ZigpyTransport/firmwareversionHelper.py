@@ -89,7 +89,9 @@ def znp_extract_versioning_for_plugin(self, znp_model, znp_manuf, version):
         firmware_version = "Z-Stack 3.0.x " + "(build %s)" %build
 
     else:
-        firmware_branch = firmware_major_version = ZNP_MODEL[ znp_model ]
+        # zigpy-znp >= 1.2.0 gives the chip name reported by the firmware (CC2652P, CC2674P10, ...):
+        # any chip not in the table is a Z-Stack 3.30+ one
+        firmware_branch = firmware_major_version = ZNP_MODEL.get(znp_model, "20")
         firmware_version = "Z-Stack 3.30+ " + "(build %s)" %build
 
     self.log.logging("TransportZigpy", "Debug", "extract_versioning_for_plugin %s %s %s %s" % (
