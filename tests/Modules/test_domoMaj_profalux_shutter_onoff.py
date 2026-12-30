@@ -82,10 +82,11 @@ def _receive(domoMaj_module, monkeypatch, device, cluster_type, cluster_id, valu
 
 @pytest.mark.parametrize("zdevice_id", ["0200", "0202"])
 @pytest.mark.parametrize("value", ["00", "01"])
-def test_profalux_onoff_does_not_move_the_widget(domoMaj_module, monkeypatch, zdevice_id, value):
+@pytest.mark.parametrize("blind", [2, None])  # None: Blind Percentage Inverted, not in DIMMABLE_WIDGETS
+def test_profalux_onoff_does_not_move_the_widget(domoMaj_module, monkeypatch, zdevice_id, value, blind):
     device = {"Manufacturer": "1110", "ZDeviceID": zdevice_id}
 
-    _receive(domoMaj_module, monkeypatch, device, "Switch", "0006", value).assert_not_called()
+    _receive(domoMaj_module, monkeypatch, device, "Switch", "0006", value, blind=blind).assert_not_called()
 
 
 @pytest.mark.parametrize("value, expected", [("01", (0, "0")), ("75", (2, "46")), ("ff", (1, "100"))])
