@@ -50,7 +50,7 @@ def ReArrangeMacCapaBasedOnModel(self, nwkid, inMacCapa):
     from Modules.tools_model import get_deviceconf_parameter_value
 
     if nwkid not in self.ListOfDevices:
-        self.log.logging("PluginTools", "Error", "%s not known !!!" % nwkid)
+        self.log.logging("PluginTools", "Error", "%s not known !!!" % nwkid, nwkid)
         return inMacCapa
 
     if "Model" not in self.ListOfDevices[nwkid]:
@@ -113,7 +113,7 @@ def mainPoweredDevice(self, nwkid):
     from Modules.tools_model import get_deviceconf_parameter_value
 
     if nwkid not in self.ListOfDevices:
-        self.log.logging("PluginTools", "Debug", "mainPoweredDevice - Unknown Device: %s" % nwkid)
+        self.log.logging("PluginTools", "Debug", "mainPoweredDevice - Unknown Device: %s" % nwkid, nwkid)
         return False
 
     model_name = ""

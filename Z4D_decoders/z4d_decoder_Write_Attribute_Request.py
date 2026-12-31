@@ -4,9 +4,9 @@ from Modules.tools import timeStamped, updLQI
 
 
 def Decode0110(self, Devices, MsgData, MsgLQI):
-    self.log.logging('Input', 'Debug', 'Decode0110 - message: %s' % MsgData)
+    self.log.logging('Input', 'Debug', 'Decode0110 - message: %s' % MsgData, MsgData[2:6])
     if len(MsgData) < 24:
-        self.log.logging('Input', 'Error', 'Decode0110 - Message too short %s' % MsgData)
+        self.log.logging('Input', 'Error', 'Decode0110 - Message too short %s' % MsgData, MsgData[2:6])
         return
     MsgSqn = MsgData[:2]
     MsgSrcAddr = MsgData[2:6]
@@ -30,4 +30,4 @@ def Decode0110(self, Devices, MsgData, MsgLQI):
         idx += 4
         DataValue = MsgData[idx:idx + int(lendata, 16) * 2]
         idx += int(lendata, 16) * 2
-        self.log.logging('Input', 'Debug', 'Decode0110 - Sqn: %s NwkId: %s Ep: %s Cluster: %s Manuf: %s Attribute: %s Type: %s Value: %s' % (MsgSqn, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgManufCode, Attribute, DataType, DataValue))
+        self.log.logging('Input', 'Debug', 'Decode0110 - Sqn: %s NwkId: %s Ep: %s Cluster: %s Manuf: %s Attribute: %s Type: %s Value: %s' % (MsgSqn, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgManufCode, Attribute, DataType, DataValue), MsgSrcAddr)

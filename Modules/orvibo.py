@@ -39,14 +39,14 @@ def callbackDeviceAwake_Orvibo(self, Devices, NwkId, EndPoint, cluster):
 def orviboReadRawAPS(self, Devices, srcNWKID, srcEp, ClusterID, dstNWKID, dstEP, MsgPayload):
 
     if srcNWKID not in self.ListOfDevices:
-        self.log.logging("Orvibo", "Error", "%s not found in Database" %srcNWKID)
+        self.log.logging("Orvibo", "Error", "%s not found in Database" %srcNWKID, srcNWKID)
         return
     if "Model" not in self.ListOfDevices[srcNWKID]:
         return
 
     _Model = self.ListOfDevices[srcNWKID]["Model"]
     if ClusterID != "0017":
-        self.log.logging("Orvibo", "Error", "orviboReadRawAPS - unexpected ClusterId %s for NwkId: %s" % (ClusterID, srcNWKID))
+        self.log.logging("Orvibo", "Error", "orviboReadRawAPS - unexpected ClusterId %s for NwkId: %s" % (ClusterID, srcNWKID), srcNWKID)
         return
 
     FrameControlFiled = MsgPayload[:2]
@@ -82,11 +82,11 @@ def orviboReadRawAPS(self, Devices, srcNWKID, srcEp, ClusterID, dstNWKID, dstEP,
             "03": 3,  # Release
         }
 
-        self.log.logging("Orvibo", "Debug", "button: %s, action: %s" %(button, action))
+        self.log.logging("Orvibo", "Debug", "button: %s, action: %s" %(button, action), srcNWKID)
 
         if action in ACTIONS_MAP and button in BUTTON_MAP[_Model]:
             selector = BUTTON_MAP[_Model][button] + ACTIONS_MAP[action]
-            self.log.logging("Orvibo", "Debug", "---> Selector: %s" %selector)
+            self.log.logging("Orvibo", "Debug", "---> Selector: %s" %selector, srcNWKID)
             MajDomoDevice(self, Devices, srcNWKID, "01", "0006", selector)
 
 
@@ -110,7 +110,7 @@ def OrviboRegistration(self, nwkid):
     data_type = "20"  # Bool
     data = "01"
 
-    self.log.logging("Orvibo", "Debug", "Orvibo registration for %s" % nwkid)
+    self.log.logging("Orvibo", "Debug", "Orvibo registration for %s" % nwkid, nwkid)
     write_attribute(
         self,
         nwkid,

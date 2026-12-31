@@ -65,7 +65,7 @@ def Decode8085(self, Devices, MsgData, MsgLQI):
 
     model_name = self.ListOfDevices[MsgSrcAddr].get('Model')
     if model_name in ( None, '', {}):
-        self.log.logging('Input', 'Log', 'Decode8085 - No Model Name !')
+        self.log.logging('Input', 'Log', 'Decode8085 - No Model Name !', MsgSrcAddr)
         return
 
     remote_scene_mapping_data = get_deviceconf_parameter_value(self, model_name, 'REMOTE_SCENE_MAPPING')
@@ -84,7 +84,7 @@ def Decode8085(self, Devices, MsgData, MsgLQI):
       
     elif model_name == 'RC 110':
         if MsgClusterId != '0008':
-            self.log.logging('Input', 'Log', 'Decode8085 - SQN: %s, Addr: %s, Ep: %s, Cluster: %s, Cmd: %s, Unknown: %s' % (MsgSQN, MsgSrcAddr, MsgEP, MsgClusterId, MsgCmd, unknown_))
+            self.log.logging('Input', 'Log', 'Decode8085 - SQN: %s, Addr: %s, Ep: %s, Cluster: %s, Cmd: %s, Unknown: %s' % (MsgSQN, MsgSrcAddr, MsgEP, MsgClusterId, MsgCmd, unknown_), MsgSrcAddr)
             self.ListOfDevices[MsgSrcAddr]['Ep'][MsgEP][MsgClusterId]['0000'] = 'Cmd: %s, %s' % (MsgCmd, unknown_)
             return
         (step_mod, up_down, step_size, transition) = extract_info_from_8085(MsgData)
@@ -118,22 +118,22 @@ def Decode8085(self, Devices, MsgData, MsgLQI):
       
     elif model_name == 'Lightify Switch Mini':
         (step_mod, up_down, step_size, transition) = extract_info_from_8085(MsgData)
-        self.log.logging('Input', 'Log', 'Decode8085 - OSRAM Lightify Switch Mini %s/%s: Mod %s, UpDown %s Size %s Transition %s' % (MsgSrcAddr, MsgEP, step_mod, up_down, step_size, transition))
+        self.log.logging('Input', 'Log', 'Decode8085 - OSRAM Lightify Switch Mini %s/%s: Mod %s, UpDown %s Size %s Transition %s' % (MsgSrcAddr, MsgEP, step_mod, up_down, step_size, transition), MsgSrcAddr)
       
         if MsgCmd == '04':
-            self.log.logging('Input', 'Log', 'Decode8085 - OSRAM Lightify Switch Mini %s/%s Central button' % (MsgSrcAddr, MsgEP))
+            self.log.logging('Input', 'Log', 'Decode8085 - OSRAM Lightify Switch Mini %s/%s Central button' % (MsgSrcAddr, MsgEP), MsgSrcAddr)
             MajDomoDevice(self, Devices, MsgSrcAddr, '03', MsgClusterId, '02')
           
         elif MsgCmd == '05':
-            self.log.logging('Input', 'Log', 'Decode8085 - OSRAM Lightify Switch Mini %s/%s Long press Up button' % (MsgSrcAddr, MsgEP))
+            self.log.logging('Input', 'Log', 'Decode8085 - OSRAM Lightify Switch Mini %s/%s Long press Up button' % (MsgSrcAddr, MsgEP), MsgSrcAddr)
             MajDomoDevice(self, Devices, MsgSrcAddr, '03', MsgClusterId, '03')
           
         elif MsgCmd == '01':
-            self.log.logging('Input', 'Log', 'Decode8085 - OSRAM Lightify Switch Mini %s/%s Long press Down button' % (MsgSrcAddr, MsgEP))
+            self.log.logging('Input', 'Log', 'Decode8085 - OSRAM Lightify Switch Mini %s/%s Long press Down button' % (MsgSrcAddr, MsgEP), MsgSrcAddr)
             MajDomoDevice(self, Devices, MsgSrcAddr, '03', MsgClusterId, '04')
           
         elif MsgCmd == '03':
-            self.log.logging('Input', 'Log', 'Decode8085 - OSRAM Lightify Switch Mini %s/%s release' % (MsgSrcAddr, MsgEP))
+            self.log.logging('Input', 'Log', 'Decode8085 - OSRAM Lightify Switch Mini %s/%s release' % (MsgSrcAddr, MsgEP), MsgSrcAddr)
         self.ListOfDevices[MsgSrcAddr]['Ep'][MsgEP][MsgClusterId]['0000'] = 'Cmd: %s, %s' % (MsgCmd, unknown_)
   
     elif model_name in ('lumi.remote.b686opcn01-bulb', 'lumi.remote.b486opcn01-bulb', 'lumi.remote.b286opcn01-bulb'):
@@ -159,20 +159,20 @@ def Decode8085(self, Devices, MsgData, MsgLQI):
           
     elif model_name == 'TS1001':
         (step_mod, up_down, step_size, transition) = extract_info_from_8085(MsgData)
-        self.log.logging('Input', 'Debug', 'Decode8085 - Lidl Remote SQN: %s, Addr: %s, Ep: %s, Cluster: %s, Cmd: %s, Unknown: %s step_mod: %s step_size: %s up_down: %s' % (MsgSQN, MsgSrcAddr, MsgEP, MsgClusterId, MsgCmd, unknown_, step_mod, step_size, up_down))
+        self.log.logging('Input', 'Debug', 'Decode8085 - Lidl Remote SQN: %s, Addr: %s, Ep: %s, Cluster: %s, Cmd: %s, Unknown: %s step_mod: %s step_size: %s up_down: %s' % (MsgSQN, MsgSrcAddr, MsgEP, MsgClusterId, MsgCmd, unknown_, step_mod, step_size, up_down), MsgSrcAddr)
       
     elif get_deviceconf_parameter_value(self, self.ListOfDevices[MsgSrcAddr]['Model'], 'HUE_RWL'):
         self.log.logging('Input', 'Debug', 'Decode8085 - Model: %s SQN: %s, Addr: %s, Ep: %s, Cluster: %s, Cmd: %s, Unknown: %s ' % (model_name, MsgSQN, MsgSrcAddr, MsgEP, MsgClusterId, MsgCmd, unknown_), MsgSrcAddr)
       
     elif 'Manufacturer' in self.ListOfDevices[MsgSrcAddr]:
         if self.ListOfDevices[MsgSrcAddr]['Manufacturer'] == '1110':
-            self.log.logging('Input', 'Log', 'MsgData: %s' % MsgData)
+            self.log.logging('Input', 'Log', 'MsgData: %s' % MsgData, MsgSrcAddr)
             TYPE_ACTIONS = {None: '', '03': 'stop', '05': 'move'}
             DIRECTION = {None: '', '00': 'up', '01': 'down'}
             (step_mod, up_down, step_size, transition) = extract_info_from_8085(MsgData)
-            self.log.logging('Input', 'Log', 'step_mod: %s' % step_mod)
+            self.log.logging('Input', 'Log', 'step_mod: %s' % step_mod, MsgSrcAddr)
             if step_mod in TYPE_ACTIONS:
-                self.log.logging('Input', 'Error', 'Decode8085 - Profalux Remote, unknown Action: %s' % step_mod)
+                self.log.logging('Input', 'Error', 'Decode8085 - Profalux Remote, unknown Action: %s' % step_mod, MsgSrcAddr)
             selector = None
             if TYPE_ACTIONS[step_mod] in 'move':
                 selector = TYPE_ACTIONS[step_mod] + DIRECTION[up_down]
@@ -181,7 +181,7 @@ def Decode8085(self, Devices, MsgData, MsgLQI):
                 selector = TYPE_ACTIONS[step_mod]
               
             else:
-                self.log.logging('Input', 'Error', 'Decode8085 - Profalux remote Unknown state for %s step_mod: %s up_down: %s' % (MsgSrcAddr, step_mod, up_down))
+                self.log.logging('Input', 'Error', 'Decode8085 - Profalux remote Unknown state for %s step_mod: %s up_down: %s' % (MsgSrcAddr, step_mod, up_down), MsgSrcAddr)
               
             self.log.logging('Input', 'Debug', 'Decode8085 - Profalux remote selector: %s' % selector, MsgSrcAddr)
             if selector:
@@ -321,10 +321,10 @@ def Decode8095(self, Devices, MsgData, MsgLQI):
                 checkAndStoreAttributeValue(self, MsgSrcAddr, MsgEP, MsgClusterId, '0000', MsgPayload)
 
     elif model_name == 'TS1001':
-        self.log.logging('Input', 'Debug', 'Decode8095 - Lidl Remote SQN: %s, Addr: %s, Ep: %s, Cluster: %s, Cmd: %s, Unknown: %s' % (MsgSQN, MsgSrcAddr, MsgEP, MsgClusterId, MsgCmd, unknown_))
+        self.log.logging('Input', 'Debug', 'Decode8095 - Lidl Remote SQN: %s, Addr: %s, Ep: %s, Cluster: %s, Cmd: %s, Unknown: %s' % (MsgSQN, MsgSrcAddr, MsgEP, MsgClusterId, MsgCmd, unknown_), MsgSrcAddr)
 
     elif model_name in ('lumi.remote.b28ac1',):
-        self.log.logging('Input', 'Debug', 'Decode8095 - Lumi Remote SQN: %s, Addr: %s, Ep: %s, Cluster: %s, Cmd: %s, Unknown: %s' % (MsgSQN, MsgSrcAddr, MsgEP, MsgClusterId, MsgCmd, unknown_))
+        self.log.logging('Input', 'Debug', 'Decode8095 - Lumi Remote SQN: %s, Addr: %s, Ep: %s, Cluster: %s, Cmd: %s, Unknown: %s' % (MsgSQN, MsgSrcAddr, MsgEP, MsgClusterId, MsgCmd, unknown_), MsgSrcAddr)
 
     elif get_deviceconf_parameter_value(self, self.ListOfDevices[MsgSrcAddr]['Model'], 'HUE_RWL'):
         self.log.logging('Input', 'Debug', 'Decode8095 - Model: %s SQN: %s, Addr: %s, Ep: %s, Cluster: %s, Cmd: %s, Unknown: %s ' % (model_name, MsgSQN, MsgSrcAddr, MsgEP, MsgClusterId, MsgCmd, unknown_), MsgSrcAddr)
@@ -392,7 +392,7 @@ def scene_mapping(
     
     self.log.logging(
         'Input', 'Debug',
-        f"scene_mapping {MsgSrcAddr} {MsgEP} {MsgClusterId} {MsgCmd} {unknown_} {MsgDirection} {remote_scene_mapping_data}"
+        f"scene_mapping {MsgSrcAddr} {MsgEP} {MsgClusterId} {MsgCmd} {unknown_} {MsgDirection} {remote_scene_mapping_data}", MsgSrcAddr
     )
 
     # Build matching criteria
@@ -405,7 +405,7 @@ def scene_mapping(
 
     self.log.logging(
         'Input', 'Debug',
-        f"   mapping found ({matching_criteria}) -> {device_mapping}"
+        f"   mapping found ({matching_criteria}) -> {device_mapping}", MsgSrcAddr
     )
 
     if device_mapping:
@@ -414,7 +414,7 @@ def scene_mapping(
         cluster_id = force_cluster_id if force_cluster_id is not None else MsgClusterId
         self.log.logging(
             'Input', 'Debug',
-            f"   Use Cluster Id ({cluster_id}) -> {force_cluster_id} or {MsgClusterId}"
+            f"   Use Cluster Id ({cluster_id}) -> {force_cluster_id} or {MsgClusterId}", MsgSrcAddr
         )
 
         MajDomoDevice(self, Devices, MsgSrcAddr, MsgEP, cluster_id, device_mapping)
@@ -422,7 +422,7 @@ def scene_mapping(
 
 def missing_scene_mapping(self, NwkId, Ep, ClusterId, model, Data, Cmd, Unknow, Direction):
 
-    self.log.logging( 'Input', 'Log', f'Device {NwkId} with model {model} requires a scene mapping entry in the config file - msgdata: {Data[8:]}')
-    self.log.logging( 'Input', 'Log', f'Device "REMOTE_SCENE_MAPPING": {{ "{ClusterId}": {{ "{Cmd}_{Unknow}_{Direction}": <the mapped value for corresponding switch selector> }} }}')
+    self.log.logging( 'Input', 'Log', f'Device {NwkId} with model {model} requires a scene mapping entry in the config file - msgdata: {Data[8:]}', NwkId)
+    self.log.logging( 'Input', 'Log', f'Device "REMOTE_SCENE_MAPPING": {{ "{ClusterId}": {{ "{Cmd}_{Unknow}_{Direction}": <the mapped value for corresponding switch selector> }} }}', NwkId)
 
                                                                     

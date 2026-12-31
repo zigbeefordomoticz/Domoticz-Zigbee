@@ -157,6 +157,33 @@ report_pull_failure() {
     exit 0
 }
 
+# Debian 12 and newer refuse pip on the system Python (PEP 668). Ask pip itself, by installing
+# an empty list of modules: it takes into account a break-system-packages set by the user in
+# pip.conf or in the environment, in which case the upgrade goes on as before.
+is_externally_managed() {
+    [ "$VENV_ACTIVATED" = true ] && return 1
+
+    local pip_command="$PYTHON_VERSION -m pip"
+    [ "$(whoami)" != "root" ] && pip_command="sudo $pip_command"
+    local output
+    output=$($pip_command --no-input install -r /dev/null 2>&1 || true)
+    [[ "$output" == *externally-managed-environment* ]]
+}
+
+# The first line is looked for by Classes/WebServer/rest_PluginUpgrade.py
+report_externally_managed() {
+    echo ""
+    echo "ERROR: the Python modules were NOT updated, Domoticz runs without a Python virtual environment"
+    echo "This system does not allow pip to install modules in the system Python (externally-managed-environment)."
+    echo "Create a virtual environment and start Domoticz with it, this is needed only once:"
+    echo "https://zigbeefordomoticz.github.io/wiki/en-eng/HowTo_PythonVirtualEnv.html"
+    if [ "$GIT_PULL_FAILED" = true ]; then
+        echo "The plugin code was NOT updated either, 'git pull' failed:"
+        echo "$GIT_PULL_OUTPUT" | tail -n 15
+    fi
+    exit 11
+}
+
 uninstall_modules_from_constraints() {
     echo " "
     echo "(2b) uninstalling modules listed in constraints.txt"
@@ -298,6 +325,10 @@ ensure_python3_venv
 check_and_activate_venv
 print_version_info
 update_git_config
+# Before the uninstallation: nothing must be removed when nothing can be installed
+if is_externally_managed; then
+    report_externally_managed
+fi
 uninstall_modules_from_constraints
 check_and_upgrade_pip
 update_python_modules

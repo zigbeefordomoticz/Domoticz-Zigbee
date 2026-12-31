@@ -89,14 +89,14 @@ def send_zigatecmd_zcl_noack(self, address, cmd, datas):
             or _nwkid != "ffff"
             and cmd in self.ListOfDevices[_nwkid]["ForceAckCommands"]
         ):
-            self.log.logging("BasicOutput", "Debug", "Force Ack on %s %s" % (cmd, datas))
+            self.log.logging("BasicOutput", "Debug", "Force Ack on %s %s" % (cmd, datas), _nwkid)
             address_mode = "%02x" % ADDRESS_MODE["short"]
             ackIsDisabled = False
     else:
         address_mode = "%02x" % ADDRESS_MODE["ieeenoack"]
         if self.pluginconf.pluginConf["forceAckOnZCL"]:
             address_mode = "%02x" % ADDRESS_MODE["ieee"]
-            self.log.logging("BasicOutput", "Debug", "Force Ack on %s %s" % (cmd, datas))
+            self.log.logging("BasicOutput", "Debug", "Force Ack on %s %s" % (cmd, datas), _nwkid)
             ackIsDisabled = False
         if address in self.IEEE2NWK:
             _nwkid = self.IEEE2NWK[address]
@@ -114,7 +114,7 @@ def send_zigatecmd_raw(self, cmd, datas, highpriority=False, ackIsDisabled=False
 
     if self.ControllerLink is None:
         self.log.logging(
-            "BasicOutput", "Error", "Zigate Communication error.", None, {"Error code": "BOUTPUTS-CMDRAW-01"}
+            "BasicOutput", "Error", "Zigate Communication error.", NwkId, {"Error code": "BOUTPUTS-CMDRAW-01"}
         )
         return
 
@@ -124,21 +124,21 @@ def send_zigatecmd_raw(self, cmd, datas, highpriority=False, ackIsDisabled=False
             "BasicOutput",
             "Log",
             "send_zigatecmd_raw       - [%s] %s %s %s Queue Length: %s"
-            % (i_sqn, cmd, datas, NwkId, self.ControllerLink.loadTransmit()),
+            % (i_sqn, cmd, datas, NwkId, self.ControllerLink.loadTransmit()), NwkId,
         )
     else:
         self.log.logging(
             "BasicOutput",
             "Debug",
             "====> send_zigatecmd_raw - [%s] %s %s %s Queue Length: %s"
-            % (i_sqn, cmd, datas, NwkId, self.ControllerLink.loadTransmit()),
+            % (i_sqn, cmd, datas, NwkId, self.ControllerLink.loadTransmit()), NwkId,
         )
     if self.ControllerLink.loadTransmit() > 15:
         self.log.logging(
             "BasicOutput",
             "Log",
             "WARNING - send_zigatecmd : [%s] %s %18s %s ZigateQueue: %s"
-            % (i_sqn, cmd, datas, NwkId, self.ControllerLink.loadTransmit()),
+            % (i_sqn, cmd, datas, NwkId, self.ControllerLink.loadTransmit()), NwkId,
         )
 
     return i_sqn
@@ -212,7 +212,7 @@ def raw_APS_request( self, targetaddr, dest_ep, cluster, profileId, payload, zig
         "outRawAPS",
         "Debug",
         "raw_APS_request - Zigbee Communication: %s Profile: %s Cluster: %s TargetNwk: %s TargetEp: %s SrcEp: %s payload: %s ZDPsqn: %s GroupMode: %s ackIsDisable: %s"
-        % (self.zigbee_communication, profileId, cluster, targetaddr, dest_ep, zigate_ep, payload, zigpyzqn, groupaddrmode, ackIsDisabled),
+        % (self.zigbee_communication, profileId, cluster, targetaddr, dest_ep, zigate_ep, payload, zigpyzqn, groupaddrmode, ackIsDisabled), targetaddr,
     )
 
     add_Last_Cmds(self, isqn=f"{zigpyzqn}", address_mode="", nwkid=f"{targetaddr}", cmd=f"{profileId} - {cluster}", datas=f"{payload}")
@@ -248,7 +248,7 @@ def zigate_raw_APS_request( self, targetaddr, dest_ep, cluster, profileId, paylo
         "Debug",
         "zigate_raw_APS_request - ackIsDisabled: %s Addr: %s Ep: %s Cluster: %s ProfileId: %s Payload: %s"
         % (ackIsDisabled, targetaddr, dest_ep, cluster, profileId, payload),
-        dest_ep,
+        targetaddr,
     )
 
     # In case of Firmware < 31e 0x0530 is always on noack even if address mode 0x02 is used.
@@ -329,7 +329,7 @@ def zigpy_raw_APS_request( self, targetaddr, dest_ep, cluster, profileId, payloa
         "outRawAPS",
         "Debug",
         "zigpy_raw_APS_request - %s ==> Profile: %04x Cluster: %04x TargetNwk: %04x TargetEp: %02x SrcEp: %02x  payload: %s"
-        % ( callingfunction, data['Profile'], data['Cluster'], data['TargetNwk'], data['TargetEp'], data['SrcEp'], data['payload'])
+        % ( callingfunction, data['Profile'], data['Cluster'], data['TargetNwk'], data['TargetEp'], data['SrcEp'], data['payload']), targetaddr
     )
 
     return self.ControllerLink.sendData( "RAW-COMMAND", data, NwkId=int(targetaddr,16), sqn=int(zigpyzqn,16), ackIsDisabled=ackIsDisabled )

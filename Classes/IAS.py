@@ -125,8 +125,8 @@ class IAS_Zone_Management:
         self.match_desc_requests = {}
 
 
-    def logging(self, logType, message):
-        self.log.logging("IAS", logType, message)
+    def logging(self, logType, message, nwkid=None, context=None):
+        self.log.logging("IAS", logType, message, nwkid, context)
 
 
     def setZigateIEEE(self, ZigateIEEE):
@@ -162,23 +162,23 @@ class IAS_Zone_Management:
             get_deviceconf_parameter_value(self, _model_name, "CIE_NOT_TRIGGER_ENROLMENT")
             or _model_name in ("MOSZB-140", "SMSZB-120")
             ):
-            self.logging("Log", f"IAS device Enrollment for {NwkId} skipped as Frient/Develco device - Model: {_model_name} ")
+            self.logging("Log", f"IAS device Enrollment for {NwkId} skipped as Frient/Develco device - Model: {_model_name} ", NwkId)
             # Frient trigger itself the Device Enrollment
             return
         
         self.force_IAS_registration_if_needed( NwkId)
 
         ias_ep_list = getEpForCluster(self, NwkId, "0500", strict=True)
-        self.logging("Debug", f"IAS device Enrollment for {NwkId} on {ias_ep_list}, type: {type(ias_ep_list)} ")
-        self.logging("Debug", "IAS_EP_LIST: %s" %str(ias_ep_list))
+        self.logging("Debug", f"IAS device Enrollment for {NwkId} on {ias_ep_list}, type: {type(ias_ep_list)} ", NwkId)
+        self.logging("Debug", "IAS_EP_LIST: %s" %str(ias_ep_list), NwkId)
         if not ias_ep_list:
             return
 
         if is_device_enrollment_completed(self, NwkId):
-            self.logging("Log", f"IAS device Enrollment for {NwkId} already completed")
+            self.logging("Log", f"IAS device Enrollment for {NwkId} already completed", NwkId)
             return
 
-        self.logging("Debug", f"IAS device Enrollment for {NwkId} on {ias_ep_list}, type: {type(ias_ep_list)} ")
+        self.logging("Debug", f"IAS device Enrollment for {NwkId} on {ias_ep_list}, type: {type(ias_ep_list)} ", NwkId)
         if "IAS" not in self.ListOfDevices[ NwkId ]:
             self.ListOfDevices[NwkId]["IAS"] = {}
         if "Auto-Enrollment" not in self.ListOfDevices[NwkId]["IAS"]:
@@ -192,13 +192,13 @@ class IAS_Zone_Management:
         if self.ListOfDevices[NwkId]["IAS"]["Auto-Enrollment"]["Status"] == "Enrolled":
             return
 
-        self.logging("Debug", f"IAS device Enrollment for {NwkId} - IAS_EP: {ias_ep_list}, Ep: {self.ListOfDevices[NwkId]['IAS']['Auto-Enrollment']['Ep']}")
+        self.logging("Debug", f"IAS device Enrollment for {NwkId} - IAS_EP: {ias_ep_list}, Ep: {self.ListOfDevices[NwkId]['IAS']['Auto-Enrollment']['Ep']}", NwkId)
         for ep in list(ias_ep_list):
-            self.logging("Debug", f"IAS device Enrollment for {NwkId} - Checking Ep: {ep}")
+            self.logging("Debug", f"IAS device Enrollment for {NwkId} - Checking Ep: {ep}", NwkId)
             if self.ListOfDevices[NwkId]["IAS"]["Auto-Enrollment"]["Ep"] != {} and ep in self.ListOfDevices[NwkId]["IAS"]["Auto-Enrollment"]["Ep"]:
                 continue
 
-            self.logging("Debug", f"IAS device Enrollment for {NwkId} - start Enrollment on Ep: {ep}")
+            self.logging("Debug", f"IAS device Enrollment for {NwkId} - start Enrollment on Ep: {ep}", NwkId)
             self.ListOfDevices[NwkId]["IAS"]["Auto-Enrollment"]["Ep"][str(ep)] = {"Status": "Service Discovery", "TimeStamp": time.time()}
             IAS_CIE_service_discovery( self, NwkId, str(ep))
 
@@ -214,25 +214,25 @@ class IAS_Zone_Management:
             return
 
         Epout = self.ListOfDevices[NwkId]["Param"]["ForceIASRegistrationEp"]
-        self.logging("Log", f"setZigateIEEE - Set Zigate IEEE: {self.ControllerIEEE}")
+        self.logging("Log", f"setZigateIEEE - Set Zigate IEEE: {self.ControllerIEEE}", NwkId)
         set_IAS_CIE_Address(self, NwkId, Epout)
         del self.ListOfDevices[NwkId]["Param"]["ForceIASRegistrationEp"]
 
 
     def IAS_CIE_service_discovery_response(self, NwkId, ep, Data):
-        self.logging("Debug", f"IAS device Enrollment for {NwkId} - received a Read Attribute Response on Discovery Request for Ep: {ep}")
+        self.logging("Debug", f"IAS device Enrollment for {NwkId} - received a Read Attribute Response on Discovery Request for Ep: {ep}", NwkId)
         attributes = retreive_attributes(self, Data)
-        self.logging("Debug", f"         Attributes : {attributes}")
+        self.logging("Debug", f"         Attributes : {attributes}", NwkId)
 
         zone_state_attr = attributes.get(IAS_ATTRIBUT_ZONE_STATE, {})
         zone_state_status = zone_state_attr.get("Status")
 
         if zone_state_status is None:
-            self.logging("Debug", f"IAS device Enrollment for {NwkId} - Attribute {IAS_ATTRIBUT_ZONE_STATE} not found in {attributes}")
+            self.logging("Debug", f"IAS device Enrollment for {NwkId} - Attribute {IAS_ATTRIBUT_ZONE_STATE} not found in {attributes}", NwkId)
             return
 
         if zone_state_status != "00":
-            self.logging("Debug", f"IAS device Enrollment for {NwkId} - Attribute {IAS_ATTRIBUT_ZONE_STATE} Status: {zone_state_status}")
+            self.logging("Debug", f"IAS device Enrollment for {NwkId} - Attribute {IAS_ATTRIBUT_ZONE_STATE} Status: {zone_state_status}", NwkId)
             return
 
         zone_state_value = zone_state_attr.get("Value")
@@ -253,13 +253,13 @@ class IAS_Zone_Management:
 
 
     def IAS_zone_enroll_request(self, NwkId, Ep, ZoneType, sqn):
-        self.logging("Debug", f"IAS device Enrollment Request for {NwkId}/{Ep} ZoneType: {ZoneType}")
+        self.logging("Debug", f"IAS device Enrollment Request for {NwkId}/{Ep} ZoneType: {ZoneType}", NwkId)
 
         if NwkId not in self.ListOfDevices:
             return
 
         if is_device_enrollment_completed(self, NwkId):
-            self.logging("Debug", f"IAS device Enrollment Request for {NwkId}/{Ep} ZoneType: {ZoneType} already completed")
+            self.logging("Debug", f"IAS device Enrollment Request for {NwkId}/{Ep} ZoneType: {ZoneType} already completed", NwkId)
             IAS_Zone_enrollment_response(self, NwkId, Ep, sqn, ZONE_ID)
             return
 
@@ -298,7 +298,7 @@ class IAS_Zone_Management:
             return
 
         if self.ListOfDevices[ NwkId ]["IAS"]["Auto-Enrollment"]["Ep"][ Ep ]["Status"] in ( "Enrolled", "Enrolled2"):
-            self.logging("Debug", f"IAS device Enrollment Request for {NwkId}/{Ep} already Enrolled !!!")
+            self.logging("Debug", f"IAS device Enrollment Request for {NwkId}/{Ep} already Enrolled !!!", NwkId)
             check_IAS_CIE_Address(self, NwkId, Ep)
             return
         
@@ -313,7 +313,7 @@ class IAS_Zone_Management:
 
 
     def IAS_zone_enroll_request_response(self, NwkId, Ep, EnrollResponseCode, ZoneId):
-        self.logging("Debug", f"IAS device Enrollment Request Response for {NwkId}/{Ep} Response: {EnrollResponseCode} ZoneId: {ZoneId}")
+        self.logging("Debug", f"IAS device Enrollment Request Response for {NwkId}/{Ep} Response: {EnrollResponseCode} ZoneId: {ZoneId}", NwkId)
         if ( 
             NwkId not in self.ListOfDevices 
             and "IAS" not in self.ListOfDevices[ NwkId ] 
@@ -321,7 +321,7 @@ class IAS_Zone_Management:
             and "Ep" not in self.ListOfDevices[ NwkId ]["IAS"]["Auto-Enrollment"] 
             and Ep not in self.ListOfDevices[ NwkId ]["IAS"]["Auto-Enrollment"]["Ep"]
         ):
-            self.logging("Error", f"IAS device Enrollment Request Response for {NwkId}/{Ep} Response: {EnrollResponseCode} ZoneId: {ZoneId}")
+            self.logging("Error", f"IAS device Enrollment Request Response for {NwkId}/{Ep} Response: {EnrollResponseCode} ZoneId: {ZoneId}", NwkId)
             return
         
         if EnrollResponseCode == "%02x" %ENROLL_RESPONSE_OK_CODE:
@@ -332,7 +332,7 @@ class IAS_Zone_Management:
 
     def IAS_CIE_write_response(self, NwkId, Ep, Status):
         # We are receiving a Write Attribute response
-        self.logging("Debug", f"IAS CIE write Response for {NwkId}/{Ep}  Status: {Status}")
+        self.logging("Debug", f"IAS CIE write Response for {NwkId}/{Ep}  Status: {Status}", NwkId)
 
         def _get_enrollment_ep():
             return (
@@ -347,17 +347,17 @@ class IAS_Zone_Management:
         enrollment_ep = _get_enrollment_ep()
 
         if enrollment_ep is None:
-            self.logging("Debug", f"IAS CIE write Response for {NwkId}/{Ep} but not expected (missing path)")
+            self.logging("Debug", f"IAS CIE write Response for {NwkId}/{Ep} but not expected (missing path)", NwkId)
             return
 
         if enrollment_ep.get("Status") != "set IAS CIE Address":
             self.logging("Debug", f"IAS CIE write Response for {NwkId}/{Ep} but not expected "
-                                   f"(unexpected status: {enrollment_ep.get('Status')!r})")
+                                   f"(unexpected status: {enrollment_ep.get('Status')!r})", NwkId)
             return
 
         # We got the confirmation. Now we have to wait for the Enrollment Request
         if Status == "00":
-            self.logging("Debug", f"IAS CIE write Response for {NwkId}/{Ep}  Waiting for Enrollment request")
+            self.logging("Debug", f"IAS CIE write Response for {NwkId}/{Ep}  Waiting for Enrollment request", NwkId)
             enrollment_ep["Status"] = "Wait for Enrollment request"
 
 
@@ -377,11 +377,11 @@ class IAS_Zone_Management:
         SQUAWKMODE = {"disarmed": 0b00000000, "armed": 0b00000001}
 
         if SquawkMode not in SQUAWKMODE:
-            self.logging("Error", "_write_IAS_WD_Squawk - %s/%s Unknown Squawk Mode: %s" % (NwkId, ep, SquawkMode))
+            self.logging("Error", "_write_IAS_WD_Squawk - %s/%s Unknown Squawk Mode: %s" % (NwkId, ep, SquawkMode), NwkId)
 
         self.logging(
             "Debug",
-            "write_IAS_WD_Squawk - %s/%s - Squawk Mode: %s >%s<" % (NwkId, ep, SquawkMode, SQUAWKMODE[SquawkMode]),
+            "write_IAS_WD_Squawk - %s/%s - Squawk Mode: %s >%s<" % (NwkId, ep, SquawkMode, SQUAWKMODE[SquawkMode]), NwkId,
         )
         if SquawkMode == 'disarmed':
             squawk_mode = 0x01
@@ -397,7 +397,7 @@ class IAS_Zone_Management:
 
 
     def warningMode(self, NwkId, ep, mode="both", siren_level=0x01, warning_duration=0x01, strobe_duty=0x32, strobe_level=0x00):
-        self.logging("Debug", f"warningMode {mode} {siren_level} {warning_duration} {strobe_duty} {strobe_level}")
+        self.logging("Debug", f"warningMode {mode} {siren_level} {warning_duration} {strobe_duty} {strobe_level}", NwkId)
         
         if mode in ( "siren", "both") and "Param" in self.ListOfDevices[ NwkId ] and "sirenLevel" in self.ListOfDevices[ NwkId ]["Param"]:
             siren_level = self.ListOfDevices[ NwkId ]["Param"]["sirenLevel"]  
@@ -407,23 +407,23 @@ class IAS_Zone_Management:
     
         strobe_mode, warning_mode, strobe_level, warning_duration = ias_sirene_mode( self, NwkId , mode , warning_duration)
         
-        self.logging("Debug", f"warningMode - Mode: {warning_mode}, Duration: {warning_duration}, Duty: {strobe_duty}, Level: {strobe_level}")
+        self.logging("Debug", f"warningMode - Mode: {warning_mode}, Duration: {warning_duration}, Duty: {strobe_duty}, Level: {strobe_level}", NwkId)
 
         zcl_ias_wd_command_start_warning(self, ZIGATE_EP, ep, NwkId, warning_mode, strobe_mode, siren_level, warning_duration, strobe_duty, strobe_level, groupaddrmode=False, ackIsDisabled=False)
 
 
     def siren_both(self, NwkId, ep):
-        self.logging("Debug", "Device Alarm On ( Siren + Strobe)")
+        self.logging("Debug", "Device Alarm On ( Siren + Strobe)", NwkId)
         self.warningMode(NwkId, ep, "both")
 
 
     def siren_only(self, NwkId, ep):
-        self.logging("Debug", "Device Alarm On (Siren)")
+        self.logging("Debug", "Device Alarm On (Siren)", NwkId)
         self.warningMode(NwkId, ep, "siren")
 
 
     def strobe_only(self, NwkId, ep):
-        self.logging("Debug", "Device Alarm On ( Strobe)")
+        self.logging("Debug", "Device Alarm On ( Strobe)", NwkId)
         self.warningMode(NwkId, ep, "strobe")
 
 
@@ -431,7 +431,7 @@ class IAS_Zone_Management:
         self.siren_both(NwkId, ep)
 
     def alarm_off(self, NwkId, ep):
-        self.logging("Debug", "Device Alarm Off")
+        self.logging("Debug", "Device Alarm Off", NwkId)
         self.warningMode(NwkId, ep, "stop")
 
     def iaswd_develco_warning(self, NwkId, ep, sirenonoff):
@@ -456,7 +456,7 @@ class IAS_Zone_Management:
 
 
 def ias_sirene_mode( self, NwkId , mode, warning_duration ):
-    self.logging("Debug", f"ias_sirene_mode - {NwkId} Mode: {mode}, Duration: {warning_duration}")
+    self.logging("Debug", f"ias_sirene_mode - {NwkId} Mode: {mode}, Duration: {warning_duration}", NwkId)
     
     strobe_mode = warning_mode = strobe_level = 0x00
 
@@ -466,7 +466,7 @@ def ias_sirene_mode( self, NwkId , mode, warning_duration ):
     elif mode in SIRENE_MODE:
         strobe_level, strobe_mode, warning_mode = SIREN_MODES.get(mode, (0x00, 0x00, 0x00))
 
-    self.logging("Debug", f"ias_sirene_mode - before checking param {NwkId} warning_mode: {warning_mode}, strobe_mode: {strobe_mode}, strobe_level: {strobe_level}")
+    self.logging("Debug", f"ias_sirene_mode - before checking param {NwkId} warning_mode: {warning_mode}, strobe_mode: {strobe_mode}, strobe_level: {strobe_level}", NwkId)
     if "Param" in self.ListOfDevices[NwkId]:
         if "alarmDuration" in self.ListOfDevices[NwkId]["Param"]:
             warning_duration = int(self.ListOfDevices[NwkId]["Param"]["alarmDuration"])
@@ -480,7 +480,7 @@ def ias_sirene_mode( self, NwkId , mode, warning_duration ):
         if mode in ("strobe", "both") and "strobeLevel" in self.ListOfDevices[ NwkId ]["Param"]:
             strobe_level = self.ListOfDevices[ NwkId ]["Param"]["strobeLevel"]
             
-        self.logging("Debug", f"ias_sirene_mode - after checking param {NwkId} warning_mode: {warning_mode}, strobe_mode: {strobe_mode}, strobe_level: {strobe_level}, warning_duration: {warning_duration}")     
+        self.logging("Debug", f"ias_sirene_mode - after checking param {NwkId} warning_mode: {warning_mode}, strobe_mode: {strobe_mode}, strobe_level: {strobe_level}, warning_duration: {warning_duration}", NwkId)     
 
     return strobe_mode, warning_mode, strobe_level, warning_duration
 
@@ -500,9 +500,9 @@ def format_list_attributes( self, ListOfAttributes):
 def set_IAS_CIE_Address(self, NwkId, Epout):
     # If the IAS CIE determines it wants to enroll the IAS Zone server, 
     # it SHALL send a Write Attribute command on the IAS Zone server’s IAS_CIE_Address attribute with its IEEE address.
-    self.logging("Debug", f"Write Attribute command on the IAS Zone server’s IAS_CIE_Address for {NwkId}/{Epout}")
+    self.logging("Debug", f"Write Attribute command on the IAS Zone server’s IAS_CIE_Address for {NwkId}/{Epout}", NwkId)
     if not self.ControllerIEEE:
-        self.logging("Error", "readConfirmEnroll - Zigate IEEE not yet known")
+        self.logging("Error", "readConfirmEnroll - Zigate IEEE not yet known", NwkId)
         return
     cluster_id = "%04x" % 0x0500
     attribute = "%04x" % 0x0010
@@ -512,7 +512,7 @@ def set_IAS_CIE_Address(self, NwkId, Epout):
   
   
 def check_IAS_CIE_Address(self, NwkId, Epout):
-    self.logging("Debug", f"Request IAS CIE Address of the device {NwkId}/{Epout}")
+    self.logging("Debug", f"Request IAS CIE Address of the device {NwkId}/{Epout}", NwkId)
     lenAttr, attributes = format_list_attributes( self, 0x010)
     zcl_read_attribute(self, NwkId, ZIGATE_EP, Epout, "0500", "00", "00", "0010", lenAttr, attributes, ackIsDisabled=False)
 
@@ -520,9 +520,9 @@ def check_IAS_CIE_Address(self, NwkId, Epout):
 def IAS_CIE_service_discovery( self, NwkId, Epout):
     # IAS CIE MAY perform service discovery
     # request Zone Information
-    self.logging("Debug", f"IAS CIE service discovery, look for Zone Information {NwkId}/{Epout}")
+    self.logging("Debug", f"IAS CIE service discovery, look for Zone Information {NwkId}/{Epout}", NwkId)
     if not self.ControllerIEEE:
-        self.logging("Error", "readConfirmEnroll - Zigate IEEE not yet known")
+        self.logging("Error", "readConfirmEnroll - Zigate IEEE not yet known", NwkId)
         return
     lenAttr, attributes = format_list_attributes( self, [0x0000, 0x0001, 0x0002])
     zcl_read_attribute(self, NwkId, ZIGATE_EP, Epout, "0500", "00", "00", "0000", lenAttr, attributes, ackIsDisabled=False)
@@ -531,9 +531,9 @@ def IAS_CIE_service_discovery( self, NwkId, Epout):
 def IAS_Zone_enrollment_response(self, NwkId, Ep, sqn, ZoneID):
     # On receipt, the IAS Zone server SHALL change its ZoneState attribute to 0x01 (enrolled).
     # The Ep is taken as enrolled only when the device reports it, see ENROLL_RESPONSE_SENT.
-    self.logging("Debug", f"IAS Zone_enroll_response for {NwkId}/{Ep}")
+    self.logging("Debug", f"IAS Zone_enroll_response for {NwkId}/{Ep}", NwkId)
     if not self.ControllerIEEE:
-        self.logging("Error", "IASZone_enroll_response_zoneIDzoneID - Zigate IEEE not yet known")
+        self.logging("Error", "IASZone_enroll_response_zoneIDzoneID - Zigate IEEE not yet known", NwkId)
         return
     zcl_ias_zone_enroll_response(self, NwkId, ZIGATE_EP, Ep, "%02x" %ENROLL_RESPONSE_OK_CODE, "%02x" %ZoneID, sqn=sqn, ackIsDisabled=False)
 

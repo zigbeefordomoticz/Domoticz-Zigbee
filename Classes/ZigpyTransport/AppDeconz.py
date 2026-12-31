@@ -152,6 +152,10 @@ class App_deconz(zigpy_deconz.zigbee.application.ControllerApplication):
         Classes.ZigpyTransport.AppGeneric.handle_relays(self, nwk, relays)
 
 
+    async def _discover_unknown_device(self, nwk) -> None:
+        await Classes.ZigpyTransport.AppGeneric._discover_unknown_device(self, nwk)
+
+
     async def permit_gp(self, time_s: int) -> None:
         await Classes.ZigpyTransport.AppGeneric.permit_gp(self, time_s)
 

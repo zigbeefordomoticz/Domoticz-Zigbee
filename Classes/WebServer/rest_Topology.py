@@ -546,9 +546,9 @@ def normalized_one_report_for_webui(self, timestamp, zigpy_report_list):
     route = target_report[ timestamp ].get( "Routes",{})
     topology = []
     for node1_nwkid in neighbors:
-        self.logging("Debug", "   neighbors %s" %node1_nwkid)
+        self.logging("Debug", "   neighbors %s" %node1_nwkid, node1_nwkid)
         if node1_nwkid not in self.ListOfDevices:
-            self.logging( "Debug", f"Found child {node1_nwkid} but not found in ListOfDevices") 
+            self.logging( "Debug", f"Found child {node1_nwkid} but not found in ListOfDevices", node1_nwkid) 
             continue
 
         for neigbor_node2 in neighbors[ node1_nwkid]["relationship"]:
@@ -557,7 +557,7 @@ def normalized_one_report_for_webui(self, timestamp, zigpy_report_list):
             node2_lqi = neigbor_node2["lqi_from_device"]
 
             if node2_nwkid not in self.ListOfDevices:
-                self.logging( "Log", f"Found child {node2_nwkid} but not found in ListOfDevices") 
+                self.logging( "Log", f"Found child {node2_nwkid} but not found in ListOfDevices", node2_nwkid) 
                 continue
 
             relation = {
@@ -567,7 +567,7 @@ def normalized_one_report_for_webui(self, timestamp, zigpy_report_list):
                 "_lnkqty": node2_lqi,
                 }
             self.logging( "Debug", "Relationship - %15.15s (%s) - %15.15s (%s) %3s %s" % (
-                relation["Father"], node1_nwkid, relation["Child"], node2_nwkid, relation["_lnkqty"], relation["DeviceType"]),)
+                relation["Father"], node1_nwkid, relation["Child"], node2_nwkid, relation["_lnkqty"], relation["DeviceType"]), node1_nwkid,)
 
             if relation not in topology:
                 topology.append( relation )

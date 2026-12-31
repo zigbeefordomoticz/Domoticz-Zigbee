@@ -191,7 +191,7 @@ def _convert_LastUpdate( last_update ):
 
 def reset_device_ieee_unit_if_needed( self, Devices, device_ieee, device_unit, nwkid, WidgetType, widget_idx, now):
 
-    self.log.logging("WidgetReset", "Debug", f"reset_device_ieee_unit_if_needed {device_ieee} {device_unit}")
+    self.log.logging("WidgetReset", "Debug", f"reset_device_ieee_unit_if_needed {device_ieee} {device_unit}", nwkid)
     
     last_update = _convert_LastUpdate( domo_read_LastUpdate(self, Devices, device_ieee, device_unit,) )
     if last_update is None:
@@ -256,7 +256,9 @@ def reset_switch_selector_PushButton(self, Devices, NwkId, WidgetType, DeviceId_
     self.log.logging("WidgetReset", "Debug", "reset_switch_selector_PushButton - Last update of the device %s WidgetType: %s was %s ago" % (Unit_, WidgetType, (now - lastupdate)), NwkId)
 
 
-def update_domoticz_widget(self, Devices, DeviceId, Unit, nValue, sValue, BatteryLvl, SignalLvl, Color_="", ForceUpdate_=False):
+def update_domoticz_widget(self, Devices, DeviceId, Unit, nValue, sValue, BatteryLvl, SignalLvl, Color_="", ForceUpdate_=False, LogValue_=None):
+    # LogValue_: what the logs show in place of sValue, when sValue must not be logged (code of an alarm keypad)
+    logged_sValue = sValue if LogValue_ is None else LogValue_
 
     if DeviceId in self.IEEE2NWK:
         nwkid = self.IEEE2NWK[DeviceId]
@@ -281,7 +283,7 @@ def update_domoticz_widget(self, Devices, DeviceId, Unit, nValue, sValue, Batter
     )
 
     self.log.logging( "WidgetUpdate", "Debug", "update_domoticz_widget %s:%s:%s  %3s:%3s:%5s (%15s) - update needed: %s" % (
-        nValue, sValue, Color_, BatteryLvl, SignalLvl, ForceUpdate_, widget_name, update_needed), nwkid)
+        nValue, logged_sValue, Color_, BatteryLvl, SignalLvl, ForceUpdate_, widget_name, update_needed), nwkid)
 
     if not update_needed:
         return
@@ -298,11 +300,11 @@ def update_domoticz_widget(self, Devices, DeviceId, Unit, nValue, sValue, Batter
     domo_update_api(self, Devices, DeviceId, Unit, nValue, sValue, SignalLevel=SignalLvl, BatteryLevel=BatteryLvl, TimedOut=0, Color=Color_)
 
     if self.pluginconf.pluginConf["logDeviceUpdate"]:
-        self.log.logging( "Widget", "Log", "UpdateDevice - (%15s) %s:%s" % (widget_name, nValue, sValue))
-        domoticz_log_api("UpdateDevice - (%15s) %s:%s" % (widget_name, nValue, sValue))
+        self.log.logging( "Widget", "Log", "UpdateDevice - (%15s) %s:%s" % (widget_name, nValue, logged_sValue), nwkid)
+        domoticz_log_api("UpdateDevice - (%15s) %s:%s" % (widget_name, nValue, logged_sValue))
         
     self.log.logging( "Widget", "Debug", "--->  [Unit: %s] %s:%s:%s %s:%s %s (%15s)" % (
-        Unit, nValue, sValue, Color_, BatteryLvl, SignalLvl, ForceUpdate_, widget_name), DeviceId, )
+        Unit, nValue, logged_sValue, Color_, BatteryLvl, SignalLvl, ForceUpdate_, widget_name), nwkid, )
 
 
 def Update_Battery_Device( self, Devices, NwkId, BatteryLvl, ):
@@ -391,9 +393,9 @@ def GetType(self, Addr, Ep):
     if _Model != {} and _Model in list(self.DeviceConf.keys()):
         # verifie si le model a ete detecte et est connu dans le fichier DeviceConf.txt
         if Ep in self.DeviceConf[_Model]["Ep"]:
-            self.log.logging("WidgetLevel3", "Debug", "Ep: %s found in DeviceConf" % Ep)
+            self.log.logging("WidgetLevel3", "Debug", "Ep: %s found in DeviceConf" % Ep, Addr)
             if "Type" in self.DeviceConf[_Model]["Ep"][Ep]:
-                self.log.logging("WidgetLevel3", "Debug", " 'Type' entry found inf DeviceConf")
+                self.log.logging("WidgetLevel3", "Debug", " 'Type' entry found inf DeviceConf", Addr)
                 if self.DeviceConf[_Model]["Ep"][Ep]["Type"] != "":
                     self.log.logging(
                         "WidgetLevel3",
@@ -405,11 +407,11 @@ def GetType(self, Addr, Ep):
                     Type = str(Type)
                 else:
                     self.log.logging(
-                        "WidgetLevel3", "Debug" "GetType - Found EpEmpty Type in DeviceConf for %s/%s" % (Addr, Ep), Addr
+                        "WidgetLevel3", "Debug", "GetType - Found EpEmpty Type in DeviceConf for %s/%s" % (Addr, Ep), Addr
                     )
             else:
                 self.log.logging(
-                    "WidgetLevel3", "Debug" "GetType - EpType not found in DeviceConf for %s/%s" % (Addr, Ep), Addr
+                    "WidgetLevel3", "Debug", "GetType - EpType not found in DeviceConf for %s/%s" % (Addr, Ep), Addr
                 )
         else:
             Type = self.DeviceConf[_Model]["Type"]
@@ -447,13 +449,13 @@ def GetType(self, Addr, Ep):
             if cluster in ("Type", "ClusterType", "ColorMode"):
                 continue
 
-            self.log.logging("WidgetLevel3", "Debug", "GetType - check Type for Cluster : " + str(cluster))
+            self.log.logging("WidgetLevel3", "Debug", "GetType - check Type for Cluster : " + str(cluster), Addr)
 
             if Type != "" and Type[:1] != "/":
                 Type += "/"
 
             Type += TypeFromCluster(self, cluster, create_=True, ModelName=_Model)
-            self.log.logging("WidgetLevel3", "Debug", "GetType - Type will be set to : " + str(Type))
+            self.log.logging("WidgetLevel3", "Debug", "GetType - Type will be set to : " + str(Type), Addr)
 
         # Type+=Type
         # Ne serait-il pas plus simple de faire un .split( '/' ), puis un join ('/')

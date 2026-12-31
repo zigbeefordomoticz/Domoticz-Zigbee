@@ -53,6 +53,8 @@ def make_transport():
     t._currently_waiting_requests_list     = {}
     t._currently_not_reachable             = []
     t._not_reachable_dropped = {}
+    t._last_send_failure = {}
+    t._last_hops = {}
     t.pluginconf  = MagicMock()
     t.pluginconf.pluginConf = {"ForceAPSAck": False}
     return t
@@ -638,6 +640,56 @@ class TestDroppedRequestsAreLogged(unittest.TestCase):
         self.assertNotIn(IEEE, t._currently_not_reachable)
         self.assertEqual(t._not_reachable_dropped, {})
         self.assertIn("2 request(s)", t.log.logging.call_args.args[2])
+
+
+class TestDropLogTellsWhyAndWhere(unittest.TestCase):
+    """A Wiser valve heard through a bulb the coordinator had no route through: the log showed neither."""
+
+    def _first_drop(self, failure=None, last_hop=None, relays=None):
+        from Classes.ZigpyTransport.zigpySend import report_dropped_request
+        t = make_transport()
+        if failure:
+            t._last_send_failure[IEEE] = failure
+        if last_hop:
+            t._last_hops["9e75"] = last_hop
+        report_dropped_request(t, IEEE, "9e75", "fn", 0x0201, 190, relays=relays)
+        return t.log.logging.call_args.args[2]
+
+    def test_reason_of_the_failure(self):
+        self.assertIn("did not acknowledge a request (NWK_NO_ROUTE):", self._first_drop(failure="NWK_NO_ROUTE"))
+        self.assertIn("(reason unknown):", self._first_drop())
+
+    def test_last_hop(self):
+        self.assertIn("From the device: last heard through 212a, no route record", self._first_drop(last_hop="212a"))
+        self.assertIn("last heard directly", self._first_drop(last_hop="9e75"))
+        self.assertIn("last hop unknown", self._first_drop())
+
+    def test_route_record(self):
+        self.assertIn("route record: 8965 > 5e06", self._first_drop(relays=[0x8965, 0x5E06]))
+        self.assertIn("route record: direct", self._first_drop(relays=[]))
+
+    def test_a_frame_does_not_restart_the_log(self):
+        # Heard but not reached: each frame clears the mark, the next send fails again
+        from Classes.ZigpyTransport.zigpySend import clear_not_reachable, report_dropped_request
+        t = make_transport()
+        for sqn in range(3):
+            t._currently_not_reachable.append(IEEE)
+            report_dropped_request(t, IEEE, "9e75", "fn", 0x0201, sqn)
+            clear_not_reachable(t, IEEE)
+            self.assertEqual(t._currently_not_reachable, [])
+        self.assertEqual(_levels(t), ["Log", "Debug", "Debug"])
+
+    def test_acknowledgement_after_a_frame_gives_the_whole_count(self):
+        from Classes.ZigpyTransport.zigpySend import clear_not_reachable, handle_transport_result
+        t = make_transport()
+        t._currently_not_reachable = [IEEE]
+        t._not_reachable_dropped = {IEEE: 420}
+        clear_not_reachable(t, IEEE)
+        t.log.logging.assert_not_called()
+        with patch("Classes.ZigpyTransport.zigpySend.push_APS_ACK_NACKto_plugin"):
+            handle_transport_result(t, "fn", 0x0201, 1, 0x00, ack_is_disable=False, extended_timeout=False,
+                                    _ieee=IEEE, _nwkid="9e75", lqi=255)
+        self.assertIn("acknowledges requests again: 420 request(s)", t.log.logging.call_args.args[2])
 
 
 class TestTransportRequestDropIsLogged(unittest.TestCase):

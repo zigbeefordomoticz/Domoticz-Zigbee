@@ -19,9 +19,9 @@ def Decode8015(self, Devices, MsgData, MsgLQI):
                 nickName = '( ' + self.ListOfDevices[saddr]['ZDeviceName'] + ' ) '
             if 'Model' in self.ListOfDevices[saddr] and self.ListOfDevices[saddr]['Model'] != {}:
                 modelName = self.ListOfDevices[saddr]['Model']
-            self.log.logging('Input', 'Status', '[%02d] DevID: %s Network addr: %s IEEE: %s LQI: %03d power: %s Model: %s %s' % (round(idx / 26), DevID, saddr, ieee, int(rssi, 16), power, modelName, nickName))
+            self.log.logging('Input', 'Status', '[%02d] DevID: %s Network addr: %s IEEE: %s LQI: %03d power: %s Model: %s %s' % (round(idx / 26), DevID, saddr, ieee, int(rssi, 16), power, modelName, nickName), saddr)
             self.ListOfDevices[saddr]['LQI'] = int(rssi, 16) if rssi != '00' else 0
-            self.log.logging('Input', 'Debug', 'Decode8015: LQI set to %s / %s for %s' % (self.ListOfDevices[saddr]['LQI'], str(int(rssi, 16)), saddr))
+            self.log.logging('Input', 'Debug', 'Decode8015: LQI set to %s / %s for %s' % (self.ListOfDevices[saddr]['LQI'], str(int(rssi, 16)), saddr), saddr)
         else:
-            self.log.logging('Input', 'Status', '[%02d] DevID: %s Network addr: %s IEEE: %s LQI: %03d power: %s not found in plugin database!' % (round(idx / 26), DevID, saddr, ieee, int(rssi, 16), power))
+            self.log.logging('Input', 'Status', '[%02d] DevID: %s Network addr: %s IEEE: %s LQI: %03d power: %s not found in plugin database!' % (round(idx / 26), DevID, saddr, ieee, int(rssi, 16), power), saddr)
     self.log.logging('Input', 'Debug', 'Decode8015 - IEEE2NWK      : ' + str(self.IEEE2NWK))

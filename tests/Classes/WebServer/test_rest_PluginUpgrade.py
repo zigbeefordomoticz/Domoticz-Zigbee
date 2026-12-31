@@ -299,3 +299,12 @@ class TestUpgradeFailureExcerpt:
 
     def test_empty_output(self, rpu):
         assert rpu.upgrade_failure_excerpt("") == []
+
+    def test_externally_managed_report_is_the_excerpt(self, rpu):
+        report = [
+            "ERROR: the Python modules were NOT updated, Domoticz runs without a Python virtual environment",
+            "Create a virtual environment",
+            "[main] Upgrade script exited with code 11",
+        ]
+        output = "\n".join(["line %d" % i for i in range(100)] + report)
+        assert rpu.upgrade_failure_excerpt(output) == report

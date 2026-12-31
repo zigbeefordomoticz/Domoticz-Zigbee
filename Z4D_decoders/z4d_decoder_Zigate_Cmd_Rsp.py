@@ -61,7 +61,7 @@ def Decode8000_v2(self, Devices, MsgData, MsgLQI):
         self.internalError = 0
         
 def Decode8011(self, Devices, MsgData, MsgLQI, TransportInfos=None):
-    self.log.logging('Input', 'Debug', 'Decode8011 - APS ACK: %s' % MsgData)
+    self.log.logging('Input', 'Debug', 'Decode8011 - APS ACK: %s' % MsgData, MsgData[2:6])
     MsgLen = len(MsgData)
     MsgStatus = MsgData[:2]
     MsgSrcAddr = MsgData[2:6]

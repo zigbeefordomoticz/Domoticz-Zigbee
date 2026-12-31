@@ -31,6 +31,7 @@ from Modules.pluginDbAttributes import STORE_CONFIGURE_REPORTING
 from Modules.readAttributes import ReadAttributeRequest_0000_for_tuya
 from Modules.tools import (DeviceExist, IEEEExist, decodeMacCapa,
                            initialize_device_record, mainPoweredDevice, timeStamped)
+from Modules.tools_log import device_for_log
 from Modules.tuyaConst import TUYA_eTRV_MODEL
 from Modules.tuyaSiren import tuya_sirene_registration
 from Modules.tuyaTRV import tuya_eTRV_registration
@@ -248,7 +249,7 @@ def device_annoucementv2(self, Devices, MsgData, MsgLQI):
     self.log.logging(
         [ "DeviceAnnoucement", "Pairing"],
         "Debug",
-        "------------ > Finally do the existing device and rebind if needed",
+        "------------ > Finally do the existing device and rebind if needed", NwkId,
     )
     if reseted_device:
         # IAS Enrollment if required
@@ -273,7 +274,7 @@ def list_device_paired_again(self, NwkId):
 
 def force_reset_and_remove_attributes(self, NwkId):
     """Reset device and remove specific attributes to clear its state."""
-    self.log.logging("DeviceAnnoucement", "Debug", f"--> Device reset, removing key Attributes for NwkId: {NwkId}")
+    self.log.logging("DeviceAnnoucement", "Debug", f"--> Device reset, removing key Attributes for NwkId: {NwkId}", NwkId)
 
     # Helper function to remove keys safely
     def __remove_key(device, key):
@@ -282,7 +283,7 @@ def force_reset_and_remove_attributes(self, NwkId):
 
     device = self.ListOfDevices.get(NwkId)
     if not device:
-        self.log.logging("DeviceAnnoucement", "Error", f"Device with NwkId {NwkId} not found.")
+        self.log.logging("DeviceAnnoucement", "Error", f"Device with NwkId {NwkId} not found.", NwkId)
         return
 
     # Remove specific keys from the device
@@ -300,9 +301,9 @@ def force_reset_and_remove_attributes(self, NwkId):
                 if attr in ep_data:
                     del ep_data[attr]
                     ep_data[attr] = {}
-                    self.log.logging("DeviceAnnoucement", "Debug", f"Reset {attr} for Ep: {ep_key} of Device: {NwkId}")
+                    self.log.logging("DeviceAnnoucement", "Debug", f"Reset {attr} for Ep: {ep_key} of Device: {NwkId}", NwkId)
 
-    self.log.logging("DeviceAnnoucement", "Debug", f"Device {NwkId} reset and attributes removed.")
+    self.log.logging("DeviceAnnoucement", "Debug", f"Device {NwkId} reset and attributes removed.", NwkId)
 
 
 def decode004d_existing_devicev2(self, Devices, NwkId, MsgIEEE, MsgMacCapa, MsgLQI, now):
@@ -316,7 +317,7 @@ def decode004d_existing_devicev2(self, Devices, NwkId, MsgIEEE, MsgMacCapa, MsgL
     self.log.logging(
         [ "DeviceAnnoucement", "Pairing"],
         "Debug",
-        "Decode004D - Already known device %s infos: %s, " % (NwkId, self.ListOfDevices[NwkId]),
+        "Decode004D - Already known device %s infos: %s, " % (NwkId, device_for_log(self.ListOfDevices[NwkId])),
         NwkId,
     )
 
@@ -351,7 +352,7 @@ def decode004d_new_devicev2(self, Devices, NwkId, MsgIEEE, MsgMacCapa, MsgData, 
 
     # I wonder if this code makes sense ? ( PP 02/05/2020 ), This should not happen!
     if MsgIEEE in self.IEEE2NWK:
-        self.log.logging([ "DeviceAnnoucement", "Pairing"], "Error", "Decode004d - New Device %s %s already exist in IEEE2NWK" % (NwkId, MsgIEEE))
+        self.log.logging([ "DeviceAnnoucement", "Pairing"], "Error", "Decode004d - New Device %s %s already exist in IEEE2NWK" % (NwkId, MsgIEEE), NwkId)
         self.log.logging(
             [ "DeviceAnnoucement", "Pairing"],
             "Debug",
@@ -359,7 +360,7 @@ def decode004d_new_devicev2(self, Devices, NwkId, MsgIEEE, MsgMacCapa, MsgData, 
             % (
                 self.IEEE2NWK[MsgIEEE],
                 self.ListOfDevices[self.IEEE2NWK[MsgIEEE]]["Status"],
-            ),
+            ), NwkId,
         )
         if self.ListOfDevices[self.IEEE2NWK[MsgIEEE]]["Status"] != "inDB":
             self.log.logging(
@@ -389,7 +390,7 @@ def decode004d_new_devicev2(self, Devices, NwkId, MsgIEEE, MsgMacCapa, MsgData, 
 
     # 2- Create the Data Structutre
     initialize_device_record(self, NwkId)
-    self.log.logging([ "DeviceAnnoucement", "Pairing"], "Debug", "Decode004d - Looks like it is a new device sent by Zigate")
+    self.log.logging([ "DeviceAnnoucement", "Pairing"], "Debug", "Decode004d - Looks like it is a new device sent by Zigate", NwkId)
     self.pairing_in_progress = True
     self.ListOfDevices[NwkId]["MacCapa"] = MsgMacCapa
     self.ListOfDevices[NwkId]["Capability"] = deviceMacCapa
@@ -407,13 +408,13 @@ def decode004d_new_devicev2(self, Devices, NwkId, MsgIEEE, MsgMacCapa, MsgData, 
         self.ListOfDevices[NwkId]["LogicalType"] = "End Device"
         self.ListOfDevices[NwkId]["DeviceType"] = "RFD"
 
-    self.log.logging([ "DeviceAnnoucement", "Pairing"], "Log", "--> Adding device %s in self.DevicesInPairingMode" % NwkId)
+    self.log.logging([ "DeviceAnnoucement", "Pairing"], "Log", "--> Adding device %s in self.DevicesInPairingMode" % NwkId, NwkId)
     if self.webserver:
         self.webserver.add_element_to_devices_in_pairing_mode( NwkId)
-        self.log.logging([ "DeviceAnnoucement", "Pairing"], "Log", "--> %s" % str(self.webserver.DevicesInPairingMode))
+        self.log.logging([ "DeviceAnnoucement", "Pairing"], "Log", "--> %s" % str(self.webserver.DevicesInPairingMode), NwkId)
 
     self.log.logging( [ "DeviceAnnoucement", "Pairing"], "Debug", "Decode004D - %s Infos: %s" % (
-        NwkId, self.ListOfDevices[NwkId]), NwkId, )
+        NwkId, device_for_log(self.ListOfDevices[NwkId])), NwkId, )
     
 
     interview_state_004d(self, NwkId, RIA=None, status=None)
@@ -428,7 +429,7 @@ def store_annoucement(self, NwkId, MsgRejoinFlag, now):
 
     # ['Announced']['TimeStamp'] = When it has been provided
     if NwkId not in self.ListOfDevices:
-        self.log.logging([ "DeviceAnnoucement", "Pairing"], "Error", "store_annoucement - Unknown NwkId %s in Db: %s" % (NwkId, self.ListOfDevices.keys()))
+        self.log.logging([ "DeviceAnnoucement", "Pairing"], "Error", "store_annoucement - Unknown NwkId %s in Db: %s" % (NwkId, self.ListOfDevices.keys()), NwkId)
         return
 
     if "Announced" not in self.ListOfDevices[NwkId]:
@@ -448,10 +449,10 @@ def read_attributes_if_needed( self, NwkId):
     if not mainPoweredDevice(self, NwkId):
         return
     # Will be forcing Read Attribute (if forcePollingAfterAction is enabled -default-)
-    self.log.logging( [ "DeviceAnnoucement", "Pairing"], "Debug", "read_attributes_if_needed %s" %NwkId)
+    self.log.logging( [ "DeviceAnnoucement", "Pairing"], "Debug", "read_attributes_if_needed %s" %NwkId, NwkId)
     self.ListOfDevices[NwkId]["Heartbeat"] = "0"
 
 def enforce_configure_reporting( self, NwkId):
-    self.log.logging([ "DeviceAnnoucement", "Pairing"], "Log", "Forcing a check of configure reporting after Device Annoucement on Main Powered device %s" %NwkId)
+    self.log.logging([ "DeviceAnnoucement", "Pairing"], "Log", "Forcing a check of configure reporting after Device Annoucement on Main Powered device %s" %NwkId, NwkId)
     if self.configureReporting:
         self.configureReporting.check_configuration_reporting_for_device( NwkId, force=True)

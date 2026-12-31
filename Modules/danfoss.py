@@ -169,7 +169,7 @@ def danfoss_room_sensor_polling(self, NwkId):
         if self.ListOfDevices[x]["Param"]["DanfossRoom"] != room:
             continue
         if "DanfossCovered" in self.ListOfDevices[x]["Param"]:
-            self.log.logging( "Danfoss", "Debug", "danfoss_room_sensor_polling rejecting covered thermostat for ext temp")
+            self.log.logging( "Danfoss", "Debug", "danfoss_room_sensor_polling rejecting covered thermostat for ext temp", NwkId)
             continue
 
         ep_list = getListOfEpForCluster(self, x, "0402")
@@ -198,7 +198,7 @@ def danfoss_room_sensor_polling(self, NwkId):
         self.log.logging( "Danfoss", "Debug", "danfoss_room_sensor_polling - Found temp: %s from Nwkid: %s in Ep: %s against room %s average: %s" % (
             temp_sensor, x, ep, room, external_sensor_temperature), nwkid=NwkId, )
 
-    self.log.logging( "Danfoss", "Debug", "danfoss_room_sensor_polling - Room temperature average : %s" % external_sensor_temperature)
+    self.log.logging( "Danfoss", "Debug", "danfoss_room_sensor_polling - Room temperature average : %s" % external_sensor_temperature, NwkId)
     if external_sensor_temperature != 0:
         danfoss_write_external_sensor_temp(self, NwkId, external_sensor_temperature)
 

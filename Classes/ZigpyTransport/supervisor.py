@@ -279,6 +279,8 @@ async def _prepare_for_restart(self):
     self._currently_waiting_requests_list.clear()
     self._currently_not_reachable.clear()
     self._not_reachable_dropped.clear()
+    self._last_send_failure.clear()
+    self._last_hops.clear()
 
     self.zigpy_running = False
     self.log.logging("TransportZigpyStack", "Debug",

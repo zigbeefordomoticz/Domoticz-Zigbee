@@ -38,7 +38,7 @@ def decode8012_8702(self, decoded_frame):
             "Status": MsgStatus,
             "AddrMode": MsgDataDestMode,
         }
-        self.logging_8012("decode8012_8702 - wrong address mode %s" % (MsgDataDestMode), _context=context)
+        self.logging_8012("Error", "decode8012_8702 - wrong address mode %s" % (MsgDataDestMode), _context=context)
         return None
 
     update_xPDU(self, nPDU, aPDU)

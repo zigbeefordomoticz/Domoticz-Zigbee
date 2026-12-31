@@ -136,7 +136,7 @@ def chameleon_stge(self, nwkid, ep, cluster, attribut, stge):
     # Registre de statuts / STG / 0x0702 / 0200
     
     self.log.logging( "Chameleon", "Debug", "chameleon_stge %s %s %s %s %s" %( 
-        nwkid, ep, cluster, attribut, stge))
+        nwkid, ep, cluster, attribut, stge), nwkid)
 
     contact_sec = ( stge & 0b00000000000000000000000000000001)
     organe_coupure = ( stge & 0b00000000000000000000000000001110) >> 1
@@ -250,7 +250,7 @@ def erl_z3_master_info(self, nwkid):
     Trigger reading attributes for ERL Z3.
     Optimized to reduce repetition and make attribute checks more declarative.
     """
-    self.log.logging("Chameleon", "Debug", f"erl_z3_master_info {nwkid}")
+    self.log.logging("Chameleon", "Debug", f"erl_z3_master_info {nwkid}", nwkid)
 
     # Define attribute groups by cluster
     attr_groups = {
@@ -288,6 +288,6 @@ def erl_z3_master_info(self, nwkid):
         cluster_data = chameleon_tic_ep.get(cluster_id, {})
         for attr_id, attr_name in attributes:
             if _erl_z3_attribute_to_read(self, nwkid, cluster_id, attr_id, cluster_data):
-                self.log.logging( "Chameleon", "Debug", f"erl_z3_master_info reading {attr_name} for {nwkid}" )
+                self.log.logging( "Chameleon", "Debug", f"erl_z3_master_info reading {attr_name} for {nwkid}", nwkid )
                 read_attribute( self, nwkid, ZIGATE_EP, "01", cluster_map[cluster_id], "00", "00", "0000", 0x01, attr_id, ackIsDisabled=False, )
     

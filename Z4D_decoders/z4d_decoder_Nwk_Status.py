@@ -9,7 +9,7 @@ def Decode8009(self, Devices, MsgData, MsgLQI):
     extPanID = MsgData[24:40]
     Channel = MsgData[40:42]
     
-    self.log.logging('Input', 'Debug', 'Decode8009: Network state - Address:' + addr + ' extaddr:' + extaddr + ' PanID: ' + PanID + ' Channel: ' + str(int(Channel, 16)))
+    self.log.logging('Input', 'Debug', 'Decode8009: Network state - Address:' + addr + ' extaddr:' + extaddr + ' PanID: ' + PanID + ' Channel: ' + str(int(Channel, 16)), addr)
 
     if '0000' in self.ListOfDevices and 'CheckChannel' in self.ListOfDevices['0000'] and (self.ListOfDevices['0000']['CheckChannel'] != 0) and self.ListOfDevices['0000']['CheckChannel'] == int(Channel, 16):
         del self.ListOfDevices['0000']['CheckChannel']
@@ -125,7 +125,7 @@ def Decode8024(self, Devices, MsgData, MsgLQI):
         self.ControllerData['IEEE'] = MsgExtendedAddress
         self.ControllerData['Short Address'] = MsgShortAddress
         self.ControllerData['Channel'] = int(MsgChannel, 16)
-        self.log.logging('Input', 'Status', 'Coordinator details IEEE: %s, NetworkID: %s, Channel: %s, Status: %s: %s' % (MsgExtendedAddress, MsgShortAddress, int(MsgChannel, 16), MsgDataStatus, Status))
+        self.log.logging('Input', 'Status', 'Coordinator details IEEE: %s, NetworkID: %s, Channel: %s, Status: %s: %s' % (MsgExtendedAddress, MsgShortAddress, int(MsgChannel, 16), MsgDataStatus, Status), MsgShortAddress)
 
     else:
-        self.log.logging('Input', 'Error', 'Coordinator initialisation failed IEEE: %s, Nwkid: %s, Channel: %s' % (MsgExtendedAddress, MsgShortAddress, MsgChannel))
+        self.log.logging('Input', 'Error', 'Coordinator initialisation failed IEEE: %s, Nwkid: %s, Channel: %s' % (MsgExtendedAddress, MsgShortAddress, MsgChannel), MsgShortAddress)

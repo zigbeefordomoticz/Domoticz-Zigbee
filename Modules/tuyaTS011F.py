@@ -35,7 +35,7 @@ DATA_POINTS = {
 }
 
 def tuya_read_cluster_e001(self, Devices, NwkId, source_ep, clusterId, target_nwkid, target_ep, payload):
-    self.log.logging("TuyaTS011F", "Debug", f"tuya_read_cluster_e001 - {clusterId} - {payload}")
+    self.log.logging("TuyaTS011F", "Debug", f"tuya_read_cluster_e001 - {clusterId} - {payload}", NwkId)
     #'tuya_read_cluster_e001 - e001 - 09/4a/e6/05/01/0064 /0701000d'
     #'tuya_read_cluster_e001 - e001 - 09/4b/e6/05/01/0064 /0701000d'
     #'tuya_read_cluster_e001 - e001 - 09/4c/e7/01/01/0041 /030100fa040100c8'
@@ -50,12 +50,12 @@ def tuya_read_cluster_e001(self, Devices, NwkId, source_ep, clusterId, target_nw
         data = payload[6:]
         ts011f_params = _extract_enabled_and_value( self, data)
         for value_type, enabled, threshold_value in ts011f_params:
-            self.log.logging("TuyaTS011F", "Debug", f"tuya_read_cluster_e001 {value_type} {enabled} {threshold_value}")
+            self.log.logging("TuyaTS011F", "Debug", f"tuya_read_cluster_e001 {value_type} {enabled} {threshold_value}", NwkId)
             if value_type in DATA_POINTS:
                 store_tuya_attribute(self, NwkId, DATA_POINTS[ value_type ] + "Breaker", enabled)
                 store_tuya_attribute(self, NwkId, DATA_POINTS[ value_type ] + "Threshold", threshold_value)
             else:
-                self.log.logging("TuyaTS011F", "Debug", f"tuya_read_cluster_e001 - unknown data point {value_type} {enabled} {threshold_value}")
+                self.log.logging("TuyaTS011F", "Debug", f"tuya_read_cluster_e001 - unknown data point {value_type} {enabled} {threshold_value}", NwkId)
                 
                                      
 def _extract_enabled_and_value( self, data ):

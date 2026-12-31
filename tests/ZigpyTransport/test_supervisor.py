@@ -52,6 +52,8 @@ def make_transport(loop=None):
     t._currently_waiting_requests_list     = {}
     t._currently_not_reachable             = []
     t._not_reachable_dropped = {}
+    t._last_send_failure = {}
+    t._last_hops = {}
     t.restart_plugin      = MagicMock()
     return t
 
@@ -115,11 +117,15 @@ class TestPrepareForRestart(unittest.TestCase):
         t._currently_waiting_requests_list     = {"ieee1": 2}
         t._currently_not_reachable             = ["ieee1"]
         t._not_reachable_dropped = {"ieee1": 4}
+        t._last_send_failure = {"ieee1": "NWK_NO_ROUTE"}
+        t._last_hops = {"9e75": "212a"}
         self._run_prepare(t)
         self.assertEqual(t._concurrent_requests_semaphores_list, {})
         self.assertEqual(t._currently_waiting_requests_list, {})
         self.assertEqual(t._currently_not_reachable, [])
         self.assertEqual(t._not_reachable_dropped, {})
+        self.assertEqual(t._last_send_failure, {})
+        self.assertEqual(t._last_hops, {})
 
     def test_creates_fresh_writer_queue(self):
         t = make_transport()

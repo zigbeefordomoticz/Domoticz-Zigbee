@@ -92,7 +92,7 @@ def zlinky_version_infos(self, nwkid ):
     date_build = cluster_0000.get("0006","")
     version_build = cluster_0000.get("4000","")
     
-    self.logging("Debug", f"rest_zlinky - found date_build: {date_build} version_build {version_build}")  
+    self.logging("Debug", f"rest_zlinky - found date_build: {date_build} version_build {version_build}", nwkid)  
     return date_build, version_build
 
 
@@ -130,7 +130,7 @@ def rest_zlinky_stge(self, verb, data, parameters):
     device_zlinky = device_info.get("ZLinky", "{}")
 
     _response["Data"] = json.dumps(device_zlinky.get("STGE",{}), sort_keys=False)
-    self.logging("Debug", "rest_zlinky_stge - Read to send  %s " % (_response["Data"]))  
+    self.logging("Debug", "rest_zlinky_stge - Read to send  %s " % (_response["Data"]), nwkid)  
     return _response
 
     
@@ -153,7 +153,7 @@ def rest_zlinky(self, verb, data, parameters):
         if "OPTARIF" not in zlinky_datas and "LTARF" not in zlinky_datas:
             continue
 
-        self.logging("Debug", "rest_zlinky - found %s " % (nwkid))
+        self.logging("Debug", "rest_zlinky - found %s " % (nwkid), nwkid)
 
         tarif = "BASE"
         for _tarif in ZLINK_TARIF_MODE_EXCLUDE:
@@ -164,7 +164,7 @@ def rest_zlinky(self, verb, data, parameters):
                 tarif = _tarif
                 break
 
-        self.logging("Debug", "rest_zlinky - Tarif %s " % (tarif))
+        self.logging("Debug", "rest_zlinky - Tarif %s " % (tarif), nwkid)
   
         linky_mode = zlinky_datas["PROTOCOL Linky"]
         version_info = zlinky_version_infos(self, nwkid )
@@ -178,10 +178,10 @@ def rest_zlinky(self, verb, data, parameters):
                 {"SWBuildID": version_info[1]},
             ]
         }
-        self.logging("Debug", "rest_zlinky - Linky Mode  %s " %linky_mode)
-        self.logging("Debug", "rest_zlinky - Linky Tarif %s " %tarif)
-        self.logging("Debug", "rest_zlinky - Linky DateCode %s " % version_info[0])
-        self.logging("Debug", "rest_zlinky - Linky Version %s " %version_info[1])
+        self.logging("Debug", "rest_zlinky - Linky Mode  %s " %linky_mode, nwkid)
+        self.logging("Debug", "rest_zlinky - Linky Tarif %s " %tarif, nwkid)
+        self.logging("Debug", "rest_zlinky - Linky DateCode %s " % version_info[0], nwkid)
+        self.logging("Debug", "rest_zlinky - Linky Version %s " %version_info[1], nwkid)
 
         for zlinky_param in ZLINKY_PARAMETERS[ linky_mode ]:
             if zlinky_param == "NGTF" and "NGTF" not in zlinky_datas and "OPTARIF" in zlinky_datas:
@@ -191,11 +191,11 @@ def rest_zlinky(self, verb, data, parameters):
                 continue
 
             if zlinky_param not in zlinky_datas:
-                self.logging("Debug", "rest_zlinky - Exclude  %s " % (zlinky_param)) 
+                self.logging("Debug", "rest_zlinky - Exclude  %s " % (zlinky_param), nwkid) 
                 continue
 
             if zlinky_param in ZLINK_TARIF_MODE_EXCLUDE[ tarif ]:
-                self.logging("Debug", "rest_zlinky - Exclude  %s " % (zlinky_param)) 
+                self.logging("Debug", "rest_zlinky - Exclude  %s " % (zlinky_param), nwkid) 
                 continue
 
             if zlinky_param == "STGE":

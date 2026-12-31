@@ -560,13 +560,13 @@ def CreateDomoDevice(self, Devices, NWKID):
 
     # Sanity check before starting the processing
     if NWKID == "" or NWKID not in self.ListOfDevices:
-        self.log.logging("WidgetCreation", "Error", "CreateDomoDevice - Cannot create a Device without an IEEE or not in ListOfDevice .")
+        self.log.logging("WidgetCreation", "Error", "CreateDomoDevice - Cannot create a Device without an IEEE or not in ListOfDevice .", NWKID)
         return
 
     DeviceID_IEEE = self.ListOfDevices[NWKID].get("IEEE", "")
     model_name = self.ListOfDevices[NWKID].get("Model", "")
 
-    self.log.logging("WidgetCreation", "Debug", f"CreateDomoDevice - Starting creation of Domoticz Device for NWKID: {NWKID} IEEE: {DeviceID_IEEE} Model: {model_name}")
+    self.log.logging("WidgetCreation", "Debug", f"CreateDomoDevice - Starting creation of Domoticz Device for NWKID: {NWKID} IEEE: {DeviceID_IEEE} Model: {model_name}", NWKID)
 
     # Snapshot any pre-existing Domoticz widgets for this device. When re-pairing a device
     # whose widgets are still present in Domoticz, a matching widget is reused (linked) by
@@ -909,7 +909,7 @@ def create_xcube_widgets(self, Devices, NWKID, DeviceID_IEEE, Ep, t):
     # usage later on is based on that assumption
     #
     # Xiaomi Magic Cube
-    self.log.logging( "WidgetCreation", "Debug", f"create_xcube_widgets - Xiaomi Magic Cube {NWKID} {DeviceID_IEEE} {Ep} {t}")
+    self.log.logging( "WidgetCreation", "Debug", f"create_xcube_widgets - Xiaomi Magic Cube {NWKID} {DeviceID_IEEE} {Ep} {t}", NWKID)
     
     self.ListOfDevices[NWKID]["Status"] = "inDB"
 
@@ -930,7 +930,7 @@ def create_xcube_widgets(self, Devices, NWKID, DeviceID_IEEE, Ep, t):
                                     Ep=Ep, WidgetType=t, Unit=unit))
         return None
     else:
-        self.log.logging( "WidgetCreation", "Debug", f"create_xcube_widgets - widgetID {idx} for '{t}'")
+        self.log.logging( "WidgetCreation", "Debug", f"create_xcube_widgets - widgetID {idx} for '{t}'", NWKID)
         _update_cluster_type(self, NWKID, Ep, idx, t)
 
     # Create the Status (Text) Widget to report Rotation angle
@@ -947,7 +947,7 @@ def create_xcube_widgets(self, Devices, NWKID, DeviceID_IEEE, Ep, t):
                                     Ep=Ep, WidgetType="Text", Unit=unit))
         return None
     else:
-        self.log.logging( "WidgetCreation", "Debug", f"create_xcube_widgets - widgetID {idx} for 'Text'")
+        self.log.logging( "WidgetCreation", "Debug", f"create_xcube_widgets - widgetID {idx} for 'Text'", NWKID)
         _update_cluster_type(self, NWKID, Ep, idx, "Text")
 
     return unit
@@ -1050,7 +1050,7 @@ def create_native_widget( self, Devices, NwkId, DeviceID_IEEE, Ep, widget_name):
             unit = createDomoticzWidget(self, Devices, NwkId, DeviceID_IEEE, Ep, widget_name, widget_record[ "widgetType" ])
             if unit is None:
                 # Status (failDB_NoUnit / failDB_NoHardware) already set by createDomoticzWidget; don't clobber it.
-                self.log.logging("WidgetCreation", "Error", f"Domoticz widget creation failed. {DeviceID_IEEE} {Ep} {widget_record[ 'widgetType' ]} {unit}")
+                self.log.logging("WidgetCreation", "Error", f"Domoticz widget creation failed. {DeviceID_IEEE} {Ep} {widget_record[ 'widgetType' ]} {unit}", NwkId)
                 return None
             set_default_value( self, Devices, DeviceID_IEEE, unit, widget_record)
             return unit
@@ -1063,7 +1063,7 @@ def create_native_widget( self, Devices, NwkId, DeviceID_IEEE, Ep, widget_name):
             unit = createDomoticzWidget(self, Devices, NwkId, DeviceID_IEEE, Ep, widget_name, widget_record[ "widgetType" ])
             if unit is None:
                 # Status (failDB_NoUnit / failDB_NoHardware) already set by createDomoticzWidget; don't clobber it.
-                self.log.logging("WidgetCreation", "Error", f"Domoticz widget creation failed. {DeviceID_IEEE} {Ep} {widget_record[ 'widgetType' ]} {unit}")
+                self.log.logging("WidgetCreation", "Error", f"Domoticz widget creation failed. {DeviceID_IEEE} {Ep} {widget_record[ 'widgetType' ]} {unit}", NwkId)
                 return None
             set_default_value( self, Devices,DeviceID_IEEE, unit, widget_record)
             return True
@@ -1076,7 +1076,7 @@ def create_native_widget( self, Devices, NwkId, DeviceID_IEEE, Ep, widget_name):
             unit = createDomoticzWidget(self, Devices, NwkId, DeviceID_IEEE, Ep, widget_name, widget_record[ "widgetType" ])
             if unit is None:
                 # Status (failDB_NoUnit / failDB_NoHardware) already set by createDomoticzWidget; don't clobber it.
-                self.log.logging("WidgetCreation", "Error", f"Domoticz widget creation failed. {DeviceID_IEEE} {Ep} {widget_record[ 'widgetType' ]} {unit}")
+                self.log.logging("WidgetCreation", "Error", f"Domoticz widget creation failed. {DeviceID_IEEE} {Ep} {widget_record[ 'widgetType' ]} {unit}", NwkId)
                 return None
 
             set_default_value( self, Devices, DeviceID_IEEE, unit, widget_record)
@@ -1102,7 +1102,7 @@ def create_native_widget( self, Devices, NwkId, DeviceID_IEEE, Ep, widget_name):
     )
     if unit is None:
         # Status (failDB_NoUnit / failDB_NoHardware) already set by createDomoticzWidget; don't clobber it.
-        self.log.logging("WidgetCreation", "Error", f"Domoticz widget creation failed. {DeviceID_IEEE} {Ep} {Type} {Subtype} {Switchtype} {unit}")
+        self.log.logging("WidgetCreation", "Error", f"Domoticz widget creation failed. {DeviceID_IEEE} {Ep} {Type} {Subtype} {Switchtype} {unit}", NwkId)
         return None
 
     set_default_value( self, Devices, DeviceID_IEEE, unit, widget_record)
@@ -1146,7 +1146,7 @@ def _update_cluster_type(
     if device is None:
         self.log.logging(
             "Widget", "Error",
-            f"_update_cluster_type - unknown nwkid {nwkid}, skipping"
+            f"_update_cluster_type - unknown nwkid {nwkid}, skipping", nwkid
         )
         return
 
@@ -1154,7 +1154,7 @@ def _update_cluster_type(
     if endpoints is None or ep not in endpoints:
         self.log.logging(
             "Widget", "Error",
-            f"_update_cluster_type - nwkid {nwkid} has no endpoint {ep}, skipping"
+            f"_update_cluster_type - nwkid {nwkid} has no endpoint {ep}, skipping", nwkid
         )
         return
 

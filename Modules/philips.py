@@ -57,7 +57,7 @@ def callbackDeviceAwake_Philips(self, Devices, NwkId, EndPoint, cluster):
     The function is called after processing the readCluster part
     """
 
-    self.log.logging("Philips", "Log", "callbackDeviceAwake_Legrand - Nwkid: %s, EndPoint: %s cluster: %s" % (NwkId, EndPoint, cluster))
+    self.log.logging("Philips", "Log", "callbackDeviceAwake_Legrand - Nwkid: %s, EndPoint: %s cluster: %s" % (NwkId, EndPoint, cluster), NwkId)
 
 
 def default_response_for_philips_hue_reporting_attribute(self, Nwkid, srcEp, cluster, sqn):
@@ -68,7 +68,7 @@ def default_response_for_philips_hue_reporting_attribute(self, Nwkid, srcEp, clu
     status = "00"
     payload = fcf + sqn + cmd + cmd_reporting_attribute + "00"
     raw_APS_request(self, Nwkid, srcEp, cluster, "0104", payload, zigate_ep=ZIGATE_EP, ackIsDisabled=False)
-    self.log.logging("Philips", "Log", "default_response_for_philips_hue_reporting_attribute - %s/%s " % (Nwkid, srcEp))
+    self.log.logging("Philips", "Log", "default_response_for_philips_hue_reporting_attribute - %s/%s " % (Nwkid, srcEp), Nwkid)
 
 
 def philipsReadRawAPS(self, Devices, srcNWKID, srcEp, ClusterID, dstNWKID, dstEP, MsgPayload):
@@ -115,7 +115,7 @@ def philipsReadRawAPS(self, Devices, srcNWKID, srcEp, ClusterID, dstNWKID, dstEP
         "Philips",
         "Debug",
         "philipsReadRawAPS - Nwkid: %s/%s Cluster: %s, GlobalCommand: %s sqn: %s, Command: %s Payload: %s"
-        % (srcNWKID, srcEp, ClusterID, GlobalCommand, sqn, cmd, data),
+        % (srcNWKID, srcEp, ClusterID, GlobalCommand, sqn, cmd, data), srcNWKID,
     )
 
 
@@ -156,7 +156,7 @@ def philips_set_poweron_after_offon_device(self, mode, nwkid):
     if "0006" not in self.ListOfDevices[nwkid]["Ep"]["0b"]:
         return
     if "4003" not in self.ListOfDevices[nwkid]["Ep"]["0b"]["0006"]:
-        self.log.logging("Philips", "Log", "philips_set_poweron_after_offon Device: %s do not have a Set Power Attribute !" % nwkid)
+        self.log.logging("Philips", "Log", "philips_set_poweron_after_offon Device: %s do not have a Set Power Attribute !" % nwkid, nwkid)
         ReadAttributeRequest_0006_400x(self, nwkid)
         return
 
@@ -164,7 +164,7 @@ def philips_set_poweron_after_offon_device(self, mode, nwkid):
     self.log.logging(
         "Philips",
         "Debug",
-        "philips_set_poweron_after_offon - Set PowerOn after OffOn of %s to %s" % (nwkid, PHILIPS_POWERON_MODE[mode]),
+        "philips_set_poweron_after_offon - Set PowerOn after OffOn of %s to %s" % (nwkid, PHILIPS_POWERON_MODE[mode]), nwkid,
     )
     set_poweron_afteroffon(self, nwkid, OnOffMode=mode)
     ReadAttributeRequest_0006_400x(self, nwkid)
@@ -185,7 +185,7 @@ def zigpy_philips_dimmer_switch(self, Devices, MsgSrcAddr, MsgSrcEp, MsgClusterI
 def philips_dimmer_switch(self, Devices, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, MsgClusterData):
 
     self.log.logging( "Philips", "Debug", "philips_dimmer_switch %s - %s/%s - MsgAttrID = %s MsgClusterData: %s" % ( 
-        MsgSrcAddr, MsgSrcEp, MsgClusterId,MsgAttrID, MsgClusterData ))
+        MsgSrcAddr, MsgSrcEp, MsgClusterId,MsgAttrID, MsgClusterData ), MsgSrcAddr)
 
     self.log.logging( "Philips", "Debug", "philips_dimmer_switch %s - %s/%s - reading self.ListOfDevices[%s]['Ep'][%s][%s][%s] = %s" % ( 
         MsgClusterId, MsgSrcAddr, MsgSrcEp, MsgSrcAddr, MsgSrcEp, MsgClusterId, MsgAttrID, self.ListOfDevices[MsgSrcAddr]["Ep"][MsgSrcEp][MsgClusterId], ), MsgSrcAddr, )
@@ -194,7 +194,7 @@ def philips_dimmer_switch(self, Devices, MsgSrcAddr, MsgSrcEp, MsgClusterId, Msg
     if rwl021_dimmer_step is None:
         rwl021_dimmer_step = 1
         
-    self.log.logging( "Philips", "Debug", "philips_dimmer_switch %s/%s - dimming step: %s" %( MsgSrcAddr, MsgSrcEp, rwl021_dimmer_step))
+    self.log.logging( "Philips", "Debug", "philips_dimmer_switch %s/%s - dimming step: %s" %( MsgSrcAddr, MsgSrcEp, rwl021_dimmer_step), MsgSrcAddr)
 
     prev_Value = _retreive_current_position( self, MsgSrcAddr, MsgSrcEp, MsgClusterId)
 

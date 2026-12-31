@@ -153,7 +153,7 @@ def get_device_config_param(self, NwkId, config_parameter):
     """Retrieve config_parameter from the Param section in Config or Device"""
 
     # Log debug information
-    self.log.logging("Input", "Debug", f"get_device_config_param: {NwkId} Config: {config_parameter}")
+    self.log.logging("Input", "Debug", f"get_device_config_param: {NwkId} Config: {config_parameter}", NwkId)
 
     # Get the device dictionary for the given NwkId, defaulting to None if not found
     device = self.ListOfDevices.get(NwkId)
@@ -173,7 +173,7 @@ def get_device_config_param(self, NwkId, config_parameter):
     param_value = param_section.get(config_parameter)
 
     # Log debug information
-    self.log.logging("Input", "Debug", f"get_device_config_param: {NwkId} Config: {config_parameter} return {param_value}")
+    self.log.logging("Input", "Debug", f"get_device_config_param: {NwkId} Config: {config_parameter} return {param_value}", NwkId)
 
     # Return the value of config_parameter
     return param_value

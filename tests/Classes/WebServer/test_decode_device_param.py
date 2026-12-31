@@ -59,7 +59,7 @@ def results():
             def __init__(self):
                 self.errors = []
                 self.ListOfDevices = {"1234": {"ZDeviceName": "valve", "IEEE": "00"}}
-            def logging(self, level, message):
+            def logging(self, level, message, nwkid=None, context=None):
                 if level == "Error":
                     self.errors.append(message)
 

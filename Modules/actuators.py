@@ -127,7 +127,7 @@ def actuator_stop(self, nwkid, EPout, DeviceType):
         zcl_onoff_stop( self, nwkid, EPout)
 
 def actuator_off(self, nwkid, EPout, DeviceType, effect=None):
-    self.log.logging("Command", "Debug", "actuator_off %s %s %s %s" % ( nwkid, EPout, DeviceType, effect))
+    self.log.logging("Command", "Debug", "actuator_off %s %s %s %s" % ( nwkid, EPout, DeviceType, effect), nwkid)
 
     if DeviceType == "AlarmWD":
         self.iaszonemgt.alarm_off(nwkid, EPout)
@@ -178,7 +178,7 @@ def actuator_setlevel(self, nwkid, EPout, value, DeviceType, transition="0010", 
         self.log.logging(
             "Command",
             "Log",
-            "WindowCovering - Lift Percentage Command - %s/%s value: 0x%s %s" % (nwkid, EPout, value, value),
+            "WindowCovering - Lift Percentage Command - %s/%s value: 0x%s %s" % (nwkid, EPout, value, value), nwkid,
         )
         value = "%02x" % value
         zcl_window_covering_percentage(self, nwkid, EPout, value)
@@ -193,7 +193,7 @@ def actuator_setlevel(self, nwkid, EPout, value, DeviceType, transition="0010", 
 
 def actuator_setthermostat(self, nwkid, ep, value):
 
-    self.log.logging("Command", "Log", "ThermoMode - requested value: %s" % value)
+    self.log.logging("Command", "Log", "ThermoMode - requested value: %s" % value, nwkid)
     #'Off' : 0x00 ,
     #'Auto' : 0x01 ,
     #'Reserved' : 0x02,
@@ -205,12 +205,12 @@ def actuator_setthermostat(self, nwkid, ep, value):
 
 def actuator_setpoint(self, nwkid, ep, value):
     value = int(float(value) * 100)
-    self.log.logging("Command", "Log", "Calling thermostat_Setpoint( %s, %s) " % (nwkid, value))
+    self.log.logging("Command", "Log", "Calling thermostat_Setpoint( %s, %s) " % (nwkid, value), nwkid)
     thermostat_Setpoint(self, nwkid, value)
 
 def actuator_setalarm(self, nwkid, EPout, value):
 
-    self.log.logging("Command", "Log", "Alarm WarningDevice - value: %s" % value)
+    self.log.logging("Command", "Log", "Alarm WarningDevice - value: %s" % value, nwkid)
     if value == 0:  # Stop
         self.iaszonemgt.alarm_off(nwkid, EPout)
     elif value == 10:  # Alarm
@@ -417,8 +417,8 @@ def actuator_identify(self, nwkid, ep, value=None):
         zcl_identify_send( self, nwkid, ep, "%04x" % (duration))
     else:
 
-        self.log.logging("Command", "Log", "value: %s" % value)
-        self.log.logging("Command", "Log", "Type: %s" % type(value))
+        self.log.logging("Command", "Log", "value: %s" % value, nwkid)
+        self.log.logging("Command", "Log", "Type: %s" % type(value), nwkid)
 
         color = 0x00  # Default
         if value is None or value == 0:

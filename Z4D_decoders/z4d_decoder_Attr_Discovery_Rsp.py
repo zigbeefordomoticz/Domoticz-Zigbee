@@ -3,7 +3,7 @@ from Modules.tools import zigpy_plugin_sanity_check
 
 
 def Decode8140(self, Devices, MsgData, MsgLQI):
-    self.log.logging('Input', 'Debug', 'Decode8140 - Attribute Discovery Response - Data: %s LQI: %s' % (MsgData, MsgLQI))
+    self.log.logging('Input', 'Debug', 'Decode8140 - Attribute Discovery Response - Data: %s LQI: %s' % (MsgData, MsgLQI), MsgData[8:12])
     if MsgData[:2] == 'f7':
         return zigpy_Decode8140(self, Devices, MsgData[2:], MsgLQI)
 

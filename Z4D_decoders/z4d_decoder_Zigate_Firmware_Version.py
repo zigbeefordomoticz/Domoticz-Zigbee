@@ -15,6 +15,9 @@ def Decode8010(self, Devices, MsgData, MsgLQI):  # Reception Firmware Version
 
     self.ListOfDevices.setdefault('0000', {'Model': {}})
 
+    if len(MsgData) != 8:
+        _store_radio_identity(self)
+
     self.log.logging("Input", "Debug", "Decode8010 - Reception Version list:%s len: %s Branch: %s Major: %s Version: %s" % (
         MsgData, MsgLen, self.FirmwareBranch, self.FirmwareMajorVersion, self.FirmwareVersion))
 
@@ -43,6 +46,25 @@ def zigpy_firmware(self, MsgData):
     self.log.logging("Input", "Debug", "Decode8010 Major: %s Minor: %s Full: %s" %(
         self.FirmwareMajorVersion, FirmwareMinorVersion, self.FirmwareVersion ))
    
+
+def _store_radio_identity(self):
+    """Keep the identity reported by the radio in the coordinator record, next to 'Model'.
+
+    'Model' is a family label taken from FIRMWARE_BRANCH ("Elelabs, ELR02x"), these are the
+    values of the radio itself ("Elelabs", "ELR023"). They are set at each start of the radio. A
+    record loaded from the Domoticz database comes with the values of the previous start: a value
+    not given is removed, so that nothing is left from a previous coordinator.
+    """
+    if self.ControllerLink is None:
+        return
+
+    coordinator = self.ListOfDevices['0000']
+    for attribute, value in self.ControllerLink.get_radio_identity().items():
+        if value:
+            coordinator[attribute] = str(value)
+        else:
+            coordinator.pop(attribute, None)
+
 
 def handle_firmware_branch(self):
     if int(self.FirmwareBranch) in {98, 99}:

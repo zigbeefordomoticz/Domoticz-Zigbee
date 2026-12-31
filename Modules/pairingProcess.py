@@ -48,7 +48,9 @@ from Modules.schneider_wiser import (WISER_LEGACY_MODEL_NAME_PREFIX,
 from Modules.thermostats import thermostat_Calibration, thermostat_Setpoint
 from Modules.tools import (get_device_config_param,
                            get_deviceconf_parameter_value,
-                           getListOfEpForCluster, is_fake_ep)
+                           get_status_datastruct, getListOfEpForCluster,
+                           is_fake_ep)
+from Modules.tools_log import device_for_log
 from Modules.tuya import (tuya_cmd_ts004F, tuya_command_f0,
                           tuya_lighting_color_control, tuya_polling,
                           tuya_registration)
@@ -64,6 +66,12 @@ from Zigbee.zdpCommands import (zdp_active_endpoint_request,
 from Zigbee.zdpRawCommands import zdp_raw_match_desc_req_0500
 
 
+# A battery device can fall asleep before it gives its Model Name. Seconds during which the plugin keeps asking for it,
+# before it creates the widgets from the clusters only, and seconds between 2 requests.
+MODEL_NAME_WAIT = 120
+MODEL_NAME_RETRY = 30
+
+
 def processNotinDBDevices(self, Devices, NWKID, status, RIA):
 
     # Starting V 4.1.x
@@ -74,7 +82,7 @@ def processNotinDBDevices(self, Devices, NWKID, status, RIA):
         return
 
     HB_ = int(self.ListOfDevices[NWKID]["Heartbeat"])
-    self.log.logging( "Pairing", "Debug", "processNotinDBDevices - NWKID: %s, Status: %s, RIA: %s, HB_: %s " % (NWKID, status, RIA, HB_), )
+    self.log.logging( "Pairing", "Debug", "processNotinDBDevices - NWKID: %s, Status: %s, RIA: %s, HB_: %s " % (NWKID, status, RIA, HB_), NWKID, )
 
     if status not in ("004d", "0043", "0045", "8045", "8043") and "Model" in self.ListOfDevices[NWKID]:
         return
@@ -85,16 +93,16 @@ def processNotinDBDevices(self, Devices, NWKID, status, RIA):
     knownModel = False
     if self.ListOfDevices[NWKID]["Model"] not in ({}, ""):
         self.log.logging("Pairing", "Status", "[%s] NEW OBJECT: %s Model Name: %s" % (
-            RIA, NWKID, self.ListOfDevices[NWKID]["Model"]))
+            RIA, NWKID, self.ListOfDevices[NWKID]["Model"]), NWKID)
         # Let's check if this Model is known
         if "Manufacturer Name" in self.ListOfDevices[NWKID] and self.ListOfDevices[NWKID]["Manufacturer Name"] not in ({}, ""):
             self.log.logging("Pairing", "Status", "[%s] NEW OBJECT: %s Manufacturer Name: %s" % (
-                RIA, NWKID, self.ListOfDevices[NWKID]["Manufacturer Name"]))
+                RIA, NWKID, self.ListOfDevices[NWKID]["Manufacturer Name"]), NWKID)
         if self.ListOfDevices[NWKID]["Model"] in self.DeviceConf:
             knownModel = True
             status = "CreateDB"  # Fast track
 
-    self.log.logging("Pairing", "Debug", "[%s] NEW OBJECT: %s Model Name: %s knownModel: %s status: %s" % (RIA, NWKID, self.ListOfDevices[NWKID]["Model"], knownModel, status))
+    self.log.logging("Pairing", "Debug", "[%s] NEW OBJECT: %s Model Name: %s knownModel: %s status: %s" % (RIA, NWKID, self.ListOfDevices[NWKID]["Model"], knownModel, status), NWKID)
 
     if knownModel and self.ListOfDevices[NWKID]["Model"] == "TI0001":
         # https://zigate.fr/forum/topic/livolo-compatible-zigbee/#postid-596
@@ -102,6 +110,9 @@ def processNotinDBDevices(self, Devices, NWKID, status, RIA):
 
     if knownModel and "NoDeviceInterview" in self.DeviceConf[self.ListOfDevices[NWKID]["Model"]] and self.DeviceConf[self.ListOfDevices[NWKID]["Model"]]["NoDeviceInterview"]:
         status = "CreateDB"
+
+    if RIA > 2 and status in ("0043", "8043") and wait_for_model_name(self, Devices, NWKID):
+        return
 
     if status == "8043":  # We have at least receive 1 EndPoint
         status = interview_state_8043(self, NWKID, RIA, knownModel, status)
@@ -113,7 +124,7 @@ def processNotinDBDevices(self, Devices, NWKID, status, RIA):
         self.log.logging(
             "Pairing",
             "Debug",
-            "processNotinDB - Try several times to get all informations, let's use the Model now " + str(NWKID),
+            "processNotinDB - Try several times to get all informations, let's use the Model now " + str(NWKID), NWKID,
         )
         status = "CreateDB"
 
@@ -148,17 +159,80 @@ def do_we_have_key_clusters( self, NWKID ):
         return False
     for ep in list(self.ListOfDevices[NWKID]['Ep']):
         for cluster in list(self.ListOfDevices[NWKID]['Ep'][ ep ]):
-            self.log.logging("Pairing", "Debug", " . Checking %s on ep %s" %( cluster, ep))
+            self.log.logging("Pairing", "Debug", " . Checking %s on ep %s" %( cluster, ep), NWKID)
             if cluster in CLUSTER_TO_TYPE:
                 return True
     return False
     
     
+def is_model_name_missing(self, NWKID):
+    """
+    Is it a sleeping device which has not answered yet when asked for its Model Name?
+
+    A device which answered without giving a name (attribute not supported, empty) has none to give.
+    """
+    device = self.ListOfDevices[NWKID]
+    if device.get("Model") not in ({}, "", None):
+        return False
+
+    if device.get("Manufacturer") == "1110":
+        # Profalux: the Model Name is made up by the plugin when the widgets are created
+        return False
+
+    try:
+        mac_capability = int(device.get("MacCapa"), 16)
+    except (TypeError, ValueError):
+        return False
+    if mac_capability & 0x0C:
+        # Main powered, or receiver on when idle
+        return False
+
+    return all(
+        get_status_datastruct(self, "ReadAttributes", NWKID, ep, "0000", "0005") in (None, "", {})
+        for ep in list(device.get("Ep", {}))
+    )
+
+
+def wait_for_model_name(self, Devices, NWKID):
+    """
+    Hold the creation of the widgets while a sleeping device has not given its Model Name.
+
+    Without it the device gets one generic widget per cluster and endpoint instead of its certified configuration.
+    Return True while waiting, False when the pairing can go on (nothing to wait for, or MODEL_NAME_WAIT elapsed).
+    """
+    if not is_model_name_missing(self, NWKID):
+        return False
+
+    device = self.ListOfDevices[NWKID]
+    now = time.time()
+    waiting = device.get("ModelNameWait")
+    if waiting is None:
+        # The requests of the previous steps are still in the queue
+        device["ModelNameWait"] = {"Since": now, "LastRequest": now}
+        message = "%s (%s) has not given its Model Name, it is probably asleep. Wake it up (press a button, trigger it)" % (
+            NWKID, device.get("IEEE"))
+        self.log.logging("Pairing", "Status", message, NWKID)
+        self.adminWidgets.updateNotificationWidget(Devices, message)
+        return True
+
+    if now - waiting["Since"] >= MODEL_NAME_WAIT:
+        if not waiting.get("Expired"):
+            waiting["Expired"] = True
+            self.log.logging("Pairing", "Status", "%s (%s) did not give its Model Name, widgets are created from its clusters" % (
+                NWKID, device.get("IEEE")), NWKID)
+        return False
+
+    if now - waiting["LastRequest"] >= MODEL_NAME_RETRY:
+        waiting["LastRequest"] = now
+        ReadAttributeRequest_0000(self, NWKID, fullScope=False)
+    return True
+
+
 def interview_state_004d(self, NWKID, RIA=None, status=None):
     self.log.logging( "Pairing", "Debug", "interview_state_004d - NWKID: %s, Status: %s, RIA: %s," % ( 
-        NWKID, status, RIA, ), )
+        NWKID, status, RIA, ), NWKID, )
     MsgIEEE = self.ListOfDevices[NWKID].get("IEEE", None)
-    self.log.logging("Pairing", "Status", "[%s] NEW OBJECT: Nwkid: 0x%s IEEE: 0x%s Status: %s" % (RIA, NWKID, MsgIEEE, status))
+    self.log.logging("Pairing", "Status", "[%s] NEW OBJECT: Nwkid: 0x%s IEEE: 0x%s Status: %s" % (RIA, NWKID, MsgIEEE, status), NWKID)
 
     if RIA:
         self.ListOfDevices[NWKID]["RIA"] = str(RIA + 1)
@@ -181,7 +255,7 @@ def interview_state_004d(self, NWKID, RIA=None, status=None):
 
 def interview_state_8043(self, NWKID, RIA, knownModel, status):
     # At that stage, we have at least One Ep Description
-    self.log.logging( "Pairing", "Debug", "interview_state_8043 - NWKID: %s, Status: %s, RIA: %s," % ( NWKID, status, RIA, ),)
+    self.log.logging( "Pairing", "Debug", "interview_state_8043 - NWKID: %s, Status: %s, RIA: %s," % ( NWKID, status, RIA, ), NWKID,)
 
     self.ListOfDevices[NWKID]["RIA"] = str(RIA + 1)
 
@@ -189,11 +263,11 @@ def interview_state_8043(self, NWKID, RIA, knownModel, status):
     self.iaszonemgt.IAS_device_enrollment(NWKID)
 
     if knownModel:
-        self.log.logging("Pairing", "Status", "[%s] NEW OBJECT: %s Model Name: %s" % (RIA, NWKID, self.ListOfDevices[NWKID]["Model"]))
+        self.log.logging("Pairing", "Status", "[%s] NEW OBJECT: %s Model Name: %s" % (RIA, NWKID, self.ListOfDevices[NWKID]["Model"]), NWKID)
         return "CreateDB"  # Fast track
 
     if "Model" not in self.ListOfDevices[NWKID] or self.ListOfDevices[NWKID]["Model"] in ( "", {}):
-        self.log.logging("Pairing", "Debug", "[%s] NEW OBJECT: %s Request Model Name" % (RIA, NWKID))
+        self.log.logging("Pairing", "Debug", "[%s] NEW OBJECT: %s Request Model Name" % (RIA, NWKID), NWKID)
         ReadAttributeRequest_0000(self, NWKID, fullScope=False)  # Reuest Model Name
 
     request_node_descriptor(self, NWKID, RIA=None, status=None)
@@ -208,7 +282,7 @@ def interview_state_8043(self, NWKID, RIA, knownModel, status):
             self.log.logging(
                 "Pairing",
                 "Status",
-                "[%s] NEW OBJECT: %s Request Attribute for Cluster 0x0300 to get ColorMode" % (RIA, NWKID),
+                "[%s] NEW OBJECT: %s Request Attribute for Cluster 0x0300 to get ColorMode" % (RIA, NWKID), NWKID,
             )
             ReadAttributeRequest_0300(self, NWKID)
             break
@@ -226,20 +300,20 @@ def request_node_descriptor(self, NWKID, RIA=None, status=None):
         self.log.logging( "Pairing", "Debug", "[%s] NEW OBJECT: %s Manufacturer: %s Model: %s" % (RIA, NWKID, manufacturer, model), NWKID, )
         return False
 
-    self.log.logging("Pairing", "Status", "[%s] NEW OBJECT: %s Request Node Descriptor" % (RIA, NWKID))
+    self.log.logging("Pairing", "Status", "[%s] NEW OBJECT: %s Request Node Descriptor" % (RIA, NWKID), NWKID)
     zdp_node_descriptor_request(self, NWKID)
     return True
 
 
 def interview_state_8045(self, NWKID, RIA=None, status=None):
-    self.log.logging( "Pairing", "Debug", "interview_state_8045 - NWKID: %s, Status: %s, RIA: %s," % ( NWKID, status, RIA, ), )
+    self.log.logging( "Pairing", "Debug", "interview_state_8045 - NWKID: %s, Status: %s, RIA: %s," % ( NWKID, status, RIA, ), NWKID, )
     if RIA:
         self.ListOfDevices[NWKID]["RIA"] = str(RIA + 1)
     self.ListOfDevices[NWKID]["Heartbeat"] = "0"
     self.ListOfDevices[NWKID]["Status"] = "0043"
 
     if "Model" not in self.ListOfDevices[NWKID] or self.ListOfDevices[NWKID]["Model"] in ( {}, ""):
-        self.log.logging("Pairing", "Debug", "[%s] NEW OBJECT: %s Request Model Name" % (RIA, NWKID))
+        self.log.logging("Pairing", "Debug", "[%s] NEW OBJECT: %s Request Model Name" % (RIA, NWKID), NWKID)
         ReadAttributeRequest_0000(self, NWKID, fullScope=False)  # Reuest Model Name
 
     return "0043" if request_next_Ep(self, NWKID) else "0045"
@@ -276,15 +350,15 @@ def request_next_Ep(self, Nwkid):
             continue
 
         if official_eps and ep not in official_eps:
-            self.log.logging("Pairing", "Debug", "[-] NEW OBJECT: %s Ep %s skipped (Not in official list of EP for this model)" % (Nwkid, ep))
+            self.log.logging("Pairing", "Debug", "[-] NEW OBJECT: %s Ep %s skipped (Not in official list of EP for this model)" % (Nwkid, ep), Nwkid)
             continue
 
         if SKIP_EPS and ep in SKIP_EPS:
-            self.log.logging("Pairing", "Debug", "[-] NEW OBJECT: %s Ep %s skipped (SKIP_EP)" % (Nwkid, ep))
+            self.log.logging("Pairing", "Debug", "[-] NEW OBJECT: %s Ep %s skipped (SKIP_EP)" % (Nwkid, ep), Nwkid)
             continue
 
         if blacklisted_eps and ep in blacklisted_eps:
-            self.log.logging("Pairing", "Debug", "[-] NEW OBJECT: %s Ep %s skipped (BlackListEP)" % (Nwkid, ep))
+            self.log.logging("Pairing", "Debug", "[-] NEW OBJECT: %s Ep %s skipped (BlackListEP)" % (Nwkid, ep), Nwkid)
             continue
 
         # Already have a valid descriptor
@@ -296,7 +370,7 @@ def request_next_Ep(self, Nwkid):
             continue
 
         # Issue the request for this one endpoint and wait for the response
-        self.log.logging("Pairing", "Status", "[-] NEW OBJECT: %s Request Simple Descriptor for Ep: %s" % (Nwkid, ep))
+        self.log.logging("Pairing", "Status", "[-] NEW OBJECT: %s Request Simple Descriptor for Ep: %s" % (Nwkid, ep), Nwkid)
         req_epv2[ep] = now
         zdp_simple_descriptor_request(self, Nwkid, ep)
         return False
@@ -304,7 +378,7 @@ def request_next_Ep(self, Nwkid):
     return True  # All endpoints processed
    
 def interview_timeout(self, Devices, NWKID, RIA, status):
-    self.log.logging( "Pairing", "Debug", "interview_timeout - NWKID: %s, Status: %s, RIA: %s," % ( NWKID, status, RIA, ), )
+    self.log.logging( "Pairing", "Debug", "interview_timeout - NWKID: %s, Status: %s, RIA: %s," % ( NWKID, status, RIA, ), NWKID, )
 
     self.log.logging("Pairing", "Error", "[%s] NEW OBJECT: %s Not able to get all needed attributes on time" % (RIA, NWKID), NWKID,
                      {"Error code": "PAIR0002", "RIA": RIA, "Status": status})
@@ -312,17 +386,18 @@ def interview_timeout(self, Devices, NWKID, RIA, status):
     self.ListOfDevices[NWKID]["ConsistencyCheck"] = "Bad Pairing"
     self.log.logging("Pairing", "Error", "processNotinDB - not able to find response from " + str(NWKID) + " stop process at " + str(status), NWKID,
                      {"Error code": "PAIR0003", "RIA": RIA, "Status": status})
-    self.log.logging("Pairing", "Log", "processNotinDB - Collected Infos are : %s" % (str(self.ListOfDevices[NWKID])), NWKID)
+    self.log.logging("Pairing", "Log", "processNotinDB - Collected Infos are : %s" % device_for_log(self.ListOfDevices[NWKID]), NWKID)
     self.adminWidgets.updateNotificationWidget(Devices, "Unable to collect all informations for enrollment of this devices. See Logs")
     self.pairing_in_progress = False
     if "ReqEpv2" in self.ListOfDevices[NWKID]:
         del self.ListOfDevices[NWKID]["ReqEpv2"]
+    self.ListOfDevices[NWKID].pop("ModelNameWait", None)
 
     return "UNKNOW"
 
 
 def interview_state_createDB(self, Devices, NWKID, RIA, status):
-    self.log.logging( "Pairing", "Debug", "interview_state_createDB - NWKID: %s, Status: %s, RIA: %s," % ( NWKID, status, RIA, ), )
+    self.log.logging( "Pairing", "Debug", "interview_state_createDB - NWKID: %s, Status: %s, RIA: %s," % ( NWKID, status, RIA, ), NWKID, )
     # We will try to create the device(s) based on the Model , if we find it in DeviceConf or against the Cluster
     if (
         (
@@ -332,7 +407,7 @@ def interview_state_createDB(self, Devices, NWKID, RIA, status):
         and status == "8043"
         and int(self.ListOfDevices[NWKID]["RIA"], 10) < 3
     ):  # Let's take one more chance to get Model
-        self.log.logging("Pairing", "Debug", "Too early, let's try to get the Model")
+        self.log.logging("Pairing", "Debug", "Too early, let's try to get the Model", NWKID)
         return
 
     # Let's check if we have to disable the widget creation
@@ -366,12 +441,12 @@ def interview_state_createDB(self, Devices, NWKID, RIA, status):
     ):
         self.ListOfDevices[NWKID]["ConfigSource"] = "DeviceConf"
 
-    self.log.logging("Pairing", "Debug", "[%s] NEW OBJECT: %s Trying to create Domoticz device(s)" % (RIA, NWKID))
+    self.log.logging("Pairing", "Debug", "[%s] NEW OBJECT: %s Trying to create Domoticz device(s)" % (RIA, NWKID), NWKID)
     # Let's check if the IEEE is not known in Domoticz
 
     ieee = self.ListOfDevices[NWKID].get("IEEE")
     if ieee and is_device_ieee_in_domoticz_db(self, Devices, ieee):
-        self.log.logging("Pairing", "Warning", f"There are already Widget(s) associated for this objet IEEE: {ieee} NwkId: {NWKID} in Domoticz; matching widgets will be reused (linked) instead of being duplicated" )
+        self.log.logging("Pairing", "Warning", f"There are already Widget(s) associated for this objet IEEE: {ieee} NwkId: {NWKID} in Domoticz; matching widgets will be reused (linked) instead of being duplicated", NWKID )
 
     full_provision_device(self, Devices, NWKID, RIA, status)
 
@@ -388,7 +463,7 @@ def full_provision_device(self, Devices, NWKID, RIA, status):
     self.log.logging(
         "Pairing",
         "Debug",
-        "processNotinDBDevices - ready for creation: %s , Model: %s " % (self.ListOfDevices[NWKID], self.ListOfDevices[NWKID]["Model"]),
+        "processNotinDBDevices - ready for creation: %s , Model: %s " % (device_for_log(self.ListOfDevices[NWKID]), self.ListOfDevices[NWKID]["Model"]), NWKID,
     )
 
     # Purpose of this call is to patch Model and Manufacturer Name in case of Profalux
@@ -399,7 +474,7 @@ def full_provision_device(self, Devices, NWKID, RIA, status):
     CreateDomoDevice(self, Devices, NWKID)
     if self.ListOfDevices[NWKID]["Status"] != "inDB" and not self.ListOfDevices[NWKID]["Status"].startswith("failDB"):
         # Something went wrong in the Widget creation
-        self.log.logging("Pairing", "Error","processNotinDBDevices - Creat Domo Device Failed !!! for %s status: %s" % (NWKID, self.ListOfDevices[NWKID]["Status"]))
+        self.log.logging("Pairing", "Error","processNotinDBDevices - Creat Domo Device Failed !!! for %s status: %s" % (NWKID, self.ListOfDevices[NWKID]["Status"]), NWKID)
         self.ListOfDevices[NWKID]["Status"] = "UNKNOW"
         self.pairing_in_progress = False
         return
@@ -407,16 +482,16 @@ def full_provision_device(self, Devices, NWKID, RIA, status):
     self.ListOfDevices[ NWKID ]["PairingTime"] = time.time()
     # Don't know why we need as this seems very weird
     if NWKID not in self.ListOfDevices:
-        self.log.logging("Pairing", "Error","processNotinDBDevices - %s doesn't exist in Post creation widget" % NWKID)
+        self.log.logging("Pairing", "Error","processNotinDBDevices - %s doesn't exist in Post creation widget" % NWKID, NWKID)
         self.pairing_in_progress = False
         return
     if "Ep" not in self.ListOfDevices[NWKID]:
-        self.log.logging("Pairing", "Error","processNotinDBDevices - %s doesn't have Ep in Post creation widget" % NWKID)
+        self.log.logging("Pairing", "Error","processNotinDBDevices - %s doesn't have Ep in Post creation widget" % NWKID, NWKID)
         self.pairing_in_progress = False
         return
 
     if "ConfigSource" in self.ListOfDevices[NWKID]:
-        self.log.logging( "Pairing", "Debug", "Device: %s - Config Source: %s Ep Details: %s" % (NWKID, self.ListOfDevices[NWKID]["ConfigSource"], str(self.ListOfDevices[NWKID]["Ep"])), )
+        self.log.logging( "Pairing", "Debug", "Device: %s - Config Source: %s Ep Details: %s" % (NWKID, self.ListOfDevices[NWKID]["ConfigSource"], str(self.ListOfDevices[NWKID]["Ep"])), NWKID, )
 
     # IAS Enrollment if required
     self.iaszonemgt.IAS_device_enrollment(NWKID)
@@ -435,7 +510,7 @@ def zigbee_provision_device(self, Devices, NWKID, RIA, status):
 
     modelName = self.ListOfDevices[NWKID]["Model"] if "Model" in self.ListOfDevices[NWKID] else ""
     if modelName in ("TS004F",):
-        self.log.logging("Pairing", "Debug", "Tuya TS004F registration needed")
+        self.log.logging("Pairing", "Debug", "Tuya TS004F registration needed", NWKID)
         if "Param" in self.ListOfDevices[NWKID] and "TS004FMode" in self.ListOfDevices[NWKID]["Param"]:
             tuya_cmd_ts004F(self, NWKID, self.ListOfDevices[NWKID]["Param"]["TS004FMode" ])
 
@@ -454,12 +529,12 @@ def zigbee_provision_device(self, Devices, NWKID, RIA, status):
         "lumi.remote.b486opcn01-bulb",
         "lumi.remote.b286opcn01-bulb",
     ):
-        self.log.logging("Pairing", "Debug", "---> Calling enableOppleSwitch %s" % NWKID)
+        self.log.logging("Pairing", "Debug", "---> Calling enableOppleSwitch %s" % NWKID, NWKID)
         enableOppleSwitch(self, NWKID)
 
     # 2 Enable Configure Reporting for any applicable cluster/attributes
     if not delay_binding_and_reporting(self, NWKID) and self.configureReporting:
-        self.log.logging("Pairing", "Debug", "Request Configure Reporting for %s" % NWKID)
+        self.log.logging("Pairing", "Debug", "Request Configure Reporting for %s" % NWKID, NWKID)
         self.configureReporting.processConfigureReporting(NwkId=NWKID)
 
     # 3 Read attributes
@@ -475,7 +550,7 @@ def zigbee_provision_device(self, Devices, NWKID, RIA, status):
 
     # Custom device parameters set
     if "Param" in self.ListOfDevices[NWKID]:
-        self.log.logging("Pairing", "Debug", "Custom device parameters setting")
+        self.log.logging("Pairing", "Debug", "Custom device parameters setting", NWKID)
         self.ListOfDevices[NWKID]["CheckParam"] = True
 
     # 4- Create groups if required
@@ -490,6 +565,7 @@ def zigbee_provision_device(self, Devices, NWKID, RIA, status):
     # Cleanup if needed
     if "ReqEpv2" in self.ListOfDevices[NWKID]:
         del self.ListOfDevices[NWKID]["ReqEpv2"]
+    self.ListOfDevices[NWKID].pop("ModelNameWait", None)
 
 
 def binding_needed_clusters_with_coordinator(self, NWKID):
@@ -498,7 +574,7 @@ def binding_needed_clusters_with_coordinator(self, NWKID):
     # Do we have to follow Certified Conf file, or look for standard mecanishm ?
     model_name = self.ListOfDevices[NWKID].get("Model", "")
     if model_name not in ( {}, "") and model_name in self.DeviceConf:
-        self.log.logging("Pairing", "Debug", "binding_needed_clusters_with_coordinator %s based on Device Configuration" % (NWKID))
+        self.log.logging("Pairing", "Debug", "binding_needed_clusters_with_coordinator %s based on Device Configuration" % (NWKID), NWKID)
         _model = self.ListOfDevices[NWKID]["Model"]
 
         # Check if we have to unbind clusters
@@ -509,7 +585,7 @@ def binding_needed_clusters_with_coordinator(self, NWKID):
         # Check if we have specific clusters to Bind
         if "ClusterToBind" in self.DeviceConf[_model]:
             cluster_to_bind = self.DeviceConf[_model]["ClusterToBind"]
-            self.log.logging("Pairing", "Debug", "%s Binding cluster based on Conf: %s" % (NWKID, str(cluster_to_bind)))
+            self.log.logging("Pairing", "Debug", "%s Binding cluster based on Conf: %s" % (NWKID, str(cluster_to_bind)), NWKID)
             for x in self.DeviceConf[_model]["Ep"]:
                 for y in cluster_to_bind:
                     if y not in self.DeviceConf[_model]["Ep"][x]:
@@ -518,7 +594,7 @@ def binding_needed_clusters_with_coordinator(self, NWKID):
                         # Binding will be done in IAS
                         continue
 
-                    self.log.logging("Pairing", "Debug", "Request a Bind for %s/%s on Cluster %s" % (NWKID, x, y))
+                    self.log.logging("Pairing", "Debug", "Request a Bind for %s/%s on Cluster %s" % (NWKID, x, y), NWKID)
                     # If option enabled, unbind
                     if self.pluginconf.pluginConf["doUnbindBind"]:
                         unbindDevice(self, self.ListOfDevices[NWKID]["IEEE"], x, y)
@@ -535,7 +611,7 @@ def binding_needed_clusters_with_coordinator(self, NWKID):
                         # Binding will be done in IAS
                         continue
 
-                    self.log.logging("Pairing", "Debug", "Request a Bind for %s/%s on ClusterIn %s" % (NWKID, ep, iterBindCluster))
+                    self.log.logging("Pairing", "Debug", "Request a Bind for %s/%s on ClusterIn %s" % (NWKID, ep, iterBindCluster), NWKID)
                     if self.pluginconf.pluginConf["doUnbindBind"]:
                         unbindDevice(self, self.ListOfDevices[NWKID]["IEEE"], ep, iterBindCluster)
                     # Finaly binding
@@ -550,7 +626,7 @@ def delay_binding_and_reporting(self, Nwkid):
     if _model in self.DeviceConf and "DelayBindingAtPairing" in self.DeviceConf[_model] and self.DeviceConf[_model]["DelayBindingAtPairing"]:
         self.ListOfDevices[ Nwkid ]["DelayBindingAtPairing"] = int(( time.time() + int(self.DeviceConf[_model]["DelayBindingAtPairing"])))
         
-        self.log.logging("Pairing", "Debug", "binding_needed_clusters_with_coordinator %s Skip Binding due to >DelayBindingAtPairing<" % (Nwkid))
+        self.log.logging("Pairing", "Debug", "binding_needed_clusters_with_coordinator %s Skip Binding due to >DelayBindingAtPairing<" % (Nwkid), Nwkid)
         return True
     return False
 
@@ -567,25 +643,25 @@ def handle_IAS_enrollmment_if_needed(self, NWKID, RIA, status):
         if "0500" not in self.ListOfDevices[NWKID]["Ep"][iterEp] and "0502" not in self.ListOfDevices[NWKID]["Ep"][iterEp]:
             continue
 
-        self.log.logging("Pairing", "Debug", "We have found 0500 or 0502 on Ep: %s of %s" % (iterEp, NWKID))
+        self.log.logging("Pairing", "Debug", "We have found 0500 or 0502 on Ep: %s of %s" % (iterEp, NWKID), NWKID)
 
         # IAS Zone
         # We found a Cluster 0x0500 IAS. May be time to start the IAS Zone process
-        self.log.logging("Pairing", "Status", "[%s] NEW OBJECT: %s 0x%04s - IAS Zone controler setting" % (RIA, NWKID, status))
+        self.log.logging("Pairing", "Status", "[%s] NEW OBJECT: %s 0x%04s - IAS Zone controler setting" % (RIA, NWKID, status), NWKID)
         self.iaszonemgt.IAS_device_enrollment(NWKID, iterEp)
 
         if "0502" in self.ListOfDevices[NWKID]["Ep"][iterEp]:
-            self.log.logging("Pairing", "Status", "[%s] NEW OBJECT: %s 0x%04s - IAS WD enrolment" % (RIA, NWKID, status))
+            self.log.logging("Pairing", "Status", "[%s] NEW OBJECT: %s 0x%04s - IAS WD enrolment" % (RIA, NWKID, status), NWKID)
             self.iaszonemgt.IASWD_enroll(NWKID, iterEp)
 
 
 def device_interview(self, Nwkid):
-    self.log.logging("Pairing", "Debug", "device_interview %s" %Nwkid)
+    self.log.logging("Pairing", "Debug", "device_interview %s" %Nwkid, Nwkid)
                 
     for iterReadAttrCluster in get_list_of_clusters_for_device( self, Nwkid):
         # if iterReadAttrCluster == '0000':
         #    reset_cluster_datastruct( self, 'ReadAttributes', NWKID, iterEp, iterReadAttrCluster  )
-        self.log.logging("Pairing", "Debug", "device_interview %s Read Attribute for cluster: %s" %(Nwkid, iterReadAttrCluster ))
+        self.log.logging("Pairing", "Debug", "device_interview %s Read Attribute for cluster: %s" %(Nwkid, iterReadAttrCluster ), Nwkid)
         func = READ_ATTRIBUTES_REQUEST[iterReadAttrCluster][0]
         func(self, Nwkid)
 
@@ -619,7 +695,7 @@ def send_identify_effect(self, NWKID):
 
 def create_group_if_required(self, NWKID):
     if self.groupmgt and self.pluginconf.pluginConf["allowGroupMembership"] and "Model" in self.ListOfDevices[NWKID]:
-        self.log.logging("Pairing", "Debug", "Creation Group")
+        self.log.logging("Pairing", "Debug", "Creation Group", NWKID)
         if (
             self.ListOfDevices[NWKID]["Model"] in self.DeviceConf
             and "GroupMembership"
@@ -629,7 +705,7 @@ def create_group_if_required(self, NWKID):
                 if len(groupToAdd) == 2:
                     self.groupmgt.addGroupMemberShip(NWKID, groupToAdd[0], groupToAdd[1])
                 else:
-                    self.log.logging("Pairing", "Error","Uncorrect GroupMembership definition %s" % str(self.DeviceConf[self.ListOfDevices[NWKID]["Model"]]["GroupMembership"]))
+                    self.log.logging("Pairing", "Error","Uncorrect GroupMembership definition %s" % str(self.DeviceConf[self.ListOfDevices[NWKID]["Model"]]["GroupMembership"]), NWKID)
 
     if self.groupmgt and "Model" in self.ListOfDevices[NWKID] and self.ListOfDevices[NWKID]["Model"] == "tint-Remote-white":
         # Tint Remote manage 4 groups and we will create with ZiGate attached.
@@ -640,7 +716,7 @@ def create_group_if_required(self, NWKID):
 
 
 def handle_device_specific_needs(self, Devices, NWKID):
-    self.log.logging("Pairing", "Debug", "handle_device_specific_needs for %s" %NWKID)
+    self.log.logging("Pairing", "Debug", "handle_device_specific_needs for %s" %NWKID, NWKID)
     # In case of Orvibo Scene controller let's Registration
     if "Manufacturer Name" in self.ListOfDevices[NWKID] and self.ListOfDevices[NWKID]["Manufacturer Name"] == "欧瑞博":
         OrviboRegistration(self, NWKID)
@@ -656,7 +732,7 @@ def handle_device_specific_needs(self, Devices, NWKID):
 
     request_tuya_magic_read = self.pluginconf.pluginConf["TuyaMagicRead"]
 
-    self.log.logging("Pairing", "Debug", f"handle_device_specific_needs for {NWKID} tuya_registration_parameter: {tuya_registration_parameter} tuya_data_request: {tuya_data_request} tuya_data_request_polling: {tuya_data_request_polling}")
+    self.log.logging("Pairing", "Debug", f"handle_device_specific_needs for {NWKID} tuya_registration_parameter: {tuya_registration_parameter} tuya_data_request: {tuya_data_request} tuya_data_request_polling: {tuya_data_request_polling}", NWKID)
 
     MsgIEEE = self.ListOfDevices[NWKID]["IEEE"]
 
@@ -674,30 +750,30 @@ def handle_device_specific_needs(self, Devices, NWKID):
         enable_click_mode_aqara( self, NWKID)
 
     if ( MsgIEEE[: PREFIX_MAC_LEN] in PREFIX_MACADDR_WIZER_LEGACY and WISER_LEGACY_MODEL_NAME_PREFIX in device_model ):
-        self.log.logging("Pairing", "Debug", "Wiser Legacy registration needed for %s" %NWKID)
+        self.log.logging("Pairing", "Debug", "Wiser Legacy registration needed for %s" %NWKID, NWKID)
         schneider_wiser_registration(self, Devices, NWKID)
 
     if device_model in ( "AC201A", "AC211", "AC221", "CAC221" ):
-        self.log.logging("Pairing", "Debug", "CasaIA registration needed")
+        self.log.logging("Pairing", "Debug", "CasaIA registration needed", NWKID)
         casaia_pairing(self, NWKID)
 
     if device_model in ("TS0601-sirene",):
-        self.log.logging("Pairing", "Debug", "Tuya Sirene registration needed")
+        self.log.logging("Pairing", "Debug", "Tuya Sirene registration needed", NWKID)
         tuya_sirene_registration(self, NWKID)
 
     if device_model in (TUYA_eTRV_MODEL):
-        self.log.logging("Pairing", "Debug", "Tuya eTRV registration needed")
+        self.log.logging("Pairing", "Debug", "Tuya eTRV registration needed", NWKID)
         tuya_eTRV_registration(self, NWKID, tuya_data_request=True)
         
     if tuya_registration_parameter:
         tuya_registration(self, NWKID, ty_data_request=tuya_data_request, parkside=False, tuya_registration_value=tuya_registration_parameter)
 
     if device_model in ("TS0121", "TS0002_relay_switch", "TS0002_relay_switch"):
-        self.log.logging("Pairing", "Debug", "Tuya TS0121 registration needed")
+        self.log.logging("Pairing", "Debug", "Tuya TS0121 registration needed", NWKID)
         tuya_TS0121_registration(self, NWKID)
 
     if device_model in ("TS004F", "TS004F-_TZ3000_xabckq1v"):
-        self.log.logging("Pairing", "Debug", "Tuya TS004F registration needed")
+        self.log.logging("Pairing", "Debug", "Tuya TS004F registration needed", NWKID)
         if "Param" in self.ListOfDevices[NWKID] and "TS004FMode" in self.ListOfDevices[NWKID]["Param"]:
             tuya_cmd_ts004F(self, NWKID, self.ListOfDevices[NWKID]["Param"]["TS004FMode" ])
             ReadAttributeReq( self, NWKID, ZIGATE_EP, "01", "0006", [ 0x8004 ], ackIsDisabled=False, checkTime=False, )
@@ -706,7 +782,7 @@ def handle_device_specific_needs(self, Devices, NWKID):
         tuya_command_f0( self, NWKID )
 
     if tuya_data_request_polling:
-        self.log.logging("Pairing", "Debug", "Tuya Tuya Polling requested")
+        self.log.logging("Pairing", "Debug", "Tuya Tuya Polling requested", NWKID)
         tuya_polling(self, NWKID)
 
     if device_model in (
@@ -721,11 +797,11 @@ def handle_device_specific_needs(self, Devices, NWKID):
         "TS130F-_TZ3000_fvhunhxb",
         "TS0601-temphumi",
     ):
-        self.log.logging("Pairing", "Debug", "Tuya general registration needed")
+        self.log.logging("Pairing", "Debug", "Tuya general registration needed", NWKID)
         tuya_registration(self, NWKID, ty_data_request=True)
 
     if device_model in ("TS0601-Parkside-Watering-Timer", "TS0601-_TZE200_nklqjk62", ):
-        self.log.logging("Pairing", "Debug", "Tuya Water Sensor Parkside registration needed")
+        self.log.logging("Pairing", "Debug", "Tuya Water Sensor Parkside registration needed", NWKID)
         tuya_registration(self, NWKID, ty_data_request=True, parkside=True)
 
     if device_model in ( "TS0216", "TY0A01", ):
@@ -747,7 +823,7 @@ def handle_device_specific_needs(self, Devices, NWKID):
 
     if device_model == "TICMeter":
         # Retreive as much attribuutes
-        self.log.logging("Pairing", "Status", "Z4D reads TICMeter and collects all data")
+        self.log.logging("Pairing", "Status", "Z4D reads TICMeter and collects all data", NWKID)
         read_attributes_gammatroniques_tic_meter(self, NWKID)
         read_attributes_ticmeter_tarif(self, NWKID)
         read_attributes_ticmeter_details(self, NWKID)
@@ -761,7 +837,7 @@ def scan_device_for_group_memebership(self, NWKID):
 
 def request_list_of_attributes(self, NWKID):
     for iterEp in self.ListOfDevices[NWKID]["Ep"]:
-        self.log.logging("Pairing", "Debug", "looking for List of Attributes ep: %s" % iterEp)
+        self.log.logging("Pairing", "Debug", "looking for List of Attributes ep: %s" % iterEp, NWKID)
         for iterCluster in self.ListOfDevices[NWKID]["Ep"][iterEp]:
             if iterCluster in ("Type", "ClusterType", "ColorMode"):
                 continue

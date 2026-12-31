@@ -10,6 +10,8 @@
 #
 # SPDX-License-Identifier:    GPL-3.0 license
 
+from DevicesModules.custom_sonoff_airguard import \
+    callbackDeviceAwake_Sonoff
 from Modules.bindings import callBackForWebBindIfNeeded
 from Modules.legrand_netatmo import callbackDeviceAwake_Legrand
 from Modules.schneider_wiser import callbackDeviceAwake_Schneider
@@ -20,6 +22,7 @@ CALLBACK_TABLE = {
     # Manuf : ( callbackDeviceAwake_xxxxx function )
     "105e": callbackDeviceAwake_Schneider,
     "1021": callbackDeviceAwake_Legrand,
+    "1286": callbackDeviceAwake_Sonoff,
 }
 
 

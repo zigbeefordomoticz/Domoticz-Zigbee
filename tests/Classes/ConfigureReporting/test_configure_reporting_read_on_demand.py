@@ -66,7 +66,7 @@ cr.ListOfDevices = {"0000": {}, "687b": device}
 log = []
 web = types.SimpleNamespace(
     configureReporting=cr if case.get("ready", True) else None, ListOfDevices=cr.ListOfDevices, REST_COMMANDS={},
-    logging=lambda level, message: log.append(level), pluginconf=types.SimpleNamespace(pluginConf={}))
+    logging=lambda level, message, nwkid=None: log.append(level), pluginconf=types.SimpleNamespace(pluginConf={}))
 
 def call(verb, *parameters):
     r = REST.rest_cfgrpt_read(web, verb, None, list(parameters))

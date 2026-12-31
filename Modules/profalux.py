@@ -116,7 +116,7 @@ def profalux_fake_deviceModel(self, nwkid):
 
 def checkAndTriggerConfigReporting(self, NwkId):
 
-    self.log.logging("Profalux", "Debug", "-- -- checkAndTriggerConfigReporting for %s" % NwkId)
+    self.log.logging("Profalux", "Debug", "-- -- checkAndTriggerConfigReporting for %s" % NwkId, NwkId)
     if STORE_CONFIGURE_REPORTING not in self.ListOfDevices[NwkId]:
         configureReportingForprofalux(self, NwkId)
         return
@@ -133,7 +133,7 @@ def checkAndTriggerConfigReporting(self, NwkId):
 
 def configureReportingForprofalux(self, NwkId):
 
-    self.log.logging("Profalux", "Debug", "-- -- -- configureReportingForprofalux for %s" % NwkId)
+    self.log.logging("Profalux", "Debug", "-- -- -- configureReportingForprofalux for %s" % NwkId, NwkId)
     if NwkId not in self.ListOfDevices:
         return
 
@@ -282,7 +282,7 @@ def profalux_MoveToLiftAndTilt(self, nwkid, level=None, tilt=None):
 
     # Begin
     self.log.logging(
-        "Profalux", "Debug", "profalux_MoveToLiftAndTilt Nwkid: %s Level: %s Tilt: %s" % (nwkid, level, tilt)
+        "Profalux", "Debug", "profalux_MoveToLiftAndTilt Nwkid: %s Level: %s Tilt: %s" % (nwkid, level, tilt), nwkid
     )
     if level is None and tilt is None:
         return
@@ -298,7 +298,7 @@ def profalux_MoveToLiftAndTilt(self, nwkid, level=None, tilt=None):
     self.log.logging(
         "Profalux",
         "Debug",
-        "profalux_MoveToLiftAndTilt after update Nwkid: %s Level: %s Tilt: %s" % (nwkid, level, tilt),
+        "profalux_MoveToLiftAndTilt after update Nwkid: %s Level: %s Tilt: %s" % (nwkid, level, tilt), nwkid,
     )
 
     # determine which Endpoint

@@ -13,7 +13,7 @@ from Z4D_decoders.z4d_decoder_Read_Report_Attribute_Rsp import \
 def Decode8100(self, Devices, MsgData, MsgLQI):
     MsgSQN = MsgData[:2]
     
-    self.log.logging('Input', 'Debug', 'Decode8100 Read Attributed Request Response on Cluster %s' % MsgData)
+    self.log.logging('Input', 'Debug', 'Decode8100 Read Attributed Request Response on Cluster %s' % MsgData, MsgData[2:6])
 
     i_sqn = sqn_get_internal_sqn_from_app_sqn(self.ControllerLink, MsgSQN, TYPE_APP_ZCL)
     
@@ -31,7 +31,7 @@ def Decode8100(self, Devices, MsgData, MsgLQI):
     MsgClusterId = MsgData[8:12]
     self.statistics._clusterOK += 1
     if MsgClusterId == '0500':
-        self.log.logging('Input', 'Debug', 'Read Attributed Request Response on Cluster 0x0500 for %s' % MsgSrcAddr)
+        self.log.logging('Input', 'Debug', 'Read Attributed Request Response on Cluster 0x0500 for %s' % MsgSrcAddr, MsgSrcAddr)
         if self.iaszonemgt:
             self.iaszonemgt.IAS_CIE_service_discovery_response(MsgSrcAddr, MsgSrcEp, MsgData)
     

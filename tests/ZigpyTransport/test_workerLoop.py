@@ -98,6 +98,23 @@ class TestGetNextCommand(unittest.TestCase):
         self.assertEqual(result, "LATE")
 
 
+class TestQueueCheckedWithoutWakeUp(unittest.TestCase):
+
+    def test_stop_queued_without_wake_up_is_seen(self):
+        """STOP is pushed straight into the queue: the periodic check finds it."""
+        from Classes.ZigpyTransport.workerLoop import worker_loop
+        t = make_transport()
+
+        async def scenario():
+            worker = asyncio.create_task(worker_loop(t))
+            await asyncio.sleep(0.05)
+            t.writer_queue.put_nowait("STOP")
+            await asyncio.wait_for(worker, timeout=2.0)
+
+        run(scenario())
+        self.assertFalse(t.zigpy_running)
+
+
 # ===========================================================================
 # dispatch_command
 # ===========================================================================

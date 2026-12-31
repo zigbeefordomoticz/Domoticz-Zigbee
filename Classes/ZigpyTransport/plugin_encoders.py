@@ -22,7 +22,7 @@ from Zigbee.encoder_tools import encapsulate_plugin_frame
 
 def build_plugin_004D_frame_content(self, nwk, ieee, parent_nwk):  # join indication
     # No endian decoding as it will go directly to Decode004d
-    self.log.logging("TransportPluginEncoder", "Debug", "build_plugin_004D_frame_content %s %s %s" % (nwk, ieee, parent_nwk))
+    self.log.logging("TransportPluginEncoder", "Debug", "build_plugin_004D_frame_content %s %s %s" % (nwk, ieee, parent_nwk), "%04x" % nwk)
 
     nwk = "%04x" % nwk
     ieee = "%016x" % t.uint64_t.deserialize(ieee.serialize())[0]
@@ -52,7 +52,7 @@ def build_plugin_8002_frame_content(
     self.log.logging(
         "TransportPluginEncoder",
         "Debug",
-        "build_plugin_8002_frame_content %s %s %s %s %s %s %s %s %s %s" % (address, profile, cluster, src_ep, dst_ep, message, lqi, receiver, src_addrmode, dst_addrmode),
+        "build_plugin_8002_frame_content %s %s %s %s %s %s %s %s %s %s" % (address, profile, cluster, src_ep, dst_ep, message, lqi, receiver, src_addrmode, dst_addrmode), address,
     )
 
     if profile is None:
@@ -75,7 +75,7 @@ def build_plugin_8002_frame_content(
     self.log.logging(
         "TransportPluginEncoder",
         "Debug",
-        "==> build_plugin_8002_frame_content - SourceAddr: %s message: %s" % (SourceAddress, message),
+        "==> build_plugin_8002_frame_content - SourceAddr: %s message: %s" % (SourceAddress, message), address,
     )
     frame_payload = "00" + ProfilID + ClusterID + SourcePoint + DestPoint + SourceAddressMode + SourceAddress
     frame_payload += DestinationAddressMode + DestinationAddress + Payload
@@ -124,7 +124,7 @@ def build_plugin_8011_frame_content(self, nwkid, cluster, sequence, status, lqi)
         "Debug",
         "build_plugin_8011_frame_content Nwkid: %s Cluster: %s Sequence: %s Status: %02x LQI: %02x => : %s" % (
             nwkid, cluster_str, sequence_str, status, lqi, frame_payload
-        )
+        ), nwkid
     )
 
     return encapsulate_plugin_frame("8011", frame_payload, lqi_hex)
@@ -137,7 +137,7 @@ def build_plugin_8014_frame_content(self, nwkid, payload):
     if status != "00":
         buildPayload = status
     else:
-        self.log.logging( "TransportPluginEncoder", "Debug", "build_plugin_8014_frame_content Nwkid: %s Timer: %s" %( nwkid, self.permit_to_join_timer))
+        self.log.logging( "TransportPluginEncoder", "Debug", "build_plugin_8014_frame_content Nwkid: %s Timer: %s" %( nwkid, self.permit_to_join_timer), nwkid)
         buildPayload = "00"
         if ( 
             self.permit_to_join_timer["Timer"] 
@@ -160,7 +160,7 @@ def build_plugin_8015_frame_content( self, network_info):
         if hasattr(network_info, 'lqi') and ieee in network_info.lqi:
             lqi = network_info.lqi[ieee]
 
-        self.log.logging("TransportPluginEncoder", "Debug", "build_plugin_8015_frame_content nwk: %s ieee: %s" % (nwk_hex, ieee_hex))
+        self.log.logging("TransportPluginEncoder", "Debug", "build_plugin_8015_frame_content nwk: %s ieee: %s" % (nwk_hex, ieee_hex), nwk_hex)
         buildPayload += "%02x" % idx + nwk_hex + ieee_hex + "ff" + "%02x" % lqi
 
     return encapsulate_plugin_frame("8015", buildPayload, "00")
@@ -204,7 +204,7 @@ def build_plugin_8045_frame_list_controller_ep( self, ):
 
 
 def build_plugin_8047_frame_content(self, nwkid, payload):  # leave response
-    self.log.logging("TransportPluginEncoder", "Debug", "build_plugin_8047_frame_content %s leave response %s" % ( nwkid, payload))
+    self.log.logging("TransportPluginEncoder", "Debug", "build_plugin_8047_frame_content %s leave response %s" % ( nwkid, payload), nwkid)
     frame_payload = payload
     return encapsulate_plugin_frame("8047", frame_payload, "%02x" %0x00 )
 
@@ -235,7 +235,7 @@ def _gp_int(value):
 
 def build_plugin_9e00_frame_content(self, device, recommissioned=False):  # Green Power device commissioned
     # The record carries the GPD security key: its payload is never logged
-    self.log.logging("TransportPluginEncoder", "Debug", "build_plugin_9e00_frame_content %s recommissioned: %s" % (device.ieee, recommissioned))
+    self.log.logging("TransportPluginEncoder", "Debug", "build_plugin_9e00_frame_content %s recommissioned: %s" % (device.ieee, recommissioned), "%04x" % device.nwk)
 
     security_key = getattr(device, "security_key", None)
     record = {
@@ -265,7 +265,7 @@ def build_plugin_9e00_frame_content(self, device, recommissioned=False):  # Gree
 
 
 def build_plugin_9e01_frame_content(self, device, endpoint_id, command_id, command):  # Green Power command
-    self.log.logging("TransportPluginEncoder", "Debug", "build_plugin_9e01_frame_content %s command: 0x%02x" % (device.ieee, command_id))
+    self.log.logging("TransportPluginEncoder", "Debug", "build_plugin_9e01_frame_content %s command: 0x%02x" % (device.ieee, command_id), "%04x" % device.nwk)
 
     frame_payload = _gp_ieee(device)
     frame_payload += "%04x" % device.nwk
@@ -277,7 +277,7 @@ def build_plugin_9e01_frame_content(self, device, endpoint_id, command_id, comma
 
 
 def build_plugin_9e02_frame_content(self, device):  # Green Power device removed
-    self.log.logging("TransportPluginEncoder", "Debug", "build_plugin_9e02_frame_content %s" % device.ieee)
+    self.log.logging("TransportPluginEncoder", "Debug", "build_plugin_9e02_frame_content %s" % device.ieee, "%04x" % device.nwk)
 
     frame_payload = _gp_ieee(device)
     frame_payload += "%04x" % device.nwk

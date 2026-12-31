@@ -285,7 +285,7 @@ def write_thermostat_setpoint(self, nwkid, ep_out, setpoint, hattribute):
     if ( self.zigbee_communication == "native" and self.ZiGateModel == 2 and int(self.FirmwareVersion, 16) < 0x0320):
         self.log.logging( ["Thermostats", "Schneider", "Danfoss"], "Debug", f"Applying ZiGate V2 <0x0320 patch for {nwkid}", nwkid=nwkid, )
         hdata = hdata[2:4] + hdata[:2]
-        self.log.logging(["Thermostats", "Schneider", "Danfoss"], "Debug", f"Patched Hdata: {hdata}")
+        self.log.logging(["Thermostats", "Schneider", "Danfoss"], "Debug", f"Patched Hdata: {hdata}", nwkid)
 
     # Log write operation
     self.log.logging( ["Thermostats", "Schneider", "Danfoss"], "Debug", ( f"Writing thermostat setpoint for {nwkid}: " f"value=0x{hdata}, cluster={cluster_id}, " f"attribute={hattribute}, type={data_type}" ), nwkid=nwkid, )
@@ -307,7 +307,7 @@ def thermostat_eurotronic_hostflag(self, NwkId, action):
     }
 
     if action not in HOSTFLAG_ACTION:
-        self.log.logging("Thermostats", "Log", "thermostat_eurotronic_hostflag - unknown action %s" % action)
+        self.log.logging("Thermostats", "Log", "thermostat_eurotronic_hostflag - unknown action %s" % action, NwkId)
         return
 
     manuf_id = "0000"
@@ -348,14 +348,14 @@ def thermostat_Calibration(self, NwkId, calibration=None):
     # Sanity check: must be between -25 and 25 deci-degrees
     if not -25 <= calibration <= 25:
         self.log.logging("Thermostats", "Error",
-                         f"thermostat_Calibration - Invalid offset for {NwkId}: {calibration}")
+                         f"thermostat_Calibration - Invalid offset for {NwkId}: {calibration}", NwkId)
         calibration = 0
 
     if calibration < 0:
         # in two’s complement form
         calibration = abs((-calibration - pow(2, 32)) & 0xFFFFFFFF)
         self.log.logging( "Thermostats", "Debug", "thermostat_Calibration - 2 complement form of Calibration offset on %s off %s" % (
-            NwkId, calibration), )
+            NwkId, calibration), NwkId, )
 
     # Initialize nested dict if needed
     device = self.ListOfDevices.setdefault(NwkId, {})
@@ -367,7 +367,7 @@ def thermostat_Calibration(self, NwkId, calibration=None):
         return  # No update needed
 
     self.log.logging("Thermostats", "Debug",
-                     f"thermostat_Calibration - Setting new offset for {NwkId}: {calibration}")
+                     f"thermostat_Calibration - Setting new offset for {NwkId}: {calibration}", NwkId)
 
     self.ListOfDevices[NwkId]["Thermostat"]["Calibration"] = calibration
 
@@ -408,7 +408,7 @@ def thermostat_Mode(self, NwkId, mode):
     }
 
     if mode not in SYSTEM_MODE:
-        self.log.logging("Thermostats", "Error", "thermostat_Mode - unknown system mode: %s" % mode)
+        self.log.logging("Thermostats", "Error", "thermostat_Mode - unknown system mode: %s" % mode, NwkId)
         return
 
     model_name = self.ListOfDevices[NwkId].get("Model", "")

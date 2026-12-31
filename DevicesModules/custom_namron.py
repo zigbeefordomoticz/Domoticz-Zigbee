@@ -20,7 +20,7 @@ NAROM_AWAYMODE_ATTRIBUTE = "2002"
 def namrom_set_away_mode(self, nwk_id, ep, mode):
     """ Set the Namron Manuifacturer specific attribute. """
 
-    self.log.logging("Namron", "Debug", "namrom_set_away_mode - Nwkid: %s value: %s" % (nwk_id, mode))
+    self.log.logging("Namron", "Debug", "namrom_set_away_mode - Nwkid: %s value: %s" % (nwk_id, mode), nwk_id)
     write_attribute(self, nwk_id, ZIGATE_EP, ep, "0201", NAMRON_MANUFACTURER_ID, "01", NAROM_AWAYMODE_ATTRIBUTE, "10", "%02x" %mode, ackIsDisabled=False)
     
     

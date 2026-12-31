@@ -14,5 +14,5 @@ def Decode8701(self, Devices, MsgData, MsgLQI):
         if MsgSrcAddr in self.ListOfDevices:
             MsgSrcIEEE = self.ListOfDevices[MsgSrcAddr]['IEEE']
     if NwkStatus != '00':
-        self.log.logging('Input', 'Log', 'Decode8701 - Route discovery has been performed for %s, status: %s - %s Nwk Status: %s - %s ' % (MsgSrcAddr, Status, DisplayStatusCode(Status), NwkStatus, DisplayStatusCode(NwkStatus)))
-    self.log.logging('Input', 'Debug', 'Decode8701 - Route discovery has been performed for %s %s, status: %s Nwk Status: %s ' % (MsgSrcAddr, MsgSrcIEEE, Status, NwkStatus))
+        self.log.logging('Input', 'Log', 'Decode8701 - Route discovery has been performed for %s, status: %s - %s Nwk Status: %s - %s ' % (MsgSrcAddr, Status, DisplayStatusCode(Status), NwkStatus, DisplayStatusCode(NwkStatus)), MsgSrcAddr)
+    self.log.logging('Input', 'Debug', 'Decode8701 - Route discovery has been performed for %s %s, status: %s Nwk Status: %s ' % (MsgSrcAddr, MsgSrcIEEE, Status, NwkStatus), MsgSrcAddr)

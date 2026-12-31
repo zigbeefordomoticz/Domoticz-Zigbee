@@ -66,6 +66,12 @@ def _device_exists(Devices, DeviceID):
     return Devices is not None and DeviceID in Devices
 
 
+def _nwkid_of(self, DeviceID):
+    """The nwkid to log a Domoticz DeviceID (IEEE) under. None for a group, an admin widget, or a caller without IEEE2NWK."""
+    ieee_to_nwkid = getattr(self, "IEEE2NWK", None)
+    return ieee_to_nwkid.get(DeviceID) if ieee_to_nwkid else None
+
+
 # ---------------------------------------------------------------------------
 # Communication Helpers
 # ---------------------------------------------------------------------------
@@ -296,7 +302,7 @@ def find_widget_unit_from_WidgetID(self, Widget_Idx):
 
 def retrieve_widgetid_from_deviceId_unit(self, Devices, DeviceId, Unit):
     self.log.logging("AbstractDz", "Debug",
-                     f"retrieve_widgetid_from_deviceId_unit: DeviceId: {DeviceId} Unit: {Unit}")
+                     f"retrieve_widgetid_from_deviceId_unit: DeviceId: {DeviceId} Unit: {Unit}", _nwkid_of(self, DeviceId))
 
     # items() is one snapshot of (idx, widget) pairs: indexing the keys one by one
     # raises KeyError when the Domoticz thread rebuilds the index in between.
@@ -313,7 +319,7 @@ def retrieve_widgetid_from_deviceId_unit(self, Devices, DeviceId, Unit):
 
     # Cache miss: fall back to a direct lookup in Devices
     self.log.logging("AbstractDz", "Warning",
-                     f"retrieve_widgetid_from_deviceId_unit: cache miss, searching Devices for DeviceId: {DeviceId} Unit: {Unit}")
+                     f"retrieve_widgetid_from_deviceId_unit: cache miss, searching Devices for DeviceId: {DeviceId} Unit: {Unit}", _nwkid_of(self, DeviceId))
     if _device_exists(Devices, DeviceId) and Unit in Devices[DeviceId].Units:
         return Devices[DeviceId].Units[Unit].ID
 
@@ -322,7 +328,7 @@ def retrieve_widgetid_from_deviceId_unit(self, Devices, DeviceId, Unit):
 def find_first_unit_widget_from_deviceID(self, Devices, DeviceID):
     """Return the first unit index for a specific DeviceID, or None if not found."""
     self.log.logging("AbstractDz", "Debug",
-                     f"find_first_unit_widget_from_deviceID: {DeviceID}")
+                     f"find_first_unit_widget_from_deviceID: {DeviceID}", _nwkid_of(self, DeviceID))
     if not _device_exists(Devices, DeviceID):
         return None
     units = Devices[DeviceID].Units
@@ -331,7 +337,7 @@ def find_first_unit_widget_from_deviceID(self, Devices, DeviceID):
 
 def domo_units(self, Devices, DeviceID):
     """The units of a DeviceID, in order. A DeviceID can hold several: find_first_unit_widget_from_deviceID only tells one."""
-    self.log.logging("AbstractDz", "Debug", f"domo_units: {DeviceID}")
+    self.log.logging("AbstractDz", "Debug", f"domo_units: {DeviceID}", _nwkid_of(self, DeviceID))
     return sorted(Devices[DeviceID].Units) if _device_exists(Devices, DeviceID) else []
 
 
@@ -410,7 +416,7 @@ def retreive_free_unit_for_widget(self, Devices, DeviceId, nbunit_=1, nwkid=None
         return None
 
     self.log.logging("AbstractDz", "Debug",
-                     f"retreive_free_unit_for_widget - looking for a free unit in {DeviceId}")
+                     f"retreive_free_unit_for_widget - looking for a free unit in {DeviceId}", nwkid)
     available_units = set()
     if _device_exists(Devices, DeviceId):
         available_units = set(Devices[DeviceId].Units.keys())
@@ -426,7 +432,7 @@ def is_device_ieee_in_domoticz_db(self, Devices, DeviceID_):
     found = _device_exists(Devices, DeviceID_) and len(Devices[DeviceID_].Units) > 0
     self.log.logging("AbstractDz", "Debug",
                      f"is_device_ieee_in_domoticz_db: DeviceID={DeviceID_}, "
-                     f"found={found}, total_devices={len(Devices) if Devices else 0}")
+                     f"found={found}, total_devices={len(Devices) if Devices else 0}", _nwkid_of(self, DeviceID_))
     return found
 
 
@@ -454,7 +460,7 @@ def build_widget_reuse_pool(self, Devices, DeviceID_):
         }
 
     self.log.logging("AbstractDz", "Debug",
-                     f"build_widget_reuse_pool: DeviceID={DeviceID_} found {len(pool)} existing unit(s)")
+                     f"build_widget_reuse_pool: DeviceID={DeviceID_} found {len(pool)} existing unit(s)", _nwkid_of(self, DeviceID_))
     return pool
 
 
@@ -538,7 +544,7 @@ def domo_create_api(self, Devices, DeviceID_, Unit_, Name_,
         "Type: %s, Subtype: %s, Switchtype: %s, widgetOptions: %s, Image: %s" % (
             DeviceID_, Name_, Unit_, widgetType, Type_, Subtype_,
             Switchtype_, widgetOptions, Image,
-        ),
+        ), nwkid,
     )
 
     full_name = f"{self.pluginParameters['Name']} - {Name_}"
@@ -549,14 +555,14 @@ def domo_create_api(self, Devices, DeviceID_, Unit_, Name_,
     try:
         if widgetType:
             self.log.logging("AbstractDz", "Debug",
-                             "- based on widgetType %s" % widgetType)
+                             "- based on widgetType %s" % widgetType, nwkid)
             Domoticz.Unit(
                 DeviceID=DeviceID_, Name=full_name, Unit=Unit_, TypeName=widgetType,
             ).Create()
 
         elif widgetOptions:
             self.log.logging("AbstractDz", "Debug",
-                             "- based on widgetOptions %s" % widgetOptions)
+                             "- based on widgetOptions %s" % widgetOptions, nwkid)
             _type = Type_ if Type_ is not None else 244
             _sub = Subtype_ if Subtype_ is not None else 62
             _sw = Switchtype_ if Switchtype_ is not None else 18
@@ -566,7 +572,7 @@ def domo_create_api(self, Devices, DeviceID_, Unit_, Name_,
             ).Create()
 
         elif Image:
-            self.log.logging("AbstractDz", "Debug", "- based on Image %s" % Image)
+            self.log.logging("AbstractDz", "Debug", "- based on Image %s" % Image, nwkid)
             Domoticz.Unit(
                 DeviceID=DeviceID_, Name=full_name, Unit=Unit_,
                 Type=Type_, Subtype=Subtype_, Switchtype=Switchtype_, Image=Image,
@@ -574,14 +580,14 @@ def domo_create_api(self, Devices, DeviceID_, Unit_, Name_,
 
         elif Switchtype_:
             self.log.logging("AbstractDz", "Debug",
-                             "- based on Switchtype_ %s" % Switchtype_)
+                             "- based on Switchtype_ %s" % Switchtype_, nwkid)
             Domoticz.Unit(
                 DeviceID=DeviceID_, Name=full_name, Unit=Unit_,
                 Type=Type_, Subtype=Subtype_, Switchtype=Switchtype_,
             ).Create()
 
         else:
-            self.log.logging("AbstractDz", "Debug", "- default")
+            self.log.logging("AbstractDz", "Debug", "- default", nwkid)
             Domoticz.Unit(
                 DeviceID=DeviceID_, Name=full_name, Unit=Unit_,
                 Type=Type_, Subtype=Subtype_,
@@ -610,27 +616,27 @@ def domo_create_api(self, Devices, DeviceID_, Unit_, Name_,
 
     units_summary = {k: v.ID for k, v in Devices[DeviceID_].Units.items()}
     self.log.logging("AbstractDz", "Debug",
-                     f"domo_create_api Created device: {DeviceID_} {Unit_} {full_name}")
-    self.log.logging("AbstractDz", "Debug", f"        Units:   {units_summary}")
+                     f"domo_create_api Created device: {DeviceID_} {Unit_} {full_name}", nwkid)
+    self.log.logging("AbstractDz", "Debug", f"        Units:   {units_summary}", nwkid)
     self.log.logging("AbstractDz", "Debug",
-                     f"        ID:      {Devices[DeviceID_].Units[Unit_].ID}")
+                     f"        ID:      {Devices[DeviceID_].Units[Unit_].ID}", nwkid)
     return Devices[DeviceID_].Units[Unit_].ID
 
 
 def domo_delete_widget(self, Devices, DeviceID_, Unit_):
     self.log.logging("AbstractDz", "Debug",
-                     f"domo_delete_widget: DeviceID_: {DeviceID_} Unit_: {Unit_}")
+                     f"domo_delete_widget: DeviceID_: {DeviceID_} Unit_: {Unit_}", _nwkid_of(self, DeviceID_))
 
     if not _device_unit_exists(Devices, DeviceID_, Unit_):
         self.log.logging("AbstractDz", "Warning",
-                         f"domo_delete_widget - {DeviceID_}/{Unit_} not found, skipping")
+                         f"domo_delete_widget - {DeviceID_}/{Unit_} not found, skipping", _nwkid_of(self, DeviceID_))
         return
 
     try:
         Devices[DeviceID_].Units[Unit_].Delete()
     except Exception as e:
         self.log.logging("AbstractDz", "Error",
-                         f"domo_delete_widget - Delete() raised: {e}")
+                         f"domo_delete_widget - Delete() raised: {e}", _nwkid_of(self, DeviceID_))
         return
 
     # DomoticzEx takes the unit out of its database, and only takes it out of Units
@@ -710,14 +716,14 @@ def domo_update_api(self, Devices, DeviceID_, Unit_, nValue, sValue,
 
 
 def domo_update_name(self, Devices, DeviceID_, Unit_, new_name):
-    self.log.logging("AbstractDz", "Debug", f"domo_update_name: DeviceID_: {DeviceID_} Unit_: {Unit_} Name: {new_name}")
+    self.log.logging("AbstractDz", "Debug", f"domo_update_name: DeviceID_: {DeviceID_} Unit_: {Unit_} Name: {new_name}", _nwkid_of(self, DeviceID_))
 
     if not _device_unit_exists(Devices, DeviceID_, Unit_):
-        self.log.logging("AbstractDz", "Error", f"domo_update_name - {DeviceID_}/{Unit_} does not exist")
+        self.log.logging("AbstractDz", "Error", f"domo_update_name - {DeviceID_}/{Unit_} does not exist", _nwkid_of(self, DeviceID_))
         return
 
     if Devices[DeviceID_].Units[Unit_].Name != new_name:
-        self.log.logging("AbstractDz", "Debug", f"domo_update_name: Updating from {Devices[DeviceID_].Units[Unit_].Name} to {new_name}")
+        self.log.logging("AbstractDz", "Debug", f"domo_update_name: Updating from {Devices[DeviceID_].Units[Unit_].Name} to {new_name}", _nwkid_of(self, DeviceID_))
 
         try:
             Devices[DeviceID_].Units[Unit_].Name = new_name
@@ -727,7 +733,7 @@ def domo_update_name(self, Devices, DeviceID_, Unit_, new_name):
             Devices[DeviceID_].Units[Unit_].Update(UpdateProperties=True,SuppressTriggers=True)
 
         except Exception as e:
-            self.log.logging("AbstractDz", "Error", f"domo_update_name - Update() raised: {e}")
+            self.log.logging("AbstractDz", "Error", f"domo_update_name - Update() raised: {e}", _nwkid_of(self, DeviceID_))
 
 
 def domo_update_SwitchType_SubType_Type(self, Devices, DeviceID_, Unit_,
@@ -735,12 +741,12 @@ def domo_update_SwitchType_SubType_Type(self, Devices, DeviceID_, Unit_,
     self.log.logging(
         "AbstractDz", "Debug",
         "domo_update_SwitchType_SubType_Type DeviceID: %s, Unit: %s, "
-        "Type: %s, Subtype: %s, Switchtype: %s" % (DeviceID_, Unit_, Type_, Subtype_, Switchtype_),
+        "Type: %s, Subtype: %s, Switchtype: %s" % (DeviceID_, Unit_, Type_, Subtype_, Switchtype_), _nwkid_of(self, DeviceID_),
     )
 
     if not _device_unit_exists(Devices, DeviceID_, Unit_):
         self.log.logging("AbstractDz", "Error",
-                         f"domo_update_SwitchType_SubType_Type - {DeviceID_}/{Unit_} does not exist")
+                         f"domo_update_SwitchType_SubType_Type - {DeviceID_}/{Unit_} does not exist", _nwkid_of(self, DeviceID_))
         return
 
     if Typename_:
@@ -748,7 +754,7 @@ def domo_update_SwitchType_SubType_Type(self, Devices, DeviceID_, Unit_,
             Devices[DeviceID_].Units[Unit_].Update(TypeName=Typename_, UpdateProperties=True)
         except Exception as e:
             self.log.logging("AbstractDz", "Error",
-                             f"domo_update_SwitchType_SubType_Type - Update() raised: {e}")
+                             f"domo_update_SwitchType_SubType_Type - Update() raised: {e}", _nwkid_of(self, DeviceID_))
 
 
 def domo_browse_widgets(self, Devices):
@@ -764,7 +770,7 @@ def domo_browse_widgets(self, Devices):
 
 def domo_read_nValue_sValue(self, Devices, DeviceID, Unit):
     self.log.logging("AbstractDz", "Debug",
-                     f"domo_read_nValue_sValue: DeviceID: {DeviceID} Unit: {Unit}")
+                     f"domo_read_nValue_sValue: DeviceID: {DeviceID} Unit: {Unit}", _nwkid_of(self, DeviceID))
     if _device_unit_exists(Devices, DeviceID, Unit):
         _unit = Devices[DeviceID].Units[Unit]
         return _unit.nValue, _unit.sValue
@@ -773,7 +779,7 @@ def domo_read_nValue_sValue(self, Devices, DeviceID, Unit):
 
 def domo_read_TimedOut(self, Devices, DeviceId_):
     """Return the TimedOut flag for a device, or None if the device does not exist."""
-    self.log.logging("AbstractDz", "Debug", f"domo_read_TimedOut: DeviceID: {DeviceId_}")
+    self.log.logging("AbstractDz", "Debug", f"domo_read_TimedOut: DeviceID: {DeviceId_}", _nwkid_of(self, DeviceId_))
     if _device_exists(Devices, DeviceId_):
         return Devices[DeviceId_].TimedOut
     return None
@@ -781,7 +787,7 @@ def domo_read_TimedOut(self, Devices, DeviceId_):
 
 def domo_read_LastUpdate(self, Devices, DeviceId_, Unit_):
     self.log.logging("AbstractDz", "Debug",
-                     f"domo_read_LastUpdate: DeviceID: {DeviceId_} Unit {Unit_}")
+                     f"domo_read_LastUpdate: DeviceID: {DeviceId_} Unit {Unit_}", _nwkid_of(self, DeviceId_))
     if not _device_unit_exists(Devices, DeviceId_, Unit_):
         return None
     return Devices[DeviceId_].Units[Unit_].LastUpdate
@@ -789,7 +795,7 @@ def domo_read_LastUpdate(self, Devices, DeviceId_, Unit_):
 
 def domo_read_BatteryLevel(self, Devices, DeviceId_, Unit_):
     self.log.logging("AbstractDz", "Debug",
-                     f"domo_read_BatteryLevel: DeviceID: {DeviceId_} Unit {Unit_}")
+                     f"domo_read_BatteryLevel: DeviceID: {DeviceId_} Unit {Unit_}", _nwkid_of(self, DeviceId_))
     if not _device_unit_exists(Devices, DeviceId_, Unit_):
         return None
     return Devices[DeviceId_].Units[Unit_].BatteryLevel
@@ -797,7 +803,7 @@ def domo_read_BatteryLevel(self, Devices, DeviceId_, Unit_):
 
 def domo_read_SignalLevel(self, Devices, DeviceId_, Unit_):
     self.log.logging("AbstractDz", "Debug",
-                     f"domo_read_SignalLevel: DeviceID: {DeviceId_} Unit {Unit_}")
+                     f"domo_read_SignalLevel: DeviceID: {DeviceId_} Unit {Unit_}", _nwkid_of(self, DeviceId_))
     if not _device_unit_exists(Devices, DeviceId_, Unit_):
         return None
     return Devices[DeviceId_].Units[Unit_].SignalLevel
@@ -805,7 +811,7 @@ def domo_read_SignalLevel(self, Devices, DeviceId_, Unit_):
 
 def domo_read_Color(self, Devices, DeviceId_, Unit_):
     self.log.logging("AbstractDz", "Debug",
-                     f"domo_read_Color: DeviceID: {DeviceId_} Unit {Unit_}")
+                     f"domo_read_Color: DeviceID: {DeviceId_} Unit {Unit_}", _nwkid_of(self, DeviceId_))
     if not _device_unit_exists(Devices, DeviceId_, Unit_):
         return None
     return Devices[DeviceId_].Units[Unit_].Color
@@ -813,7 +819,7 @@ def domo_read_Color(self, Devices, DeviceId_, Unit_):
 
 def domo_read_Name(self, Devices, DeviceId_, Unit_):
     self.log.logging("AbstractDz", "Debug",
-                     f"domo_read_Name: DeviceID: {DeviceId_} Unit {Unit_}")
+                     f"domo_read_Name: DeviceID: {DeviceId_} Unit {Unit_}", _nwkid_of(self, DeviceId_))
     if _device_unit_exists(Devices, DeviceId_, Unit_):
         return Devices[DeviceId_].Units[Unit_].Name
     return ""
@@ -821,7 +827,7 @@ def domo_read_Name(self, Devices, DeviceId_, Unit_):
 
 def domo_read_Options(self, Devices, DeviceId_, Unit_):
     self.log.logging("AbstractDz", "Debug",
-                     f"domo_read_Options: DeviceID: {DeviceId_} Unit {Unit_}")
+                     f"domo_read_Options: DeviceID: {DeviceId_} Unit {Unit_}", _nwkid_of(self, DeviceId_))
     if not _device_unit_exists(Devices, DeviceId_, Unit_):
         return None
     return Devices[DeviceId_].Units[Unit_].Options
@@ -829,7 +835,7 @@ def domo_read_Options(self, Devices, DeviceId_, Unit_):
 
 def domo_read_Device_Idx(self, Devices, DeviceId_, Unit_):
     self.log.logging("AbstractDz", "Debug",
-                     f"domo_read_Device_Idx: DeviceID: {DeviceId_} Unit {Unit_}")
+                     f"domo_read_Device_Idx: DeviceID: {DeviceId_} Unit {Unit_}", _nwkid_of(self, DeviceId_))
     if not _device_unit_exists(Devices, DeviceId_, Unit_):
         return None
     return Devices[DeviceId_].Units[Unit_].ID
@@ -837,13 +843,13 @@ def domo_read_Device_Idx(self, Devices, DeviceId_, Unit_):
 
 def domo_check_unit(self, Devices, DeviceId_, Unit_):
     self.log.logging("AbstractDz", "Debug",
-                     f"domo_check_unit: DeviceID: {DeviceId_} Unit {Unit_}")
+                     f"domo_check_unit: DeviceID: {DeviceId_} Unit {Unit_}", _nwkid_of(self, DeviceId_))
     return _device_unit_exists(Devices, DeviceId_, Unit_)
 
 
 def domo_read_SwitchType_SubType_Type(self, Devices, DeviceID, Unit):
     self.log.logging("AbstractDz", "Debug",
-                     f"domo_read_SwitchType_SubType_Type: DeviceID: {DeviceID} Unit {Unit}")
+                     f"domo_read_SwitchType_SubType_Type: DeviceID: {DeviceID} Unit {Unit}", _nwkid_of(self, DeviceID))
     if not _device_unit_exists(Devices, DeviceID, Unit):
         return None, None, None
     _unit = Devices[DeviceID].Units[Unit]
@@ -859,7 +865,7 @@ def _is_meter_widget(self, Devices, DeviceID_, Unit_):
 
 def _is_device_tobe_switched_off(self, Devices, DeviceID_, Unit_):
     self.log.logging("AbstractDz", "Debug",
-                     f"_is_device_tobe_switched_off: {DeviceID_} {Unit_}")
+                     f"_is_device_tobe_switched_off: {DeviceID_} {Unit_}", _nwkid_of(self, DeviceID_))
     if not _device_unit_exists(Devices, DeviceID_, Unit_):
         return False
     unit = Devices[DeviceID_].Units[Unit_]
@@ -973,7 +979,7 @@ def timeout_widget_api(self, Devices, DeviceId_, timeout_value):
 
 def update_battery_api(self, Devices, DeviceId, battery_level):
     self.log.logging(["AbstractDz", "BatteryManagement"], "Debug",
-                     f"update_battery_api: {DeviceId} to {battery_level}")
+                     f"update_battery_api: {DeviceId} to {battery_level}", _nwkid_of(self, DeviceId))
 
     if not _device_exists(Devices, DeviceId):
         return
@@ -984,7 +990,7 @@ def update_battery_api(self, Devices, DeviceId, battery_level):
 
 def update_battery_device_unit_api(self, Devices, DeviceId_, Unit_, battery_level):
     self.log.logging("AbstractDz", "Debug",
-                     f"update_battery_device_unit_api: {DeviceId_} / {Unit_} to {battery_level}")
+                     f"update_battery_device_unit_api: {DeviceId_} / {Unit_} to {battery_level}", _nwkid_of(self, DeviceId_))
 
     if not _device_unit_exists(Devices, DeviceId_, Unit_):
         return

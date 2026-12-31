@@ -27,7 +27,10 @@ from Modules.matomo_request import matomo_plugin_update
 
 PLUGIN_UPGRADE_SCRIPT = "Tools/plugin-auto-upgrade.sh"
 # Printed by Tools/plugin-auto-upgrade-v1.sh / -v2.sh when git pull failed
-UPGRADE_FAILURE_REPORT_MARKER = "ERROR: the plugin code was NOT updated"
+UPGRADE_FAILURE_REPORT_MARKERS = (
+    "ERROR: the plugin code was NOT updated",
+    "ERROR: the Python modules were NOT updated",
+)
 UPGRADE_ERROR_TAIL_LINES = 15
 
 def rest_plugin_upgrade(self, verb, data, parameters):
@@ -82,12 +85,13 @@ def upgrade_failure_excerpt(output):
     """The lines of the upgrade output that say why it failed.
 
     From the script's own failure report ("ERROR: the plugin code was NOT updated...", printed
-    when git pull fails) to the end, otherwise the last UPGRADE_ERROR_TAIL_LINES lines.
+    when git pull fails, or "ERROR: the Python modules were NOT updated...", printed when the
+    system Python refuses pip) to the end, otherwise the last UPGRADE_ERROR_TAIL_LINES lines.
     Blank lines are left out.
     """
     lines = [line for line in output.split("\n") if line.strip()]
     for index, line in enumerate(lines):
-        if line.startswith(UPGRADE_FAILURE_REPORT_MARKER):
+        if line.startswith(UPGRADE_FAILURE_REPORT_MARKERS):
             return lines[index:]
     return lines[-UPGRADE_ERROR_TAIL_LINES:]
 

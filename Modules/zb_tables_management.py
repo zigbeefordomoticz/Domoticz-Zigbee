@@ -58,17 +58,17 @@ CLUSTER_TO_TABLE = {
 def start_new_table_scan(self, nwkid, tablename):
 
     if tablename not in self.ListOfDevices[nwkid]:
-        self.log.logging("NetworkMap", "Debug", "start_new_table_scan not found %s/%s" %(nwkid, tablename))
+        self.log.logging("NetworkMap", "Debug", "start_new_table_scan not found %s/%s" %(nwkid, tablename), nwkid)
         self.ListOfDevices[nwkid][tablename] = []
     if not isinstance(self.ListOfDevices[nwkid][tablename], list):
-        self.log.logging("NetworkMap", "Debug", "start_new_table_scan not a list, cleanup %s/%s" %( nwkid, tablename))
+        self.log.logging("NetworkMap", "Debug", "start_new_table_scan not a list, cleanup %s/%s" %( nwkid, tablename), nwkid)
         del self.ListOfDevices[nwkid][tablename]
         self.ListOfDevices[nwkid][tablename] = []
     table_entry_cleanup( self, nwkid, tablename)
         
     time_stamp = is_timestamp_current_topology_in_progress( self )  
         
-    self.log.logging("NetworkMap", "Debug", "start_new_table_scan %s/%s/%s" %( nwkid, tablename, time_stamp))
+    self.log.logging("NetworkMap", "Debug", "start_new_table_scan %s/%s/%s" %( nwkid, tablename, time_stamp), nwkid)
     _create_empty_entry(self, nwkid, tablename, time_stamp)
 
 def table_entry_cleanup( self, nwkid, tablename):
@@ -81,7 +81,7 @@ def table_entry_cleanup( self, nwkid, tablename):
         if how_many_to_remove > 0:
             idx = 0
             while idx != how_many_to_remove:
-                self.log.logging("NetworkMap", "Debug", "start_new_table_scan remove older entry %s/%s" %(nwkid, tablename))
+                self.log.logging("NetworkMap", "Debug", "start_new_table_scan remove older entry %s/%s" %(nwkid, tablename), nwkid)
                 del self.ListOfDevices[nwkid][tablename][0]
                 idx += 1
 
@@ -114,16 +114,16 @@ def get_table_entry(self, nwkid, tablename, time_stamp=None):
         return []
     for x in self.ListOfDevices[nwkid][tablename]:
         if x["Time"] == int(time_stamp):
-            self.log.logging("NetworkMap", "Debug", "get_table_entry: found Time %s for %s/%s ==> %s" %( time_stamp, nwkid, tablename, str(x)))
+            self.log.logging("NetworkMap", "Debug", "get_table_entry: found Time %s for %s/%s ==> %s" %( time_stamp, nwkid, tablename, str(x)), nwkid)
             return x.copy()
         
-    self.log.logging("NetworkMap", "Debug", "get_table_entry: nothing found  Time %s for %s/%s" %( time_stamp, nwkid, tablename))
+    self.log.logging("NetworkMap", "Debug", "get_table_entry: nothing found  Time %s for %s/%s" %( time_stamp, nwkid, tablename), nwkid)
     return []
         
 def get_device_table_entry(self, nwkid, tablename, time_stamp=None):
     
     table_entry = get_table_entry(self, nwkid, tablename, time_stamp)
-    self.log.logging("NetworkMap", "Debug", "get_device_table_entry: %s/%s %s==> %s" %(nwkid, tablename, str(table_entry), time_stamp))
+    self.log.logging("NetworkMap", "Debug", "get_device_table_entry: %s/%s %s==> %s" %(nwkid, tablename, str(table_entry), time_stamp), nwkid)
     return table_entry["Devices"] if "Devices" in table_entry else []
     
 def get_latest_table_entry(self, nwkid, tablename):
@@ -159,7 +159,7 @@ def update_merge_new_device_to_last_entry(self, nwkid, tablename, record ):
     elif isinstance( record, str):
         get_latest_table_entry(self, nwkid, tablename)["Devices"].append( record )
     else:
-        self.log.logging("NetworkMap", "Error", "===> unkown ????")
+        self.log.logging("NetworkMap", "Error", "===> unkown ????", nwkid)
 
 def get_list_of_timestamps( self, nwkid, tablename):
     # We force to retreive ALL timestamps from all Devices with Neigbourgs so cleanip is possible
@@ -174,12 +174,12 @@ def get_list_of_timestamps( self, nwkid, tablename):
 
             for x in self.ListOfDevices[nwkid][tablename]:
                 self.log.logging("NetworkMap", "Debug", "get_list_of_timestamps_Table timestamp found %s %d" %(
-                    tablename, int(x["Time"])))
+                    tablename, int(x["Time"])), nwkid)
                 
                 if isinstance(x["Time"], int) and int(x["Time"]) not in timestamp and not is_timestamp_current_topology_in_progress(self, x["Time"]):
                     timestamp.append( int(x["Time"]))
 
-    self.log.logging("NetworkMap", "Debug", "get_list_of_timestamps_Table return --> %s -> %s" %(tablename, timestamp))
+    self.log.logging("NetworkMap", "Debug", "get_list_of_timestamps_Table return --> %s -> %s" %(tablename, timestamp), nwkid)
     return timestamp
 
 
@@ -218,8 +218,8 @@ def remove_entry_from_all_tables( self, time_stamp ):
     
 def remove_table_entry(self, nwkid, tablename, time_stamp):
     
-    self.log.logging("NetworkMap", "Debug", "remove_table_entry %s %s %s" %(nwkid, tablename, time_stamp))
-    self.log.logging("NetworkMap", "Debug", "remove_table_entry %s" %str(self.ListOfDevices[nwkid][tablename]) )
+    self.log.logging("NetworkMap", "Debug", "remove_table_entry %s %s %s" %(nwkid, tablename, time_stamp), nwkid)
+    self.log.logging("NetworkMap", "Debug", "remove_table_entry %s" %str(self.ListOfDevices[nwkid][tablename]), nwkid )
 
     if not isinstance(self.ListOfDevices[nwkid][tablename], list):
         return
@@ -227,12 +227,12 @@ def remove_table_entry(self, nwkid, tablename, time_stamp):
     while one_more_time:
         one_more_time = False
         for idx in range(len(self.ListOfDevices[nwkid][tablename])):
-            self.log.logging("NetworkMap", "Debug", "remove_table_entry idx: %s" %idx)
+            self.log.logging("NetworkMap", "Debug", "remove_table_entry idx: %s" %idx, nwkid)
             if ( 
                 "Time" in self.ListOfDevices[nwkid][tablename][ idx ]
                 and self.ListOfDevices[nwkid][tablename][ idx ]["Time"] == int(time_stamp)
             ):
-                self.log.logging("NetworkMap", "Debug", "remove_table_entry %s / %s" %( nwkid, tablename))
+                self.log.logging("NetworkMap", "Debug", "remove_table_entry %s / %s" %( nwkid, tablename), nwkid)
                 del self.ListOfDevices[nwkid][tablename][ idx ]
                 one_more_time = True
                 break
@@ -242,7 +242,7 @@ def remove_table_entry(self, nwkid, tablename, time_stamp):
 # Routing Table    
 def mgmt_rtg(self, nwkid, table):
     
-    self.log.logging("NetworkMap", "Debug", "=======> mgmt_rtg: %s %s" %(nwkid, table))
+    self.log.logging("NetworkMap", "Debug", "=======> mgmt_rtg: %s %s" %(nwkid, table), nwkid)
     if nwkid not in self.ListOfDevices:
         return
     
@@ -254,7 +254,7 @@ def mgmt_rtg(self, nwkid, table):
         return
     
     if table not in TABLE_TO_REPORT:
-        self.log.logging("NetworkMap", "Error", "=======> mgmt_rtg: %s %s not found in TABLE_TO_REPORT" %(nwkid, table))
+        self.log.logging("NetworkMap", "Error", "=======> mgmt_rtg: %s %s not found in TABLE_TO_REPORT" %(nwkid, table), nwkid)
         return
 
     func = TABLE_TO_REPORT[ table ]
@@ -294,7 +294,7 @@ def mgmt_rtg_rsp( self, srcnwkid, MsgSourcePoint, MsgClusterID, dstnwkid, MsgDes
         dstnwkid,
         MsgDestPoint,
         MsgPayload,   
-    ))
+    ), srcnwkid)
 
     if len(MsgPayload) < 10:
         self.log.logging("NetworkMap", "Debug", "mgmt_rtg_rsp - Short message receive - NwkId: %s Ep: %s Cluster: %s Target: %s Ep: %s Payload: %s" %(
@@ -304,7 +304,7 @@ def mgmt_rtg_rsp( self, srcnwkid, MsgSourcePoint, MsgClusterID, dstnwkid, MsgDes
             dstnwkid,
             MsgDestPoint,
             MsgPayload,   
-        ))
+        ), srcnwkid)
         return
 
 
@@ -313,7 +313,7 @@ def mgmt_rtg_rsp( self, srcnwkid, MsgSourcePoint, MsgClusterID, dstnwkid, MsgDes
     elif MsgClusterID == "8033":
         mgmt_bindingtable_response( self, srcnwkid, MsgSourcePoint, MsgClusterID, dstnwkid, MsgDestPoint, MsgPayload )
     else:
-        self.log.logging("NetworkMap", "Error", "mgmt_rtg_rsp - unknown Cluster %s" %MsgClusterID)
+        self.log.logging("NetworkMap", "Error", "mgmt_rtg_rsp - unknown Cluster %s" %MsgClusterID, srcnwkid)
         return
 
 def mgmt_routingtable_response( self, srcnwkid, MsgSourcePoint, MsgClusterID, dstnwkid, MsgDestPoint, MsgPayload, ):
@@ -326,7 +326,7 @@ def mgmt_routingtable_response( self, srcnwkid, MsgSourcePoint, MsgClusterID, ds
     RoutingTableListRecord = MsgPayload[10:]     
 
     self.log.logging("NetworkMap", "Debug", "mgmt_routingtable_response %s - %s %s %s %s %s" %(
-        srcnwkid, Status, RoutingTableSize, RoutingTableIndex, RoutingTableListCount, RoutingTableListRecord,))
+        srcnwkid, Status, RoutingTableSize, RoutingTableIndex, RoutingTableListCount, RoutingTableListRecord,), srcnwkid)
     latest_table_entry = get_latest_table_entry(self, srcnwkid, "RoutingTable")
     if latest_table_entry == []:
         return
@@ -364,29 +364,29 @@ def mgmt_routingtable_response( self, srcnwkid, MsgSourcePoint, MsgClusterID, ds
             }
         }
         
-        self.log.logging("NetworkMap", "Debug", "---- status %s -> %s [%s] - %s" %( srcnwkid, target_nwkid, device_status, STATUS_OF_ROUTE.get(device_status,"Unknown")))
+        self.log.logging("NetworkMap", "Debug", "---- status %s -> %s [%s] - %s" %( srcnwkid, target_nwkid, device_status, STATUS_OF_ROUTE.get(device_status,"Unknown")), srcnwkid)
 
         if device_status in ( 0x02, 0x03, 0x05, 0x06, 0x07):
             # Invalid route status
-            self.log.logging("NetworkMap", "Debug", "Route %s %s has route status %s (droping)" %( srcnwkid, target_nwkid, device_status))
+            self.log.logging("NetworkMap", "Debug", "Route %s %s has route status %s (droping)" %( srcnwkid, target_nwkid, device_status), srcnwkid)
             continue
 
         routing_record[target_nwkid]["MemoryConstrained"] = device_memory_constraint
         routing_record[target_nwkid]["ManyToOne"] = many_to_one
         routing_record[target_nwkid]["RouteRecordRequired"] = route_record_required
         routing_record[target_nwkid]["NextHopNwkId"] = next_hop
-        self.log.logging("NetworkMap", "Debug", "---- new entry: %s" %routing_record)
+        self.log.logging("NetworkMap", "Debug", "---- new entry: %s" %routing_record, srcnwkid)
         update_merge_new_device_to_last_entry(self, srcnwkid, "RoutingTable", routing_record )
                 
     if int(RoutingTableIndex, 16) + int(RoutingTableListCount, 16) < int(RoutingTableSize, 16):
         self.log.logging("NetworkMap", "Debug", "mgmt_routingtable_response requesting Routing Table for %s Idx %s" %(
             srcnwkid, "%02x" % (int(RoutingTableIndex, 16) + int(RoutingTableListCount, 16))
-        ))
+        ), srcnwkid)
         mgt_routing_req(self, srcnwkid, "%02x" % (int(RoutingTableIndex, 16) + int(RoutingTableListCount, 16)))
 
 # Network device Associated
 def store_NwkAddr_Associated_Devices( self, nwkid, Index, device_associated_list):
-    self.log.logging("NetworkMap", "Debug", "          store_NwkAddr_Associated_Devices - %s %s" %( nwkid, device_associated_list))
+    self.log.logging("NetworkMap", "Debug", "          store_NwkAddr_Associated_Devices - %s %s" %( nwkid, device_associated_list), nwkid)
 
     timestamp = is_timestamp_current_topology_in_progress( self)
     
@@ -403,12 +403,12 @@ def store_NwkAddr_Associated_Devices( self, nwkid, Index, device_associated_list
 # Binding Table
 def mgtm_binding(self, nwkid, table):
 
-    self.log.logging("NetworkMap", "Debug", "=======> mgtm_binding: %s %s" %(nwkid, table))
+    self.log.logging("NetworkMap", "Debug", "=======> mgtm_binding: %s %s" %(nwkid, table), nwkid)
     if nwkid not in self.ListOfDevices:
         return
 
     if table != "BindingTable":
-        self.log.logging("NetworkMap", "Error", "=======> mgtm_binding: %s %s not supported !!" %(nwkid, table))
+        self.log.logging("NetworkMap", "Error", "=======> mgtm_binding: %s %s not supported !!" %(nwkid, table), nwkid)
         return
 
     if "BindingTable" not in self.ListOfDevices[ nwkid ]:
@@ -426,7 +426,7 @@ def mgtm_binding(self, nwkid, table):
     if "Devices" in get_BindTable_entry(self, nwkid):
         del get_BindTable_entry(self, nwkid)["Devices"]
         get_BindTable_entry(self, nwkid)["Devices"] = []
-        self.log.logging("NetworkMap", "Debug", "=======> mgtm_binding performing the initial request: %s %s" %(nwkid, table))
+        self.log.logging("NetworkMap", "Debug", "=======> mgtm_binding performing the initial request: %s %s" %(nwkid, table), nwkid)
     mgt_binding_table_req(self, nwkid, "00")
 
 def create_BindTable_structutre( self, nwkid ):

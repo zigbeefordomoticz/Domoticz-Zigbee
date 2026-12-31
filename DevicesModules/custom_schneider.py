@@ -14,6 +14,7 @@ from Modules.domoMaj import MajDomoDevice
 from Modules.schneider_wiser import (schneider_setpoint,
                                      schneider_update_ThermostatDevice,
                                      wiser2_setpoint_raiserlower)
+from Modules.thermostat_temperature import centidegrees_to_stored
 from Modules.tools import checkAndStoreAttributeValue
 
 THERMOSTAT_CLUSTER = "0201"
@@ -45,9 +46,9 @@ def process_env_command(self, domoticz_devices, nwkid, ep, values):
         nwkid
     )
 
-    # Update local temperature in thermostat and temperature clusters
-    checkAndStoreAttributeValue(self, nwkid, ep, THERMOSTAT_CLUSTER, LOCAL_TEMPERATURE, local_temp)
-    checkAndStoreAttributeValue(self, nwkid, ep, TEMPERATURE_CLUSTER, TEMPERATURE_VALUE, local_temp)
+    # Update local temperature in thermostat and temperature clusters, stored in °C
+    checkAndStoreAttributeValue(self, nwkid, ep, THERMOSTAT_CLUSTER, LOCAL_TEMPERATURE, centidegrees_to_stored(local_temp))
+    checkAndStoreAttributeValue(self, nwkid, ep, TEMPERATURE_CLUSTER, TEMPERATURE_VALUE, centidegrees_to_stored(local_temp))
     MajDomoDevice(self, domoticz_devices, nwkid, ep, TEMPERATURE_CLUSTER, round(local_temp / 100, 1))
 
     # Update humidity
@@ -57,7 +58,7 @@ def process_env_command(self, domoticz_devices, nwkid, ep, values):
 
     # Update setpoint
     if setpoint > 0:
-        checkAndStoreAttributeValue(self, nwkid, ep, THERMOSTAT_CLUSTER, OCCUPIED_SETPOINT, setpoint)
+        checkAndStoreAttributeValue(self, nwkid, ep, THERMOSTAT_CLUSTER, OCCUPIED_SETPOINT, centidegrees_to_stored(setpoint))
         schneider_setpoint(self, nwkid, setpoint)
         schneider_update_ThermostatDevice(self, domoticz_devices, nwkid, "01", THERMOSTAT_CLUSTER, setpoint)
         MajDomoDevice(self, domoticz_devices, nwkid, ep, THERMOSTAT_CLUSTER, round(setpoint / 100, 1), Attribute_=OCCUPIED_SETPOINT)

@@ -13,6 +13,7 @@
 
 from Modules.pairingProcess import request_next_Ep
 from Modules.tools import updLQI, updSQN, is_duplicate_sqn
+from Modules.tools_log import device_for_log
 from Modules.zigateConsts import GREEN_POWER_PROFILE_ID, ZCL_CLUSTERS_LIST
 from Modules.zigbeeController import receiveZigateEpDescriptor
 
@@ -24,10 +25,10 @@ def Decode8043(self, Devices, MsgData, MsgLQI):
     MsgDataSQN, MsgDataStatus, MsgDataShAddr, MsgDataLength = extract_basic_fields(self, MsgData)
 
     self.log.logging([ "Pairing", "Input"], 'Debug', 'Decode8043 - Received SQN: %s Addr: %s Len: %s Status: %s Data: %s' %(
-        MsgDataSQN, MsgDataShAddr, MsgDataLength, MsgDataStatus, MsgData))
+        MsgDataSQN, MsgDataShAddr, MsgDataLength, MsgDataStatus, MsgData), MsgDataShAddr)
 
     if is_duplicate_sqn(self, MsgDataShAddr, MsgDataSQN):
-        self.log.logging([ "Pairing", "Input"], 'Debug', f'Decode8043 - Duplicate SQN: {MsgDataSQN} for device {MsgDataShAddr}')
+        self.log.logging([ "Pairing", "Input"], 'Debug', f'Decode8043 - Duplicate SQN: {MsgDataSQN} for device {MsgDataShAddr}', MsgDataShAddr)
         return
 
     # Update SQN
@@ -45,7 +46,7 @@ def Decode8043(self, Devices, MsgData, MsgLQI):
     # Pairing of existing paired device
     already_paired = device_status in ( "erasePDM", "provREQ", "Leave", "inDB")
 
-    self.log.logging([ "Pairing", "Input"], 'Debug', f'Decode8043 - Db Status: {device_status}, inDB_status: {inDB_status}, already_paired: {already_paired}')
+    self.log.logging([ "Pairing", "Input"], 'Debug', f'Decode8043 - Db Status: {device_status}, inDB_status: {inDB_status}, already_paired: {already_paired}', MsgDataShAddr)
 
     # Update LQI
     updLQI(self, MsgDataShAddr, MsgLQI)
@@ -83,7 +84,7 @@ def Decode8043(self, Devices, MsgData, MsgLQI):
         self.ListOfDevices[MsgDataShAddr]['Heartbeat'] = '0'
 
     self.log.logging('Pairing', 'Debug', 'Decode8043 - Processed %s, final result: %s' %(
-        MsgDataShAddr, str(self.ListOfDevices[MsgDataShAddr])))
+        MsgDataShAddr, device_for_log(self.ListOfDevices[MsgDataShAddr])), MsgDataShAddr)
 
 
 def extract_basic_fields(self, MsgData):
@@ -94,7 +95,7 @@ def extract_basic_fields(self, MsgData):
 def is_valid_device(self, MsgDataShAddr):
     """Check if the device address exists in the known devices list."""
     if MsgDataShAddr not in self.ListOfDevices:
-        self.log.logging([ "Pairing", "Input"], 'Log', f'Decode8043 receives a message from a non existing device {MsgDataShAddr}')
+        self.log.logging([ "Pairing", "Input"], 'Log', f'Decode8043 receives a message from a non existing device {MsgDataShAddr}', MsgDataShAddr)
         return False
     return True
 
@@ -106,11 +107,11 @@ def should_skip_message(self, MsgDataLength, MsgDataStatus):
 
 def handle_special_device(self, MsgDataShAddr, MsgDataEp, MsgDataProfile, MsgDataDeviceId):
     """Handle special case for DeviceID 0xE15E (e.g., specific endpoint to skip)."""
-    self.log.logging([ "Pairing", "Input"], 'Debug', f'Entering handle_special_device with args: MsgDataShAddr={MsgDataShAddr}, MsgDataEp={MsgDataEp}, MsgDataProfile={MsgDataProfile}, MsgDataDeviceId={MsgDataDeviceId}')
+    self.log.logging([ "Pairing", "Input"], 'Debug', f'Entering handle_special_device with args: MsgDataShAddr={MsgDataShAddr}, MsgDataEp={MsgDataEp}, MsgDataProfile={MsgDataProfile}, MsgDataDeviceId={MsgDataDeviceId}', MsgDataShAddr)
 
     if int(MsgDataProfile, 16) == 0xC05E and int(MsgDataDeviceId, 16) == 0xE15E:
         self.log.logging([ "Pairing", "Input"], 'Log', 'Decode8043 - Received ProfileID: %s, ZDeviceID: %s - skip' %(
-            MsgDataProfile, MsgDataDeviceId))
+            MsgDataProfile, MsgDataDeviceId), MsgDataShAddr)
         if MsgDataEp in self.ListOfDevices[MsgDataShAddr]['Ep']:
             del self.ListOfDevices[MsgDataShAddr]['Ep'][MsgDataEp]
         if 'NbEp' in self.ListOfDevices[MsgDataShAddr] and int(self.ListOfDevices[MsgDataShAddr]['NbEp']) > 1:
@@ -121,12 +122,12 @@ def handle_special_device(self, MsgDataShAddr, MsgDataEp, MsgDataProfile, MsgDat
 
 def update_device_basic_info(self, MsgDataShAddr, MsgDataEp, MsgDataProfile, MsgDataDeviceId, MsgDataBField, inDB_status, MsgLQI):
     """Update basic information about the device."""
-    self.log.logging([ "Pairing", "Input"], 'Debug', f'Entering update_device_basic_info with args: MsgDataShAddr={MsgDataShAddr}, MsgDataEp={MsgDataEp}, MsgDataProfile={MsgDataProfile}, MsgDataDeviceId={MsgDataDeviceId}, MsgDataBField={MsgDataBField}, inDB_status={inDB_status}, MsgLQI={MsgLQI}')
+    self.log.logging([ "Pairing", "Input"], 'Debug', f'Entering update_device_basic_info with args: MsgDataShAddr={MsgDataShAddr}, MsgDataEp={MsgDataEp}, MsgDataProfile={MsgDataProfile}, MsgDataDeviceId={MsgDataDeviceId}, MsgDataBField={MsgDataBField}, inDB_status={inDB_status}, MsgLQI={MsgLQI}', MsgDataShAddr)
 
     device = self.ListOfDevices.get(MsgDataShAddr)
     if device is None:
         # Handle the case where the device is not in ListOfDevices
-        self.log.logging([ "Pairing", "Input"], 'Error', f'Device {MsgDataShAddr} not found in ListOfDevices.')
+        self.log.logging([ "Pairing", "Input"], 'Error', f'Device {MsgDataShAddr} not found in ListOfDevices.', MsgDataShAddr)
         return
 
     # Ensure 'Epv2' exists
@@ -140,7 +141,7 @@ def update_device_basic_info(self, MsgDataShAddr, MsgDataEp, MsgDataProfile, Msg
 
     # The Green Power proxy endpoint must not overwrite the device level ProfileID, ZDeviceID and Version (#2119)
     if MsgDataProfile.lower() == GREEN_POWER_PROFILE_ID:
-        self.log.logging([ "Pairing", "Input"], 'Debug', f'Decode8043 - {MsgDataShAddr} Ep: {MsgDataEp} Green Power profile {MsgDataProfile}, not used as device ProfileID/ZDeviceID')
+        self.log.logging([ "Pairing", "Input"], 'Debug', f'Decode8043 - {MsgDataShAddr} Ep: {MsgDataEp} Green Power profile {MsgDataProfile}, not used as device ProfileID/ZDeviceID', MsgDataShAddr)
         return
 
     # Global ProfileID
@@ -148,33 +149,33 @@ def update_device_basic_info(self, MsgDataShAddr, MsgDataEp, MsgDataProfile, Msg
     if current_profile != MsgDataProfile:
         device['ProfileID'] = MsgDataProfile
         if not inDB_status:
-            self.log.logging("Pairing", "Status", f'[-] NEW OBJECT: {MsgDataShAddr} Ep: {MsgDataEp} ProfileID {MsgDataProfile}')
+            self.log.logging("Pairing", "Status", f'[-] NEW OBJECT: {MsgDataShAddr} Ep: {MsgDataEp} ProfileID {MsgDataProfile}', MsgDataShAddr)
 
     # Global ZDeviceID
     current_device_id = device.get('ZDeviceID')
     if current_device_id != MsgDataDeviceId:
         device['ZDeviceID'] = MsgDataDeviceId
         if not inDB_status:
-            self.log.logging("Pairing", "Status", f'[-] NEW OBJECT: {MsgDataShAddr} Ep: {MsgDataEp} ZDeviceID {MsgDataDeviceId}')
+            self.log.logging("Pairing", "Status", f'[-] NEW OBJECT: {MsgDataShAddr} Ep: {MsgDataEp} ZDeviceID {MsgDataDeviceId}', MsgDataShAddr)
 
     # Application Version (ZDeviceVersion)
     DeviceVersion = int(MsgDataBField, 16) & 0x1111
     device['ZDeviceVersion'] = '%04x' % DeviceVersion
     if not inDB_status:
         self.log.logging([ "Pairing", "Input"], 'Status', f'[%s]    NEW OBJECT: %s Ep: {MsgDataEp} Application Version %s' % (
-            '-', MsgDataShAddr, device['ZDeviceVersion']))
+            '-', MsgDataShAddr, device['ZDeviceVersion']), MsgDataShAddr)
 
 
 def handle_in_cluster(self, MsgDataShAddr, MsgDataEp, MsgDataInClusterCount, MsgData, idx, inDB_status):
     """Handle In Cluster list."""
-    self.log.logging([ "Pairing", "Input"], 'Debug', f'Entering handle_in_cluster with args: MsgDataShAddr={MsgDataShAddr}, MsgDataEp={MsgDataEp}, MsgDataInClusterCount={MsgDataInClusterCount}, idx={idx}, inDB_status={inDB_status}')
+    self.log.logging([ "Pairing", "Input"], 'Debug', f'Entering handle_in_cluster with args: MsgDataShAddr={MsgDataShAddr}, MsgDataEp={MsgDataEp}, MsgDataInClusterCount={MsgDataInClusterCount}, idx={idx}, inDB_status={inDB_status}', MsgDataShAddr)
 
     device = self.ListOfDevices[MsgDataShAddr]
     inClusterCount = int(MsgDataInClusterCount, 16)
 
     if not inDB_status:
         self.log.logging([ "Pairing", "Input"], 'Status', '[%s]    NEW OBJECT: %s Ep: %s Cluster IN Count: %s' %(
-            '-', MsgDataShAddr, MsgDataEp, MsgDataInClusterCount))
+            '-', MsgDataShAddr, MsgDataEp, MsgDataInClusterCount), MsgDataShAddr)
 
     for i in range(inClusterCount):
         MsgDataCluster = MsgData[idx + i * 4: idx + (i + 1) * 4]
@@ -191,17 +192,17 @@ def handle_in_cluster(self, MsgDataShAddr, MsgDataEp, MsgDataInClusterCount, Msg
         cluster_name = ZCL_CLUSTERS_LIST.get(MsgDataCluster, '')
         if cluster_name:
             self.log.logging([ "Pairing", "Input"], 'Status', '[%s]       NEW OBJECT: %s Ep: %s Cluster In %d: %s (%s)' %(
-                '-', MsgDataShAddr, MsgDataEp, i + 1, MsgDataCluster, cluster_name))
+                '-', MsgDataShAddr, MsgDataEp, i + 1, MsgDataCluster, cluster_name), MsgDataShAddr)
         else:
             self.log.logging([ "Pairing", "Input"], 'Status', '[%s]       NEW OBJECT: %s Ep: %s Cluster In %d: %s' %(
-                '-', MsgDataShAddr, MsgDataEp, i + 1, MsgDataCluster))
+                '-', MsgDataShAddr, MsgDataEp, i + 1, MsgDataCluster), MsgDataShAddr)
 
     return idx + inClusterCount * 4
 
 
 def handle_out_cluster(self, MsgDataShAddr, MsgDataEp, MsgData, idx, inDB_status):
     """Handle Out Cluster list."""
-    self.log.logging([ "Pairing", "Input"], 'Debug', f'Entering handle_out_cluster with args: MsgDataShAddr={MsgDataShAddr}, MsgDataEp={MsgDataEp}, idx={idx}, inDB_status={inDB_status}')
+    self.log.logging([ "Pairing", "Input"], 'Debug', f'Entering handle_out_cluster with args: MsgDataShAddr={MsgDataShAddr}, MsgDataEp={MsgDataEp}, idx={idx}, inDB_status={inDB_status}', MsgDataShAddr)
 
     device = self.ListOfDevices[MsgDataShAddr]
     MsgDataOutClusterCount = MsgData[idx:idx + 2]
@@ -209,7 +210,7 @@ def handle_out_cluster(self, MsgDataShAddr, MsgDataEp, MsgData, idx, inDB_status
 
     if not inDB_status:
         self.log.logging([ "Pairing", "Input"], 'Status', '[%s]    NEW OBJECT: %s  Ep: %s Cluster OUT Count: %s' %(
-            '-', MsgDataShAddr, MsgDataEp, MsgDataOutClusterCount))
+            '-', MsgDataShAddr, MsgDataEp, MsgDataOutClusterCount), MsgDataShAddr)
 
     idx += 2
 
@@ -227,8 +228,8 @@ def handle_out_cluster(self, MsgDataShAddr, MsgDataEp, MsgData, idx, inDB_status
         cluster_name = ZCL_CLUSTERS_LIST.get(MsgDataCluster, '')
         if cluster_name:
             self.log.logging([ "Pairing", "Input"], 'Status', '[%s]       NEW OBJECT: %s  Ep: %s  Cluster Out %d: %s (%s)' %(
-                '-', MsgDataShAddr, MsgDataEp, i + 1, MsgDataCluster, cluster_name))
+                '-', MsgDataShAddr, MsgDataEp, i + 1, MsgDataCluster, cluster_name), MsgDataShAddr)
         else:
             self.log.logging([ "Pairing", "Input"], 'Status', '[%s]       NEW OBJECT: %s  Ep: %s  Cluster Out %d: %s' %(
-                '-', MsgDataShAddr, MsgDataEp, i + 1, MsgDataCluster))
+                '-', MsgDataShAddr, MsgDataEp, i + 1, MsgDataCluster), MsgDataShAddr)
     return idx + outClusterCount * 4

@@ -210,11 +210,11 @@ class AssociatedDevicesScan:
         ieee = device.get("IEEE") if isinstance(device, Mapping) else None
         if not ieee:
             # Nothing to address the request with. NWK_addr_req asks by IEEE.
-            self.logging("Debug", "_request - %s has no IEEE recorded, skipping" % nwkid)
+            self.logging("Debug", "_request - %s has no IEEE recorded, skipping" % nwkid, nwkid)
             self.nodes[nwkid] = STATUS_TIMEDOUT
             return False
 
-        self.logging("Debug", "_request - asking %s for its associated devices" % nwkid)
+        self.logging("Debug", "_request - asking %s for its associated devices" % nwkid, nwkid)
         self.nodes[nwkid] = STATUS_WAITING
         self.current = nwkid
         self.current_ieee = ieee
@@ -296,12 +296,12 @@ class AssociatedDevicesScan:
         if not is_last_page(num_assoc_devices, start_index, len(children)):
             # Decode8040() has already asked for the next page. Give the node a
             # fresh budget for it rather than timing it out mid-list.
-            self.logging("Debug", "response_received - %s has more associated devices to come" % nwkid)
+            self.logging("Debug", "response_received - %s has more associated devices to come" % nwkid, nwkid)
             self.node_ticks = 0
             return True
 
         self.logging(
-            "Debug", "response_received - %s reported %s associated device(s)" % (nwkid, len(self.collected[nwkid]))
+            "Debug", "response_received - %s reported %s associated device(s)" % (nwkid, len(self.collected[nwkid])), nwkid
         )
         self.nodes[nwkid] = STATUS_RECEIVED
         if self.current == nwkid:
@@ -343,12 +343,12 @@ class AssociatedDevicesScan:
             return False
 
         self.logging(
-            "Debug", "response_without_list - %s reports no associated devices (%s)" % (self.current, reason)
+            "Debug", "response_without_list - %s reports no associated devices (%s)" % (self.current, reason), nwkid
         )
         self.nodes[self.current] = STATUS_NO_LIST
         self.current = None
         self.current_ieee = None
         return True
 
-    def logging(self, logType, message):
-        self.log.logging("NetworkMap", logType, message)
+    def logging(self, logType, message, nwkid=None, context=None):
+        self.log.logging("NetworkMap", logType, message, nwkid, context)

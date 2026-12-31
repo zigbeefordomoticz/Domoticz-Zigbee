@@ -164,7 +164,7 @@ def inRawAps( self, Devices, srcnwkid, srcep, cluster, dstnwkid, dstep, Sqn, Glo
                 MajDomoDevice(self, Devices, srcnwkid, srcep, "0008", "18")
 
         else:
-            self.log.logging("inRawAPS", "Log", "Unknown Color Control Command: %s" % Command)
+            self.log.logging("inRawAPS", "Log", "Unknown Color Control Command: %s" % Command, srcnwkid)
 
         return
 
@@ -174,46 +174,46 @@ def inRawAps( self, Devices, srcnwkid, srcep, cluster, dstnwkid, dstep, Sqn, Glo
             return
 
         if Command == "00":  # Up/Open
-            self.log.logging("inRawAPS", "Log", "Window Covering - Up/Open Command")
+            self.log.logging("inRawAPS", "Log", "Window Covering - Up/Open Command", srcnwkid)
 
         elif Command == "01":  # Down / Close
-            self.log.logging("inRawAPS", "Log", "Window Covering - Down/Close Command")
+            self.log.logging("inRawAPS", "Log", "Window Covering - Down/Close Command", srcnwkid)
 
         elif Command == "02":  # Stop
-            self.log.logging("inRawAPS", "Log", "Window Covering - Stop Command")
+            self.log.logging("inRawAPS", "Log", "Window Covering - Stop Command", srcnwkid)
 
         elif Command == "04":  # Go To Lift Value
-            self.log.logging("inRawAPS", "Log", "Window Covering - Go To Lift value Command %s" % Data[0:])
+            self.log.logging("inRawAPS", "Log", "Window Covering - Go To Lift value Command %s" % Data[0:], srcnwkid)
 
         elif Command == "05":  # Go To Lift Percentage
-            self.log.logging("inRawAPS", "Log", "Window Covering - Go To Lift percentage Command %s" % Data[0:])
+            self.log.logging("inRawAPS", "Log", "Window Covering - Go To Lift percentage Command %s" % Data[0:], srcnwkid)
 
         elif Command == "07":  # Go to Tilt Value
-            self.log.logging("inRawAPS", "Log", "Window Covering - Go To Tilt value Command %s" % Data[0:])
+            self.log.logging("inRawAPS", "Log", "Window Covering - Go To Tilt value Command %s" % Data[0:], srcnwkid)
 
         elif Command == "08":  # Go to Tilt Percentage
-            self.log.logging("inRawAPS", "Log", "Window Covering - Go To Tilt percentage Command %s" % Data[0:])
+            self.log.logging("inRawAPS", "Log", "Window Covering - Go To Tilt percentage Command %s" % Data[0:], srcnwkid)
 
         else:
-            self.log.logging("inRawAPS", "Log", "Unknown Window Covering Command: %s" % Command)
+            self.log.logging("inRawAPS", "Log", "Unknown Window Covering Command: %s" % Command, srcnwkid)
 
     if cluster == "0201":  # Thermostat
         if Command == "00":  # Setpoint Raise/Lower
             # Data: 06020100004006a4016c075802400658024006fc036c0764054006
             # Mode ( 0x00 Heat, 0x01 Coll, 0x02 Both) / Amount ( signed 8 bit int)
-            self.log.logging( "inRawAPS", "Debug", "inRawAps - Cluster 0201 Command 00 (Setpoint Raise/Lower) Data %s" %Data)
+            self.log.logging( "inRawAPS", "Debug", "inRawAps - Cluster 0201 Command 00 (Setpoint Raise/Lower) Data %s" %Data, srcnwkid)
 
         elif Command == "01":  # Set Weekly Schedule
-            self.log.logging( "inRawAPS", "Debug", "inRawAps - Cluster 0201 Command 01 (Set Weekly Schedule) Data %s" %Data)
+            self.log.logging( "inRawAPS", "Debug", "inRawAps - Cluster 0201 Command 01 (Set Weekly Schedule) Data %s" %Data, srcnwkid)
 
         elif Command == "02":  # Get weekly Schedule
-            self.log.logging( "inRawAPS", "Debug", "inRawAps - Cluster 0201 Command 02 (Get weekly Schedule) Data %s" %Data)
+            self.log.logging( "inRawAPS", "Debug", "inRawAps - Cluster 0201 Command 02 (Get weekly Schedule) Data %s" %Data, srcnwkid)
 
         elif Command == "03":  # Clear Weekly schedule
-            self.log.logging( "inRawAPS", "Debug", "inRawAps - Cluster 0201 Command 03 (Clear Weekly schedule) Data %s" %Data)
+            self.log.logging( "inRawAPS", "Debug", "inRawAps - Cluster 0201 Command 03 (Clear Weekly schedule) Data %s" %Data, srcnwkid)
 
         elif Command == "04":  # Get Relay status Log
-            self.log.logging( "inRawAPS", "Debug", "inRawAps - Cluster 0201 Command 04 (Get Relay status Log) Data %s" %Data)
+            self.log.logging( "inRawAPS", "Debug", "inRawAps - Cluster 0201 Command 04 (Get Relay status Log) Data %s" %Data, srcnwkid)
 
     if "Manufacturer" not in self.ListOfDevices[srcnwkid]:
         return
@@ -252,7 +252,7 @@ def inRawAps( self, Devices, srcnwkid, srcep, cluster, dstnwkid, dstep, Sqn, Glo
 
     else:
         self.log.logging( "inRawAPS", "Log", "inRawAps %s/%s Cluster %s Manuf: %s/%s Command: %s Data: %s Payload: %s not processed !!!" % (
-            srcnwkid, srcep, cluster, manuf, manuf_name, Command, Data, payload), )
+            srcnwkid, srcep, cluster, manuf, manuf_name, Command, Data, payload), srcnwkid, )
 
     if func:
         func(self, Devices, srcnwkid, srcep, cluster, dstnwkid, dstep, payload)

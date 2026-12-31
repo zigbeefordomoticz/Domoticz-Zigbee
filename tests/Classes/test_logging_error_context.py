@@ -252,6 +252,23 @@ class TestLoggingBuildContext(unittest.TestCase):
         self.assertIsNone(context["nwkid"])
         _assert_json_round_trip(self, context)
 
+    def test_no_device_infos_for_a_group_with_the_id_of_a_device(self):
+        # Group 0000 exists (IKEA remotes), and 0000 is the coordinator
+        for group_id in ("0000", "0001"):
+            with self.subTest(group_id=group_id):
+                context = lm.loggingBuildContext(
+                    _make_log({group_id: {"Model": "TS0041"}}), "MainThread 1040", "Groups", "unknown group",
+                    group_id, {"Error code": "GRP0101", "GroupId": group_id})
+                self.assertNotIn("DeviceInfos", context)
+                self.assertEqual(context["nwkid"], group_id)
+                self.assertEqual(context["context"]["GroupId"], group_id)
+
+    def test_device_infos_of_a_device_whose_error_names_a_group(self):
+        context = lm.loggingBuildContext(
+            _make_log({"abcd": {"Model": "TS0041"}}), "MainThread 1040", "Groups", "failed",
+            "abcd", {"GroupId": "0001"})
+        self.assertEqual(context["DeviceInfos"], {"Model": "TS0041"})
+
     def test_caller_context_is_sanitized(self):
         obj = _make_log()
 

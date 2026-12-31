@@ -7,6 +7,7 @@ These hold on the previous _send_and_retry as well: its loop never sent a second
 """
 
 import asyncio
+import enum
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -37,6 +38,7 @@ def make_transport():
     transport.pluginconf.pluginConf = {"DelayAfterCommandSent": 0}
     transport._radio_down_requests = 0
     transport._currently_not_reachable = []
+    transport._last_send_failure = {}
     transport.statistics = SimpleNamespace(_ackKO=0, _reTx=0, _TOdata=0, _APSAck=0, _APSNck=0)
     return transport
 
@@ -106,3 +108,19 @@ def test_failure_before_the_send():
 ])
 def test_priority(cluster, priority):
     assert send(cluster=cluster)[3] == [priority]
+
+
+class RadioStatus(enum.IntEnum):
+    """As the status zigpy-znp and bellows put in a DeliveryError."""
+    NWK_NO_ROUTE = 205
+
+
+@pytest.mark.parametrize("outcome, reason", [
+    (DELIVERY_ERROR("Failed to send request", RadioStatus.NWK_NO_ROUTE), "NWK_NO_ROUTE"),
+    (DELIVERY_ERROR("Coordinator is not connected"), "Coordinator is not connected"),
+    (asyncio.TimeoutError(), "timeout"),
+    (NcpFailure(), "NcpFailure"),
+])
+def test_reason_of_a_failed_send_is_kept_for_the_log(outcome, reason):
+    transport = send(outcome)[-1]
+    assert list(transport._last_send_failure.values()) == [reason]

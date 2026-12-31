@@ -59,7 +59,7 @@ from Modules.thermostats import (thermostat_cool_setpoint, thermostat_Mode,
                                  thermostat_Setpoint,
                                  thermostat_unoccupied_heat_setpoint)
 from Modules.tools import (get_device_config_param,
-                           get_deviceconf_parameter_value)
+                           get_deviceconf_parameter_value, str_round)
 from Modules.tuya import (tuya_curtain_lvl, tuya_curtain_openclose,
                           tuya_dimmer_dimmer, tuya_dimmer_onoff,
                           tuya_energy_onoff, tuya_garage_door_action,
@@ -186,13 +186,13 @@ def domoticz_command(self, Devices, DeviceID, Unit, Nwkid, Command, Level, Color
     ClusterTypeList = retrieve_widget_type_list(self, Devices, DeviceID, Nwkid, Unit)
     
     if not ClusterTypeList or len(ClusterTypeList) != 1:
-        self.log.logging("Command", "Error", f"Unexpected ClusterTypeList: {ClusterTypeList} for Nwkid: {Nwkid}")
+        self.log.logging("Command", "Error", f"Unexpected ClusterTypeList: {ClusterTypeList} for Nwkid: {Nwkid}", Nwkid)
         return
 
     EPout, DeviceTypeWidgetId, DeviceType = ClusterTypeList[0]
 
     if self.ListOfDevices.get(Nwkid, {}).get("Health") == "Disabled":
-        self.log.logging("Command", "Error", f"Attempted action on a disabled device: {widget_name}/{Nwkid}")
+        self.log.logging("Command", "Error", f"Attempted action on a disabled device: {widget_name}/{Nwkid}", Nwkid)
         return
 
     # A device recorded as gone is not in zigpy's device table (Modules/zigpy_preload.py),
@@ -251,7 +251,7 @@ def handle_command_stop(self,Devices, DeviceID, Unit, Nwkid, EPout, DeviceType, 
         profalux_stop(self, Nwkid)
 
     elif model_name in ( "TS0601-_TZE200_nklqjk62", ):
-        self.log.logging("Command", "Debug", "handle_command_stop : Off for Tuya Garage Door %s" % Nwkid)
+        self.log.logging("Command", "Debug", "handle_command_stop : Off for Tuya Garage Door %s" % Nwkid, Nwkid)
         tuya_garage_door_action( self, Nwkid, "02")
         update_domoticz_widget(self, Devices, DeviceID, Unit, 0, "Off", BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev)
 
@@ -291,44 +291,44 @@ def handle_command_off(self,Devices, DeviceID, Unit, Level, Nwkid, EPout, Device
     self.log.logging("Command", "Debug", f"handle_command_off : Off for Device: {Nwkid} EPout: {EPout} Unit: {Unit} DeviceType: {DeviceType} modelName: {model_name} TS0601_DP: {is_tst0601_data_points_defined}", Nwkid)
 
     if model_name in ( "TS0601-switch", "TS0601-2Gangs-switch", "TS0601-2Gangs-switch", ):
-        self.log.logging("Command", "Debug", "handle_command_off : Off for Tuya Switches Gang/EPout: %s" % EPout)
+        self.log.logging("Command", "Debug", "handle_command_off : Off for Tuya Switches Gang/EPout: %s" % EPout, Nwkid)
         tuya_switch_command(self, Nwkid, "00", gang=int(EPout, 16))
         update_domoticz_widget(self, Devices, DeviceID, Unit, 0, "Off", BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev)
         return
     
     if model_name in ( "TS0601-_TZE200_nklqjk62", ):
-        self.log.logging("Command", "Debug", "handle_command_off : Off for Tuya Garage Door %s" % Nwkid)
+        self.log.logging("Command", "Debug", "handle_command_off : Off for Tuya Garage Door %s" % Nwkid, Nwkid)
         tuya_garage_door_action( self, Nwkid, "00")
         update_domoticz_widget(self, Devices, DeviceID, Unit, 0, "Off", BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev)
         return
 
     if model_name == "TS0601-Parkside-Watering-Timer":
-        self.log.logging("Command", "Debug", "handle_command_off : On for Tuya ParkSide Water Time")
+        self.log.logging("Command", "Debug", "handle_command_off : On for Tuya ParkSide Water Time", Nwkid)
         if self.ListOfDevices[Nwkid].get("Param", {}).get("TimerMode"):
-            self.log.logging("Command", "Debug", "handle_command_off : Off for Tuya ParkSide Water Time - Timer Mode")
+            self.log.logging("Command", "Debug", "handle_command_off : Off for Tuya ParkSide Water Time - Timer Mode", Nwkid)
             tuya_watertimer_command(self, Nwkid, "00", gang=int(EPout, 16))
         else:
-            self.log.logging("Command", "Debug", "handle_command_off : Off for Tuya ParkSide Water Time - OnOff Mode")
+            self.log.logging("Command", "Debug", "handle_command_off : Off for Tuya ParkSide Water Time - OnOff Mode", Nwkid)
             actuator_off(self, Nwkid, EPout, "Light")
         update_domoticz_widget(self, Devices, DeviceID, Unit, 0, "Off", BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev)
         return
 
     if DeviceType == "SwitchCalibration" and model_name == "TS0601-Moes-Curtain":
         # Switch Off Calibration
-        self.log.logging("Command", "Status", "mgtCommand : Switch Off Child Lock %s/%s" % (Nwkid,EPout))
+        self.log.logging("Command", "Status", "mgtCommand : Switch Off Child Lock %s/%s" % (Nwkid,EPout), Nwkid)
         update_domoticz_widget(self, Devices, DeviceID, Unit, 0, "Off", BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev)
         ts0601_curtain_accurate_calibration_cmd( self, Nwkid, EPout, 0x03, mode=1)
         return
 
     if DeviceType == "LearningIRCode" and model_name == "TS1201-ircode":
-        self.log.logging("Command", "Debug", "handle_command_off : Off for Tuya Learning IR Code")
+        self.log.logging("Command", "Debug", "handle_command_off : Off for Tuya Learning IR Code", Nwkid)
         zosung_e004_learn_mode(self, Nwkid, EPout, "Off")
         update_domoticz_widget(self, Devices, DeviceID, Unit, 0, "Off", BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev)
         return
 
     if DeviceType == "KeypadLockout" and is_tst0601_data_points_defined:
         # Switch ChildLock
-        self.log.logging("Command", "Status", "mgtCommand : Switch Off KeypadLockout on %s/%s" % (Nwkid,EPout))
+        self.log.logging("Command", "Status", "mgtCommand : Switch Off KeypadLockout on %s/%s" % (Nwkid,EPout), Nwkid)
         update_domoticz_widget(self, Devices, DeviceID, Unit, 0, "Off", BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev)
         ts0601_actuator(self, Nwkid, "KeypadLockout", 0)
         return
@@ -515,7 +515,7 @@ def handle_command_off(self,Devices, DeviceID, Unit, Level, Nwkid, EPout, Device
         update_domoticz_widget(self, Devices, DeviceID, Unit, 0, "Off", BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev)
 
     elif DeviceType == "ShutterCalibration":
-        self.log.logging("Command", "Debug", "handle_command_off : Disable Window Cover Calibration")
+        self.log.logging("Command", "Debug", "handle_command_off : Disable Window Cover Calibration", Nwkid)
         tuya_window_cover_calibration_mode(self, Nwkid, EPout, "00")
 
     elif (
@@ -558,7 +558,7 @@ def _off_command_default(self, Nwkid, EPout, profalux, model_name):
         if effect is None:
             effect = "0000"
 
-        self.log.logging("Command", "Debug", f"mgtCommand : {Nwkid} fading Off effect: {effect}")
+        self.log.logging("Command", "Debug", f"mgtCommand : {Nwkid} fading Off effect: {effect}", Nwkid)
 
         actuator_off(self, Nwkid, EPout, "Light", effect)
     else:
@@ -580,27 +580,27 @@ def handle_command_on(self,Devices, DeviceID, Unit, Level, Nwkid, EPout, DeviceT
     self.log.logging( "Command", "Debug", f"mgtCommand : On for Device: {Nwkid} EPout: {EPout} Unit: {Unit} DeviceType: {DeviceType} ModelName: {model_name} TS0601_DP: {is_tst0601_data_points_defined}", Nwkid, )
 
     if model_name in ( "TS0601-switch", "TS0601-2Gangs-switch", "TS0601-2Gangs-switch", ):
-        self.log.logging("Command", "Debug", "mgtCommand : On for Tuya Switches Gang/EPout: %s" % EPout)
+        self.log.logging("Command", "Debug", "mgtCommand : On for Tuya Switches Gang/EPout: %s" % EPout, Nwkid)
         tuya_switch_command(self, Nwkid, "01", gang=int(EPout, 16))
         update_domoticz_widget(self, Devices, DeviceID, Unit, 1, "On", BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev)
         return
 
     if DeviceType == "SwitchCalibration" and model_name == "TS0601-Moes-Curtain":
         # Switch On calibration
-        self.log.logging("Command", "Status", "mgtCommand : Switch ON Calibration on %s/%s" % (Nwkid,EPout))
+        self.log.logging("Command", "Status", "mgtCommand : Switch ON Calibration on %s/%s" % (Nwkid,EPout), Nwkid)
         update_domoticz_widget(self, Devices, DeviceID, Unit, 1, "On", BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev)
         ts0601_curtain_accurate_calibration_cmd( self, Nwkid, EPout, 0x03, mode=0)
         return
 
     if DeviceType == "KeypadLockout" and is_tst0601_data_points_defined:
         # Switch ChildLock
-        self.log.logging("Command", "Status", "mgtCommand : Switch On ChildLock  %s/%s" % (Nwkid,EPout))
+        self.log.logging("Command", "Status", "mgtCommand : Switch On ChildLock  %s/%s" % (Nwkid,EPout), Nwkid)
         update_domoticz_widget(self, Devices, DeviceID, Unit, 1, "On", BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev)
         ts0601_actuator(self, Nwkid, "KeypadLockout", 1)
         return
 
     if DeviceType == "LearningIRCode" and model_name == "TS1201-ircode":
-        self.log.logging("Command", "Debug", "handle_command_on : On for Tuya Learning IR Code")
+        self.log.logging("Command", "Debug", "handle_command_on : On for Tuya Learning IR Code", Nwkid)
         zosung_e004_learn_mode(self, Nwkid, EPout, "On")
         update_domoticz_widget(self, Devices, DeviceID, Unit, 1, "On", BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev)
         return
@@ -626,18 +626,18 @@ def handle_command_on(self,Devices, DeviceID, Unit, Level, Nwkid, EPout, DeviceT
         return
 
     if model_name in ("TS0601-_TZE200_nklqjk62", ):
-        self.log.logging("Command", "Debug", "handle_command_on : On for Tuya Garage Door %s" % Nwkid)
+        self.log.logging("Command", "Debug", "handle_command_on : On for Tuya Garage Door %s" % Nwkid, Nwkid)
         tuya_garage_door_action( self, Nwkid, "01")
         update_domoticz_widget(self, Devices, DeviceID, Unit, 1, "On", BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev)
         return
 
     if model_name == "TS0601-Parkside-Watering-Timer":
-        self.log.logging("Command", "Debug", "handle_command_on : On for Tuya ParkSide Water Time")
+        self.log.logging("Command", "Debug", "handle_command_on : On for Tuya ParkSide Water Time", Nwkid)
         if self.ListOfDevices[Nwkid].get("Param", {}).get("TimerMode"):
-            self.log.logging("Command", "Debug", "handle_command_on : On for Tuya ParkSide Water Time - Timer Mode")
+            self.log.logging("Command", "Debug", "handle_command_on : On for Tuya ParkSide Water Time - Timer Mode", Nwkid)
             tuya_watertimer_command(self, Nwkid, "01", gang=int(EPout, 16))
         else:
-            self.log.logging("Command", "Debug", "handle_command_on : On for Tuya ParkSide Water Time - OnOff Mode")
+            self.log.logging("Command", "Debug", "handle_command_on : On for Tuya ParkSide Water Time - OnOff Mode", Nwkid)
             actuator_on(self, Nwkid, EPout, "Light")
 
     if model_name in ("TS0601-Energy",):
@@ -731,7 +731,7 @@ def handle_command_on(self,Devices, DeviceID, Unit, Level, Nwkid, EPout, DeviceT
         update_domoticz_widget(self, Devices, DeviceID, Unit, 1, "On", BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev)
 
     elif DeviceType == "ShutterCalibration":
-        self.log.logging("Command", "Debug", "mgtCommand : Enable Window Cover Calibration")
+        self.log.logging("Command", "Debug", "mgtCommand : Enable Window Cover Calibration", Nwkid)
         tuya_window_cover_calibration_mode(self, Nwkid, EPout, "01")
 
     elif (
@@ -771,16 +771,16 @@ def handle_command_on(self,Devices, DeviceID, Unit, Level, Nwkid, EPout, DeviceT
             
         elif is_dimmable_light(self, Devices, DeviceID, Unit):
             percentage_level = int(( (previous_level * 100 )/ 255))
-            self.log.logging( "Command", "Debug", "handle_command_on : Previous Level was %s" %previous_level)
+            self.log.logging( "Command", "Debug", "handle_command_on : Previous Level was %s" %previous_level, Nwkid)
             update_domoticz_widget(self, Devices, DeviceID, Unit, 1, str(percentage_level), BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev)
             
         else:
             percentage_level = int(( (previous_level * 100 )/ 255))
-            self.log.logging( "Command", "Debug", "handle_command_on : Previous Level was %s" %(previous_level,))
+            self.log.logging( "Command", "Debug", "handle_command_on : Previous Level was %s" %(previous_level,), Nwkid)
             update_domoticz_widget(self, Devices, DeviceID, Unit, 2, str(percentage_level), BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev)
             
     # Let's force a refresh of Attribute in the next Heartbeat
-    self.log.logging( "Command", "Debug", "handle_command_on : request_read_device_status()")
+    self.log.logging( "Command", "Debug", "handle_command_on : request_read_device_status()", Nwkid)
     request_read_device_status(self, Nwkid)
 
 
@@ -793,16 +793,16 @@ def handle_command_setlevel(self,Devices, DeviceID, Unit, Level, Nwkid, EPout, D
     self.log.logging( "Command", "Debug", f"handle_command_setlevel : Set Level for Device: {Nwkid} EPout: {EPout} Unit: {Unit} DeviceType: {DeviceType} Level: {Level} TS0601_DP: {is_tst0601_data_points_defined}", Nwkid, )
 
     if DeviceType == "SendIRcode":
-        self.log.logging("Command", "Debug", "handle_command_setlevel : Set Level for Send IR Code: %s" % Nwkid)
+        self.log.logging("Command", "Debug", "handle_command_setlevel : Set Level for Send IR Code: %s" % Nwkid, Nwkid)
         ir_code_list = get_device_config_param(self, Nwkid, "IRCode")
         if not ir_code_list:
-            self.log.logging("Command", "Error", "handle_command_setlevel : No IR Code defined for Device: %s" % Nwkid)
+            self.log.logging("Command", "Error", "handle_command_setlevel : No IR Code defined for Device: %s" % Nwkid, Nwkid)
             return
         ir_code = ir_code_list.get(str(Level))
         if not ir_code or ir_code == 'b64 learned IR code in base64':
-            self.log.logging("Command", "Error", "handle_command_setlevel : No IR Code defined for Level %s for Device: %s" % (Level, Nwkid))
+            self.log.logging("Command", "Error", "handle_command_setlevel : No IR Code defined for Level %s for Device: %s" % (Level, Nwkid), Nwkid)
             return
-        self.log.logging("Command", "Debug", "handle_command_setlevel : Send IR Code for Level %s for Device: %s ir_code: %s" % (Level, Nwkid, ir_code))
+        self.log.logging("Command", "Debug", "handle_command_setlevel : Send IR Code for Level %s for Device: %s ir_code: %s" % (Level, Nwkid, ir_code), Nwkid)
         zosung_ed00_send_ir_code(self, Nwkid, EPout, ir_code)
         update_domoticz_widget(self, Devices, DeviceID, Unit, int(Level) // 10, Level, BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev )
         return
@@ -1228,7 +1228,7 @@ def _set_level_hact_mode(self, Devices, DeviceID, Unit, Nwkid, EPout, Level, Bat
         schneider_wiser_data["HACT Mode"] = hact_mode
         schneider_hact_heater_type(self, Nwkid, hact_mode)
     else:
-        self.log.logging("Command", "Error", f"Unknown mode {Level} for HACTMODE for device {Nwkid}")
+        self.log.logging("Command", "Error", f"Unknown mode {Level} for HACTMODE for device {Nwkid}", Nwkid)
 
     # Let's force a refresh of Attribute in the next Heartbeat
     request_read_device_status(self, Nwkid)
@@ -1266,11 +1266,12 @@ def _set_level_setpoint(self, Devices, DeviceID, Unit, Nwkid, EPout, model_name,
     # Set the thermostat setpoint
     thermostat_Setpoint(self, Nwkid, thermostat_value)
 
-    # Normalize the Level value to 2 decimal places
-    normalized_level = round(float(Level), 2)
+    # Same text as when the device reports it (domoMaj: 2 decimals), so its readback
+    # does not update the widget a second time ("22.5" then "22.50").
+    normalized_level = str_round(float(Level), 2)
 
     # Update the Domoticz widget
-    update_domoticz_widget( self, Devices, DeviceID, Unit, 0, str(normalized_level), BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev )
+    update_domoticz_widget( self, Devices, DeviceID, Unit, 0, normalized_level, BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev )
 
     # Request a refresh of the attribute in the next Heartbeat
     if get_deviceconf_parameter_value(self, model_name, "READ_ATTRIBUTE_AFTER_COMMAND", return_default=True):
@@ -1288,11 +1289,12 @@ def _set_level_unoccupied_heating_setpoint(self, Devices, DeviceID, Unit, Nwkid,
     # Set the thermostat setpoint
     thermostat_unoccupied_heat_setpoint(self, Nwkid, unoccupied_heating_setpoint)
 
-    # Normalize the Level value to 2 decimal places
-    normalized_level = round(float(Level), 2)
+    # Same text as when the device reports it (domoMaj: 2 decimals), so its readback
+    # does not update the widget a second time ("22.5" then "22.50").
+    normalized_level = str_round(float(Level), 2)
 
     # Update the Domoticz widget
-    update_domoticz_widget( self, Devices, DeviceID, Unit, 0, str(normalized_level), BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev )
+    update_domoticz_widget( self, Devices, DeviceID, Unit, 0, normalized_level, BatteryLevel, SignalLevel, ForceUpdate_=forceUpdateDev )
 
     # Request a refresh of the attribute in the next Heartbeat
     if get_deviceconf_parameter_value(self, model_name, "READ_ATTRIBUTE_AFTER_COMMAND", return_default=True):
@@ -1416,7 +1418,7 @@ def handle_alarm_command(self, Nwkid, EPout, Level):
         else:
             action(Nwkid, EPout)
     else:
-        self.log.logging("Command", "Error", "Invalid alarm level: %s" % Level)
+        self.log.logging("Command", "Error", "Invalid alarm level: %s" % Level, Nwkid)
 
   
 def _set_level_tuya_siren(self, Nwkid, EPout, Level):
@@ -1431,16 +1433,16 @@ def _set_level_tuya_siren(self, Nwkid, EPout, Level):
     if params:
         tuya_siren_alarm(self, Nwkid, *params)
     else:
-        self.log.logging("Command", "Error", "Invalid level for tuya siren: %s" % Level)
+        self.log.logging("Command", "Error", "Invalid level for tuya siren: %s" % Level, Nwkid)
     
 
 def _set_level_device_toggle(self, Nwkid, EPout, Level):
-    self.log.logging("Command", "Debug", "Toggle switch - value: %s" % Level)
+    self.log.logging("Command", "Debug", "Toggle switch - value: %s" % Level, Nwkid)
     if Level in (10, 20, 30):
         command = {10: "Off", 20: "On", 30: "Toggle"}[Level]
         actuators(self, Nwkid, EPout, command, "Switch")
     else:
-        self.log.logging("Command", "Error", "Invalid level for device toggle: %s" % Level)
+        self.log.logging("Command", "Error", "Invalid level for device toggle: %s" % Level, Nwkid)
 
   
 def handle_command_setcolor(self,Devices, DeviceID, Unit, Level, Color, Nwkid, EPout, DeviceType, BatteryLevel, SignalLevel, forceUpdateDev):    
