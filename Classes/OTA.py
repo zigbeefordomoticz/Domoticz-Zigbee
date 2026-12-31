@@ -72,6 +72,7 @@ import time
 import urllib.error
 import urllib.request
 from collections import deque
+from collections.abc import Mapping
 from datetime import datetime
 from os import listdir
 from os.path import exists, isfile, join
@@ -848,10 +849,13 @@ class OTAManagement(object):
             drop_unserved_request(self, request, currentVersion, hardware_version if hardware_refused else None)
 
         elif "checkFirmwareAgainstZigbeeOTARepository" in self.pluginconf.pluginConf and self.pluginconf.pluginConf["checkFirmwareAgainstZigbeeOTARepository"]:
-            if (manufcode, imagetype, currentVersion) not in self.zigbee_ota_found_in_index:
-                _ota_available = check_ota_availability_from_index( self, manufcode, imagetype, currentVersion )
-                if _ota_available:
-                    self.zigbee_ota_found_in_index.append( ( manufcode, imagetype, currentVersion)  )
+            forget_firmware_of_another_device(self, srcnwkid, manufcode, imagetype, currentVersion, hardware_version)
+            _ota_available = check_ota_availability_from_index( self, srcnwkid, manufcode, imagetype, currentVersion, hardware_version )
+            if _ota_available:
+                # Reported once per firmware file: devices with the same image type may need different files
+                found = (manufcode, imagetype, currentVersion, _ota_available["url"])
+                if found not in self.zigbee_ota_found_in_index:
+                    self.zigbee_ota_found_in_index.append(found)
                     notify_ota_firmware_available(self, srcnwkid, manufcode, imagetype, currentVersion, _ota_available )
 
         # No Image available.
@@ -2647,15 +2651,86 @@ def convert_ikea_format_to_list(zigbee_ikea_index):
     ]
 
 
-def check_ota_availability_from_index( self, manufcode, imagetype, fileversion ):
+def reported_model_names(self, nwkid):
+    """The model names the device may have reported. "Model" is the name of its configuration, which can
+    differ (TS0601-eTRV7 for TS0601): the Basic cluster attribute 0x0005 and the "Identifier" list
+    ([model name, manufacturer name] pairs) of the configuration give the reported one."""
+    device = self.ListOfDevices.get(nwkid, {})
+    model = device.get("Model")
+    names = [model]
+    for endpoint in device.get("Ep", {}).values():
+        basic_cluster = endpoint.get("0000") if isinstance(endpoint, Mapping) else None
+        if isinstance(basic_cluster, Mapping):
+            names.append(basic_cluster.get("0005"))
+    if isinstance(model, str):
+        manufacturer_name = device.get("Manufacturer Name")
+        names.extend(
+            identifier[0] for identifier in self.DeviceConf.get(model, {}).get("Identifier", [])
+            if len(identifier) > 1 and identifier[1] == manufacturer_name
+        )
+    # An unknown name may be stored as {}
+    return {name for name in names if isinstance(name, str) and name}
+
+
+def index_entry_suits_device(self, nwkid, entry, fileversion, hardware_version=None):
+    """False when the online index restricts this firmware to other devices.
+
+    The manufacturer code and image type do not always tell products apart: Tuya uses 0x1141 / 0xD3A3
+    for dimmers, plugs, breakers... The index then names the manufacturerName(s) or the modelId the file
+    is for. It may also limit the current file version and the hardware version. A device whose name is
+    not known does not get a restricted file; one that does not send its hardware version is not refused.
+    """
+    manufacturer_names = entry.get("manufacturerName")
+    if manufacturer_names and self.ListOfDevices.get(nwkid, {}).get("Manufacturer Name") not in manufacturer_names:
+        return False
+
+    model = entry.get("modelId")
+    if model and model not in reported_model_names(self, nwkid):
+        return False
+
+    return (
+        _within(fileversion, entry.get("minFileVersion"), entry.get("maxFileVersion"))
+        and _within(hardware_version, entry.get("hardwareVersionMin"), entry.get("hardwareVersionMax"))
+    )
+
+
+def _within(value, minimum, maximum):
+    """True when value is in the inclusive range; a missing value or limit does not restrict."""
+    if value is None:
+        return True
+    return (minimum is None or value >= minimum) and (maximum is None or value <= maximum)
+
+
+def forget_firmware_of_another_device(self, nwkid, manufcode, imagetype, fileversion, hardware_version=None):
+    """Remove the firmware recorded in OTAUpdate when the index says it is not for this device: older
+    plugins recorded it from the manufacturer code and image type only. A record whose url is not in
+    the index is kept: the index may not have been loaded."""
+    ota_update = self.ListOfDevices.get(nwkid, {}).get("OTAUpdate", {})
+    recorded = ota_update.get(str(imagetype))
+    if not recorded or not self.zigbee_ota_index:
+        return
+
+    entries = [
+        entry for entry in self.zigbee_ota_index
+        if entry["url"] == recorded.get("url") and (entry["manufacturerCode"], entry["imageType"]) == (manufcode, imagetype)
+    ]
+    if entries and not any(index_entry_suits_device(self, nwkid, entry, fileversion, hardware_version) for entry in entries):
+        logging(self, "Log", "Firmware %s is not for device %s [%s]: no longer proposed" % (
+            recorded.get("url"), get_device_nickname(self, NwkId=nwkid), nwkid), nwkid)
+        del ota_update[str(imagetype)]
+
+
+def check_ota_availability_from_index( self, nwkid, manufcode, imagetype, fileversion, hardware_version=None ):
+    """The newest firmware of the online index for this device: {} if there is none, None without an index."""
     if self.zigbee_ota_index is None:
         return None
     logging(self, "Debug", "check_ota_availability_from_index: Index Size: %s Searching ImageType: 0x%04x (%s) Version: 0x%08x (%s) ManufCode: 0x%04x (%s)" %(
-        len(self.zigbee_ota_index), imagetype, imagetype, fileversion, fileversion, manufcode, manufcode,))
+        len(self.zigbee_ota_index), imagetype, imagetype, fileversion, fileversion, manufcode, manufcode,), nwkid)
 
     newer_images = [
         _image for _image in self.zigbee_ota_index
         if _image["manufacturerCode"] == manufcode and _image["imageType"] == imagetype and _image["fileVersion"] > fileversion
+        and index_entry_suits_device(self, nwkid, _image, fileversion, hardware_version)
     ]
     # Report the newest one: the index can list several versions of an image
     return max(newer_images, key=lambda _image: _image["fileVersion"]) if newer_images else {}

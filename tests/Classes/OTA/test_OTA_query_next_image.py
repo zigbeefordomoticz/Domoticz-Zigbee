@@ -232,7 +232,25 @@ def test_online_index_hit_is_reported_once(ota, radio):
     assert ota.ListOfDevices[DEVICE_NWKID]["OTAUpdate"] == {
         str(0x2203): {"currentversion": str(0x01000000), "newestversion": str(0x02000000), "url": "https://example.invalid/bulb.ota"}
     }
-    assert ota.zigbee_ota_found_in_index == [(0x117C, 0x2203, 0x01000000)]
+    assert ota.zigbee_ota_found_in_index == [(0x117C, 0x2203, 0x01000000, "https://example.invalid/bulb.ota")]
+
+
+def test_online_index_proposes_each_device_its_own_file(ota, radio, add_device):
+    """Issue #2436: two products with the same image type and version, one file each."""
+    ota.pluginconf.pluginConf["checkFirmwareAgainstZigbeeOTARepository"] = True
+    ota.zigbee_ota_index = [
+        {"manufacturerCode": 0x117C, "imageType": 0x2203, "fileVersion": 0x02000000, "url": "dimmer", "manufacturerName": ["A"]},
+        {"manufacturerCode": 0x117C, "imageType": 0x2203, "fileVersion": 0x03000000, "url": "plug", "manufacturerName": ["B"]},
+    ]
+    add_device("5678", "00124b0000005678")
+    ota.ListOfDevices[DEVICE_NWKID]["Manufacturer Name"] = "A"
+    ota.ListOfDevices["5678"]["Manufacturer Name"] = "B"
+
+    _query(ota, version=0x01000000)
+    _query(ota, version=0x01000000, nwkid="5678")
+
+    assert ota.ListOfDevices[DEVICE_NWKID]["OTAUpdate"][str(0x2203)]["url"] == "dimmer"
+    assert ota.ListOfDevices["5678"]["OTAUpdate"][str(0x2203)]["url"] == "plug"
 
 
 @pytest.mark.parametrize("hw_version", [0x0200, 0x0250, 0x0300, None])
