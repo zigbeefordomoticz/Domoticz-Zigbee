@@ -53,20 +53,112 @@ def test_convert_sonoff_format(ota_module):
 def test_lookup_without_an_index(ota_module, ota):
     ota.zigbee_ota_index = None
 
-    assert ota_module.check_ota_availability_from_index(ota, 0x117C, 0x2203, 0x01000000) is None
+    assert ota_module.check_ota_availability_from_index(ota, DEVICE_NWKID, 0x117C, 0x2203, 0x01000000) is None
 
 
 def test_lookup_returns_a_newer_matching_image_only(ota_module, ota):
     ota.zigbee_ota_index = [_entry(0x00FF0000), _entry(0x02000000, image_type=0x4204), _entry(0x02000000, manuf_code=0x100B), _entry(0x02000000)]
 
-    assert ota_module.check_ota_availability_from_index(ota, 0x117C, 0x2203, 0x01000000) == _entry(0x02000000)
-    assert ota_module.check_ota_availability_from_index(ota, 0x117C, 0x2203, 0x02000000) == {}
+    assert ota_module.check_ota_availability_from_index(ota, DEVICE_NWKID, 0x117C, 0x2203, 0x01000000) == _entry(0x02000000)
+    assert ota_module.check_ota_availability_from_index(ota, DEVICE_NWKID, 0x117C, 0x2203, 0x02000000) == {}
 
 
 def test_lookup_reports_the_newest_version(ota_module, ota):
     ota.zigbee_ota_index = [_entry(0x02000000), _entry(0x03000000)]
 
-    assert ota_module.check_ota_availability_from_index(ota, 0x117C, 0x2203, 0x01000000)["fileVersion"] == 0x03000000
+    assert ota_module.check_ota_availability_from_index(ota, DEVICE_NWKID, 0x117C, 0x2203, 0x01000000)["fileVersion"] == 0x03000000
+
+
+# ─── restrictions of the index (issue #2436) ──────────────────────────────────
+
+TUYA = (0x1141, 0xD3A3)   # one image type for unrelated Tuya products
+
+
+def _tuya(version, **restrictions):
+    return {**_entry(version, image_type=TUYA[1], manuf_code=TUYA[0]), **restrictions}
+
+
+def _identify(ota, manufacturer_name, model):
+    ota.ListOfDevices[DEVICE_NWKID].update({"Manufacturer Name": manufacturer_name, "Model": model})
+
+
+def test_lookup_honours_the_manufacturer_name(ota_module, ota):
+    dimmer = _tuya(70, manufacturerName=["_TZ3210_ngqk6jia"])
+    ota.zigbee_ota_index = [dimmer, _tuya(192, manufacturerName=["_TZ3008_ufv0gpfo", "_TZ3000_ufv0gpfo"])]
+
+    _identify(ota, "_TZ3210_ngqk6jia", "TS110E")
+    assert ota_module.check_ota_availability_from_index(ota, DEVICE_NWKID, *TUYA, 65) == dimmer
+
+    _identify(ota, "_TZ3000_other", "TS011F")
+    assert ota_module.check_ota_availability_from_index(ota, DEVICE_NWKID, *TUYA, 65) == {}
+
+
+@pytest.mark.parametrize("name", [None, {}, ""])
+def test_a_restricted_file_is_not_for_a_device_without_a_name(ota_module, ota, name):
+    ota.zigbee_ota_index = [_tuya(70, manufacturerName=["_TZ3210_ngqk6jia"]), _tuya(71, modelId="TS110E")]
+    _identify(ota, name, name)
+
+    assert ota_module.check_ota_availability_from_index(ota, DEVICE_NWKID, *TUYA, 65) == {}
+
+
+def test_lookup_honours_the_model(ota_module, ota):
+    ota.zigbee_ota_index = [_entry(2, 0x0101, 0x115F) | {"modelId": "lumi.plug"}, _entry(3, 0x0101, 0x115F) | {"modelId": "lumi.curtain"}]
+    _identify(ota, "LUMI", "lumi.plug")
+
+    assert ota_module.check_ota_availability_from_index(ota, DEVICE_NWKID, 0x115F, 0x0101, 1)["modelId"] == "lumi.plug"
+
+
+def test_the_model_is_the_reported_one_not_the_configuration_name(ota_module, ota):
+    ota.zigbee_ota_index = [_tuya(77, manufacturerName=["_TZE200_a"], modelId="TS0601")]
+    _identify(ota, "_TZE200_a", "TS0601-eTRV7")
+    lookup = ota_module.check_ota_availability_from_index
+    assert lookup(ota, DEVICE_NWKID, *TUYA, 65) == {}
+
+    # From the Identifier list of the configuration, for this manufacturer name
+    ota.DeviceConf["TS0601-eTRV7"] = {"Identifier": [["TS0601", "_TZE200_a"], ["TS130F", "_TZE200_b"]]}
+    assert ota_module.reported_model_names(ota, DEVICE_NWKID) == {"TS0601-eTRV7", "TS0601"}
+    assert lookup(ota, DEVICE_NWKID, *TUYA, 65)["fileVersion"] == 77
+
+    # From the Basic cluster
+    ota.DeviceConf.clear()
+    ota.ListOfDevices[DEVICE_NWKID]["Ep"]["01"] = {"0000": {"0005": "TS0601"}}
+    assert lookup(ota, DEVICE_NWKID, *TUYA, 65)["fileVersion"] == 77
+
+
+@pytest.mark.parametrize("current, found", [(39, False), (40, True), (50, True), (51, False)])
+def test_lookup_honours_the_current_version_limits(ota_module, ota, current, found):
+    ota.zigbee_ota_index = [_entry(63) | {"minFileVersion": 40, "maxFileVersion": 50}]
+
+    assert bool(ota_module.check_ota_availability_from_index(ota, DEVICE_NWKID, 0x117C, 0x2203, current)) is found
+
+
+@pytest.mark.parametrize("hardware_version, found", [(0, False), (1, True), (4, True), (5, False), (None, True)])
+def test_lookup_honours_the_hardware_version_limits(ota_module, ota, hardware_version, found):
+    ota.zigbee_ota_index = [_entry(63) | {"hardwareVersionMin": 1, "hardwareVersionMax": 4}]
+
+    assert bool(ota_module.check_ota_availability_from_index(ota, DEVICE_NWKID, 0x117C, 0x2203, 1, hardware_version)) is found
+
+
+def test_a_firmware_recorded_for_the_wrong_device_is_forgotten(ota_module, ota):
+    """OTAUpdate is kept over a restart: a wrong proposal of an older plugin must not stay in the WebUI."""
+    plug = _tuya(192, manufacturerName=["_TZ3000_ufv0gpfo"])
+    device = ota.ListOfDevices[DEVICE_NWKID]
+    device["OTAUpdate"] = {str(TUYA[1]): {"currentversion": "65", "newestversion": "192", "url": plug["url"]}, "1": {"url": "other"}}
+
+    _identify(ota, "_TZ3000_ufv0gpfo", "TS011F")
+    ota.zigbee_ota_index = [plug]
+    ota_module.forget_firmware_of_another_device(ota, DEVICE_NWKID, *TUYA, 65)
+    assert str(TUYA[1]) in device["OTAUpdate"]
+
+    _identify(ota, "_TZ3210_ngqk6jia", "TS110E")
+    for not_loaded in (None, [], [_entry(5)]):
+        ota.zigbee_ota_index = not_loaded
+        ota_module.forget_firmware_of_another_device(ota, DEVICE_NWKID, *TUYA, 65)
+        assert str(TUYA[1]) in device["OTAUpdate"]
+
+    ota.zigbee_ota_index = [plug]
+    ota_module.forget_firmware_of_another_device(ota, DEVICE_NWKID, *TUYA, 65)
+    assert device["OTAUpdate"] == {"1": {"url": "other"}}
 
 
 def test_notify_records_the_update_on_the_device(ota_module, ota):
