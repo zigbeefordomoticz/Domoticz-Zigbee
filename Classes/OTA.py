@@ -62,6 +62,7 @@ Methods:
 """
 
 import contextlib
+import hashlib
 import json
 import math
 import os
@@ -253,11 +254,23 @@ OTA_CODES = {
     "Salus": {"Folder": "SALUS", "ManufCode": 0x1078, "ManufName": "Computime", "Enabled": True},
     "Schneider": {"Folder": "SCHNEIDER-WISER", "ManufCode": 0x105E, "ManufName": "Schneider Electric", "Enabled": True},
     "SonOff": {"Folder": "SONOFF", "ManufCode": 0x1286, "ManufName": "Sonoff", "Enabled": True},
+    "Tuya": {"Folder": "GENERIC-1141", "ManufCode": 0x1141, "ManufName": "Tuya", "Enabled": True},
     "Xiaomi": {"Folder": "XIAOMI", "ManufCode": 0x115f, "ManufName": "Xiaomi", "Enabled": True},
     "devbis": {"Folder": "XIAOMI", "ManufCode": 0xdb15, "ManufName": "Lumi", "Enabled": True},
     "z03mmc": {"Folder": "XIAOMI", "ManufCode": 0x0084, "ManufName": "Lumi", "Enabled": True},
     "Namron": {"Folder": "NAMRON", "ManufCode": 0x1224, "ManufName": "Namron", "Enabled": True},
 }
+
+
+# Manufacturer codes whose image types do not identify a product: Tuya uses 0xD3A3 for dimmers, plugs,
+# breakers... and the file header does not tell them apart. Every file is kept by the folder scan, and a
+# file is sent only to a device it was picked for in the WebUI: never by autoServeOTA.
+SHARED_IMAGE_TYPE_MANUF_CODES = frozenset({0x1141})
+
+
+def is_shared_image_type(manuf_code):
+    """True when a device asking for an image with this manufacturer code does not say which file it needs."""
+    return manuf_code in SHARED_IMAGE_TYPE_MANUF_CODES
 
 
 def ota_brand_folders(ota_code_entry):
@@ -313,7 +326,11 @@ def wiser_legacy_files_of_model(model):
 def firmware_file_suits_device(self, nwkid, file_name, image):
     """False when this firmware file must never go to this device because of its model:
     a Wiser Heat legacy device (EH-ZB-*) takes only the files of its model, the legacy files go
-    to no other device, and a device whose model is not known yet takes no Schneider file."""
+    to no other device, and a device whose model is not known yet takes no Schneider file.
+    A file of a shared image type (Tuya) that the online index lists for other devices only."""
+    if listed_for_other_devices(self, nwkid, image):
+        return False
+
     model = self.ListOfDevices.get(nwkid, {}).get("Model")
     if not isinstance(model, str) or model in ("", "Unknown"):
         return image["intManufCode"] != WISER_LEGACY_MANUF_CODE and not is_wiser_legacy_file(file_name)
@@ -322,6 +339,17 @@ def firmware_file_suits_device(self, nwkid, file_name, image):
     if legacy_files is None:
         return not is_wiser_legacy_file(file_name)
     return file_name.casefold() in {name.casefold() for name in legacy_files}
+
+
+def listed_for_other_devices(self, nwkid, image):
+    """True when the online index knows this very file (same SHA-512) and names only other devices.
+    False when the file is not in the index, or without an index: there is nothing to check it against."""
+    digest = image.get("Sha512")
+    if digest is None or not self.zigbee_ota_index:
+        return False
+
+    entries = [entry for entry in self.zigbee_ota_index if str(entry.get("sha512", "")).lower() == digest]
+    return bool(entries) and not any(index_entry_names_device(self, nwkid, entry) for entry in entries)
 
 
 def images_in_offer_order(self, nwkid):
@@ -716,6 +744,7 @@ class OTAManagement(object):
     def restapi_firmware_downloaded(self, nwkid, image_type, version):
         """True when a loaded firmware file that this device may get has this image type, in this
         version or a newer one: there is nothing left to download, the update starts from the WebUI.
+        For a shared image type only this version counts: a newer file may be for another product.
 
         image_type, version: as OTAUpdate keeps them (decimal strings, see notify_ota_firmware_available()).
         """
@@ -728,7 +757,8 @@ class OTAManagement(object):
         manuf_code = manufacturer_code_of_image_type(self, nwkid, image_type)
         images = (self.ListOfImages["Brands"][brand][file_name] for brand, file_name in images_in_offer_order(self, nwkid))
         return any(
-            image["intManufCode"] == manuf_code and image["ImageType"] == image_type and image["originalVersion"] >= version
+            image["intManufCode"] == manuf_code and image["ImageType"] == image_type
+            and (image["originalVersion"] == version if is_shared_image_type(manuf_code) else image["originalVersion"] >= version)
             for image in images
         )
 
@@ -940,13 +970,13 @@ def ota_device_name(self, nwkid):
 def new_ota_request(self, nwkid, ep, brand, file_name, force_update=False, auto_serve=False):
     """A queued OTA request for a device, with the image it is served from.
 
-    A forced update offers the image as version + 0x10100000, for this request only.
+    A forced update offers the image as version + 0x10100000 (at most 0xFFFFFFFF), for this request only.
     """
     image = self.ListOfImages["Brands"][brand][file_name]
     image_version = image["originalVersion"]
     if force_update:
         # Increase Application release by + 0x10 and Application Build by +0x10
-        image_version += 0x10100000
+        image_version = min(image_version + 0x10100000, 0xFFFFFFFF)
         logging(
             self,
             "Status",
@@ -1759,6 +1789,7 @@ def is_image_for_query_next_image_request( self, nwkid, manuf_code, image_type, 
     and whose hardware range holds hardware_version (ZCL rev 8 11.13.4.4), the highest version.
     A manufacturer may ship one file per hardware range for an image type (ota_image_key).
     A Wiser Heat legacy device gets the first one in install order instead.
+    A file of a shared image type (is_shared_image_type) is offered only when picked.
     """
 
     logging(self, "Debug", "is_image_for_query_next_image_request - Manuf: 0x%04X Type: 0x%04X Version: 0x%08X Downgrade: %s HW: %s" % (
@@ -1776,6 +1807,8 @@ def is_image_for_query_next_image_request( self, nwkid, manuf_code, image_type, 
             header.get("min_hw_version"), header.get("max_hw_version")), nwkid)
         # Compliance with Brand and Image Type
         if (manuf_code, image_type) != (image["intManufCode"], image["ImageType"]):
+            continue
+        if picked is None and is_shared_image_type(manuf_code):
             continue
         if not authorized_device_downgrade and file_version >= image["originalVersion"]:
             continue
@@ -1897,6 +1930,9 @@ def ota_scan_folder(self):  # OK 13/10
                 # An image is identified by manufacturer code AND image type (ZCL rev 8 11.13.6.4), and
                 # one file per hardware range may exist for them: see ota_image_key
                 image_key = ota_image_key(headers, image_type)
+                if is_shared_image_type(headers["manufacturer_code"]):
+                    # The files may be for different products: each is kept, whatever its version
+                    image_key = (headers["manufacturer_code"], image_type, ota_image_file)
                 if is_wiser_legacy_file(ota_image_file):
                     # Wiser Heat legacy files share the image type across models: each is kept,
                     # and offered only to the model(s) OTADEF.xml lists it for
@@ -1928,6 +1964,9 @@ def ota_scan_folder(self):  # OK 13/10
                     "intImageVersion": headers["image_version"],
                     "intSize": headers["image_size"],
                 }
+                if is_shared_image_type(headers["manufacturer_code"]):
+                    # To find the file in the online index, see listed_for_other_devices
+                    images["Brands"][brand][ota_image_file]["Sha512"] = hashlib.sha512(ota_image).hexdigest()
     self.ListOfImages = images
     self.firmware_folders_signature = signature
 
@@ -2672,24 +2711,28 @@ def reported_model_names(self, nwkid):
     return {name for name in names if isinstance(name, str) and name}
 
 
-def index_entry_suits_device(self, nwkid, entry, fileversion, hardware_version=None):
-    """False when the online index restricts this firmware to other devices.
+def index_entry_names_device(self, nwkid, entry):
+    """False when the online index names other devices than this one for this firmware.
 
     The manufacturer code and image type do not always tell products apart: Tuya uses 0x1141 / 0xD3A3
     for dimmers, plugs, breakers... The index then names the manufacturerName(s) or the modelId the file
-    is for. It may also limit the current file version and the hardware version. A device whose name is
-    not known does not get a restricted file; one that does not send its hardware version is not refused.
+    is for. A device whose name is not known does not get a restricted file.
     """
     manufacturer_names = entry.get("manufacturerName")
     if manufacturer_names and self.ListOfDevices.get(nwkid, {}).get("Manufacturer Name") not in manufacturer_names:
         return False
 
     model = entry.get("modelId")
-    if model and model not in reported_model_names(self, nwkid):
-        return False
+    return not model or model in reported_model_names(self, nwkid)
 
+
+def index_entry_suits_device(self, nwkid, entry, fileversion, hardware_version=None):
+    """False when the online index restricts this firmware to other devices, or to other versions of
+    the device: current file version and hardware version. A device that does not send its hardware
+    version is not refused."""
     return (
-        _within(fileversion, entry.get("minFileVersion"), entry.get("maxFileVersion"))
+        index_entry_names_device(self, nwkid, entry)
+        and _within(fileversion, entry.get("minFileVersion"), entry.get("maxFileVersion"))
         and _within(hardware_version, entry.get("hardwareVersionMin"), entry.get("hardwareVersionMax"))
     )
 
