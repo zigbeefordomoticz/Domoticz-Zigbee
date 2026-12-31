@@ -353,7 +353,7 @@ def rest_ota_devices_for_manufcode(self, verb, data, parameters):
         ):
             compatible = True
 
-        if not compatible and self.ListOfDevices[x]["Manufacturer"] != manuf_code:
+        if not compatible and self.ListOfDevices[x].get("Manufacturer") != manuf_code and not _queried_with_manufcode(self.ListOfDevices[x], manuf_code):
             continue
 
         domoticz_log_api("Found device: %s" % x)
@@ -365,6 +365,17 @@ def rest_ota_devices_for_manufcode(self, verb, data, parameters):
         device_list.append(device_information)
     _response["Data"] = json.dumps(device_list, sort_keys=True)
     return _response
+
+
+def _queried_with_manufcode(device, manuf_code):
+    """True when the device asked for an image with this manufacturer code (hex string).
+
+    It is the code its firmware files carry, and "Manufacturer" may be another one: it is set to 1037
+    for every LUMI device (Modules/manufacturer_code.py) while Aqara firmware carries 115f (issue #2436).
+    """
+    ota_client = device.get("OTAClient", {})
+    queries = [ota_client, *ota_client.get("Images", {}).values()]
+    return manuf_code.upper() in {_hex_field(query.get("ManufacturerCode"), 4) for query in queries}
 
 
 def get_device_informations(self, Nwkid):

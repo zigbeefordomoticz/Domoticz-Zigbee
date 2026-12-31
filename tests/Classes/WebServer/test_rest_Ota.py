@@ -271,6 +271,53 @@ def test_device_list_carries_the_files_the_device_never_gets(rest_ota, webserver
     webserver.OTA.restapi_excluded_files.assert_called_once_with("1234", "105e")
 
 
+def _listed(rest_ota, webserver, manuf_code):
+    webserver.fake_mode.return_value = False
+    webserver.OTA.restapi_excluded_files.return_value = []
+    response = rest_ota.rest_ota_devices_for_manufcode(webserver, "GET", None, [manuf_code])
+    return [device["Nwkid"] for device in json.loads(response["Data"])]
+
+
+def test_device_list_uses_the_code_the_device_queried_with(rest_ota, webserver):
+    """Issue #2436: lumi.switch.n0agl1 has Manufacturer 1037, and asks for its image with 115f."""
+    webserver.ListOfDevices["1234"].update({
+        "Manufacturer": "1037", "Manufacturer Name": "LUMI",
+        "OTAClient": {"ManufacturerCode": 0x115F, "ImageType": 0x1819, "CurrentImageVersion": 29,
+                      "Images": {"1819": {"ManufacturerCode": 0x115F, "CurrentImageVersion": 29}}},
+    })
+
+    assert _listed(rest_ota, webserver, "115f") == ["1234"]
+    assert _listed(rest_ota, webserver, "1037") == ["1234"]   # Manufacturer still counts
+    assert _listed(rest_ota, webserver, "117c") == []
+
+
+def test_device_list_looks_at_every_image_queried(rest_ota, webserver):
+    webserver.ListOfDevices["1234"].update({
+        "Manufacturer": "1002",
+        "OTAClient": {"ManufacturerCode": 0x1002, "ImageType": 1, "Images": {
+            "0001": {"ManufacturerCode": 0x1002}, "d3a3": {"ManufacturerCode": 0x1141}}},
+    })
+
+    assert _listed(rest_ota, webserver, "1141") == ["1234"]
+
+
+@pytest.mark.parametrize("ota_client, listed", [
+    ({"ManufacturerCode": "115f", "ImageType": "1819"}, ["1234"]),   # hex strings of the former ZiGate code
+    ({"ManufacturerCode": "zz"}, []),
+    ({}, []),
+])
+def test_device_list_with_an_older_or_unreadable_query(rest_ota, webserver, ota_client, listed):
+    webserver.ListOfDevices["1234"].update({"Manufacturer": "1037", "OTAClient": ota_client})
+
+    assert _listed(rest_ota, webserver, "115f") == listed
+
+
+def test_device_list_without_a_manufacturer_code(rest_ota, webserver):
+    webserver.ListOfDevices["1234"]["Manufacturer Name"] = "LUMI"
+
+    assert _listed(rest_ota, webserver, "115f") == []
+
+
 # ─── firmware available ──────────────────────────────────────────────────────
 
 def test_firmware_available_lists_an_image_type_once(rest_ota, webserver):
